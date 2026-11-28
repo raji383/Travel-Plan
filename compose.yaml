@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgres:17-alpine
+    networks:
+      - travel_plan
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -18,6 +20,8 @@ services:
 
   frontend:
     image: node:24-alpine
+    networks:
+      - travel_plan
     working_dir: /app
     command: sh -c "npm ci && npm start -- --host 0.0.0.0"
     ports:
@@ -28,6 +32,8 @@ services:
 
   api-gateway:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     environment:
@@ -38,6 +44,8 @@ services:
 
   eureka:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     ports:
@@ -50,6 +58,8 @@ services:
 
   users:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     depends_on:
@@ -66,6 +76,8 @@ services:
 
   travel:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     depends_on:
@@ -82,6 +94,8 @@ services:
 
   payment:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     depends_on:
@@ -100,3 +114,7 @@ volumes:
   frontend_node_modules:
   maven_repository:
   postgres_data:
+
+networks:
+  travel_plan:
+    driver: bridge
