@@ -1,0 +1,44 @@
+pipeline {
+    agent any
+
+    options {
+        skipDefaultCheckout(true)
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Backend Tests') {
+            steps {
+                sh '''
+                    set -eu
+                    for service in api-gateway eureka users Travel Payment; do
+                        echo "Testing backend/${service}"
+                        (cd "backend/${service}" && mvn --batch-mode --no-transfer-progress clean verify)
+                    done
+                '''
+            }
+        }
+
+        stage('Frontend Tests and Build') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                    sh 'npm test -- --watch=false'
+                    sh 'npm run build'
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true
+        }
+    }
+}
