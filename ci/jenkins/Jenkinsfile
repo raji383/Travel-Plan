@@ -19,7 +19,7 @@ pipeline {
                     set -eu
                     for service in api-gateway eureka users Travel Payment; do
                         echo "Testing backend/${service}"
-                        (cd "backend/${service}" && mvn --batch-mode --no-transfer-progress clean verify)
+                        (cd "backend/${service}" && ./mvnw --batch-mode --no-transfer-progress clean verify)
                     done
                 '''
             }
