@@ -1,6 +1,9 @@
 services:
   jenkins:
-    image: jenkins/jenkins:lts-jdk21
+    image: travel-plan-jenkins:local
+    build:
+      context: ./jenkins
+      dockerfile: dockerfile
     networks:
       - jenkins
     ports:
