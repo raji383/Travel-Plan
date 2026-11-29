@@ -14,10 +14,6 @@ def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
 pipeline {
     agent any
 
-    triggers {
-        githubPush()
-    }
-
     options {
         disableConcurrentBuilds()
         timestamps()
@@ -26,8 +22,13 @@ pipeline {
     }
 
     stages {
-
         stage('Build') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
                 script {
                     backendServices.each { service ->
@@ -46,6 +47,12 @@ pipeline {
         }
 
         stage('Test') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
                 script {
                     backendServices.each { service ->
@@ -81,6 +88,12 @@ pipeline {
         }
 
         stage('SonarQube') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
                 script {
                     // Backend SonarQube Analysis
@@ -149,7 +162,6 @@ pipeline {
                 }
             }
         }
-
     }
 
     post {
