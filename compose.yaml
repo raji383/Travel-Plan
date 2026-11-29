@@ -1,6 +1,27 @@
 services:
+  postgres:
+    image: postgres:17-alpine
+    networks:
+      - travel_plan
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   frontend:
     image: node:24-alpine
+    networks:
+      - travel_plan
     working_dir: /app
     command: sh -c "npm ci && npm start -- --host 0.0.0.0"
     ports:
@@ -11,6 +32,8 @@ services:
 
   api-gateway:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     environment:
@@ -21,6 +44,8 @@ services:
 
   eureka:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
     ports:
@@ -33,30 +58,54 @@ services:
 
   users:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./backend/users:/app
       - maven_repository:/root/.m2
 
   travel:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./backend/Travel:/app
       - maven_repository:/root/.m2
 
   payment:
     image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
     working_dir: /app
     command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./backend/Payment:/app
       - maven_repository:/root/.m2
@@ -64,3 +113,8 @@ services:
 volumes:
   frontend_node_modules:
   maven_repository:
+  postgres_data:
+
+networks:
+  travel_plan:
+    driver: bridge

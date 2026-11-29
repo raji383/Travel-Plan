@@ -1,0 +1,22 @@
+services:
+  jenkins:
+    image: travel-plan-jenkins:local
+    build:
+      context: ./jenkins
+      dockerfile: dockerfile
+    networks:
+      - jenkins
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    volumes:
+      - jenkins_home:/var/jenkins_home
+
+volumes:
+  jenkins_home:
+    external: true
+    name: travel-plan_jenkins_home
+
+networks:
+  jenkins:
+    driver: bridge
