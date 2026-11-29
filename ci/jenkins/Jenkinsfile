@@ -1,36 +1,164 @@
+def backendServices = ['eureka', 'users', 'Travel', 'Payment', 'api-gateway']
+
+def sonarServer = 'SonarQube'
+def sonarTimeoutMinutes = 5
+// SonarQube configuration
+def sonarProjectPrefix = 'travel-plan'
+def frontendSonarProjectKey = 'travel-plan-frontend'
+def frontendLcovPath = 'coverage/frontend/lcov.info'
+
+// Maven plugins (pinned)
+def jacoco = 'org.jacoco:jacoco-maven-plugin:0.8.12'
+def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
+
 pipeline {
     agent any
 
     options {
-        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
         timestamps()
+        timeout(time: 60, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
     stages {
-        stage('Checkout') {
+        stage('Build') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
-                checkout scm
+                script {
+                    backendServices.each { service ->
+                        dir("backend/${service}") {
+                            sh 'chmod +x mvnw'
+                            sh './mvnw --batch-mode --no-transfer-progress clean package -DskipTests'
+                        }
+                    }
+
+                    dir('frontend') {
+                        sh 'npm ci'
+                        sh 'npm run build'
+                    }
+                }
             }
         }
 
-        stage('Backend Tests') {
+        stage('Test') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
-                sh '''
-                    set -eu
-                    for service in api-gateway eureka users Travel Payment; do
-                        echo "Testing backend/${service}"
-                        (cd "backend/${service}" && ./mvnw --batch-mode --no-transfer-progress clean verify)
-                    done
-                '''
+                script {
+                    backendServices.each { service ->
+                        dir("backend/${service}") {
+                            sh """
+                                ./mvnw --batch-mode --no-transfer-progress \
+                                    ${jacoco}:prepare-agent \
+                                    verify \
+                                    ${jacoco}:report
+                            """
+                        }
+                    }
+
+                    dir('frontend') {
+                        sh 'npm test -- --watch=false --coverage --coverage-reporters=lcov --coverage-reporters=text'
+                    }
+                }
+            }
+
+            post {
+                always {
+                    junit(
+                        testResults: 'backend/**/target/surefire-reports/*.xml',
+                        allowEmptyResults: true
+                    )
+
+                    junit(
+                        testResults: 'frontend/test-results/*.xml',
+                        allowEmptyResults: true
+                    )
+                }
             }
         }
 
-        stage('Frontend Tests and Build') {
+        stage('SonarQube') {
+            when {
+                anyOf {
+                    branch 'main'
+                    changeRequest target: 'main'
+                }
+            }
             steps {
-                dir('frontend') {
-                    sh 'npm ci'
-                    sh 'npm test -- --watch=false'
-                    sh 'npm run build'
+                script {
+                    // Backend SonarQube Analysis
+                    backendServices.each { service ->
+                        dir("backend/${service}") {
+                            withSonarQubeEnv(sonarServer) {
+                                sh """
+                                    echo "Analyzing backend service: ${service}"
+
+                                    echo "Checking JaCoCo report..."
+                                    test -f target/site/jacoco/jacoco.xml
+
+                                    echo "Checking Surefire reports..."
+                                    ls target/surefire-reports
+
+                                    ./mvnw --batch-mode --no-transfer-progress \
+                                        ${sonarMaven}:sonar \
+                                        -Dsonar.projectKey=${sonarProjectPrefix}-${service.toLowerCase()} \
+                                        -Dsonar.projectName=${sonarProjectPrefix}-${service.toLowerCase()} \
+                                        -Dsonar.host.url=\$SONAR_HOST_URL \
+                                        -Dsonar.token=\$SONAR_AUTH_TOKEN \
+                                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                                """
+                            }
+
+                            echo "Waiting for Quality Gate: ${service}"
+
+                            timeout(
+                                time: sonarTimeoutMinutes,
+                                unit: 'MINUTES'
+                            ) {
+                                waitForQualityGate abortPipeline: true
+                            }
+                        }
+                    }
+
+                    // Frontend SonarQube Analysis
+                    dir('frontend') {
+                        withSonarQubeEnv(sonarServer) {
+                            sh """
+                                echo "Checking frontend coverage..."
+                                test -f ${frontendLcovPath}
+
+                                npx --yes @sonar/scan@4.3.8 \
+                                    -Dsonar.host.url=\$SONAR_HOST_URL \
+                                    -Dsonar.projectKey=${frontendSonarProjectKey} \
+                                    -Dsonar.projectName=${frontendSonarProjectKey} \
+                                    -Dsonar.sources=src \
+                                    -Dsonar.tests=src \
+                                    -Dsonar.test.inclusions="**/*.spec.ts,**/*.test.ts" \
+                                    -Dsonar.coverage.exclusions="**/*.spec.ts,**/*.test.ts" \
+                                    -Dsonar.token=\$SONAR_AUTH_TOKEN \
+                                    -Dsonar.javascript.lcov.reportPaths=${frontendLcovPath}
+                            """
+                        }
+
+                        echo 'Waiting for Frontend Quality Gate'
+
+                        timeout(
+                            time: sonarTimeoutMinutes,
+                            unit: 'MINUTES'
+                        ) {
+                            waitForQualityGate abortPipeline: true
+                        }
+                    }
                 }
             }
         }
@@ -38,7 +166,34 @@ pipeline {
 
     post {
         always {
-            junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true
+            cleanWs(deleteDirs: true, notFailBuild: true)
+        }
+
+        success {
+            mail(
+                to: 'zdine30@gmail.com',
+                subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """Build succeeded.
+
+Job: ${env.JOB_NAME}
+Build: #${env.BUILD_NUMBER}
+Commit: ${env.GIT_COMMIT}
+Logs: ${env.BUILD_URL}"""
+            )
+        }
+
+        failure {
+            mail(
+                to: 'zdine30@gmail.com',
+                subject: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                body: """Build failed during pipeline execution.
+
+Job: ${env.JOB_NAME}
+Build: #${env.BUILD_NUMBER}
+Failed commit: ${env.GIT_COMMIT}
+Previous stable commit: ${env.GIT_PREVIOUS_SUCCESSFUL_COMMIT ?: 'N/A'}
+Logs: ${env.BUILD_URL}"""
+            )
         }
     }
 }

@@ -3,7 +3,8 @@ services:
     image: travel-plan-jenkins:local
     build:
       context: ./jenkins
-      dockerfile: dockerfile
+      dockerfile: Dockerfile
+    container_name: jenkins
     networks:
       - jenkins
     ports:
@@ -11,11 +12,37 @@ services:
     restart: unless-stopped
     volumes:
       - jenkins_home:/var/jenkins_home
+    depends_on:
+      - sonarqube
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+    volumes:
+      - sonar269_data:/opt/sonarqube/data
+      - sonar269_extensions:/opt/sonarqube/extensions
+      - sonar269_logs:/opt/sonarqube/logs
+    networks:
+      - jenkins
 
 volumes:
   jenkins_home:
-    external: true
     name: travel-plan_jenkins_home
+  sonar269_data:
+    name: travel-plan_sonar269_data
+  sonar269_extensions:
+    name: travel-plan_sonar269_extensions
+  sonar269_logs:
+    name: travel-plan_sonar269_logs
 
 networks:
   jenkins:
