@@ -1,9 +1,22 @@
+def backendServices = ['api-gateway', 'eureka', 'users', 'Travel', 'Payment']
+
 pipeline {
     agent any
 
     options {
         skipDefaultCheckout(true)
         timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 45, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    environment {
+        SONAR_SERVER   = 'SonarQube'   // Name in Manage Jenkins > System
+        SONAR_SCANNER  = 'SonarScanner' // Name in Manage Jenkins > Tools
+        PROJECT_PREFIX = 'travel-plan'
+        JACOCO         = 'org.jacoco:jacoco-maven-plugin:0.8.12'
+        SONAR_MAVEN    = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
     }
 
     stages {
@@ -13,24 +26,57 @@ pipeline {
             }
         }
 
-        stage('Backend Tests') {
+        stage('Backend: Test and Analyze') {
             steps {
-                sh '''
-                    set -eu
-                    for service in api-gateway eureka users Travel Payment; do
-                        echo "Testing backend/${service}"
-                        (cd "backend/${service}" && ./mvnw --batch-mode --no-transfer-progress clean verify)
-                    done
-                '''
+                script {
+                    backendServices.each { service ->
+                        stage("Backend: ${service}") {
+                            dir("backend/${service}") {
+                                withSonarQubeEnv(env.SONAR_SERVER) {
+                                    sh """
+                                        ./mvnw --batch-mode --no-transfer-progress \
+                                            clean \
+                                            ${env.JACOCO}:prepare-agent \
+                                            verify \
+                                            ${env.JACOCO}:report \
+                                            ${env.SONAR_MAVEN}:sonar \
+                                            -Dsonar.projectKey=${env.PROJECT_PREFIX}-${service.toLowerCase()} \
+                                            -Dsonar.projectName='${env.PROJECT_PREFIX} ${service}'
+                                    """
+                                }
+                                timeout(time: 5, unit: 'MINUTES') {
+                                    waitForQualityGate abortPipeline: true
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        stage('Frontend Tests and Build') {
+        stage('Frontend: Test, Build and Analyze') {
             steps {
                 dir('frontend') {
                     sh 'npm ci'
-                    sh 'npm test -- --watch=false'
+                    sh 'npm test -- --watch=false --coverage'
                     sh 'npm run build'
+
+                    script {
+                        def scannerHome = tool env.SONAR_SCANNER
+                        withSonarQubeEnv(env.SONAR_SERVER) {
+                            sh """
+                                ${scannerHome}/bin/sonar-scanner \
+                                    -Dsonar.projectKey=${env.PROJECT_PREFIX}-frontend \
+                                    -Dsonar.projectName='${env.PROJECT_PREFIX} frontend' \
+                                    -Dsonar.sources=src \
+                                    -Dsonar.exclusions=**/*.spec.ts,**/*.test.*,**/node_modules/** \
+                                    -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+                            """
+                        }
+                    }
+                    timeout(time: 5, unit: 'MINUTES') {
+                        waitForQualityGate abortPipeline: true
+                    }
                 }
             }
         }
@@ -39,6 +85,9 @@ pipeline {
     post {
         always {
             junit testResults: '**/target/surefire-reports/*.xml', allowEmptyResults: true
+        }
+        cleanup {
+            cleanWs(deleteDirs: true, notFailBuild: true)
         }
     }
 }
