@@ -12,3 +12,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8081}
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}

@@ -5,6 +5,7 @@ package Travel_Plan.users.dto.response;
  */
 public record RegistrationResponse(
     String username,
-    String email
+    String email,
+    String role
 ) {
 }
