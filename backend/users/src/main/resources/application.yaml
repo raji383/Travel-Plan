@@ -5,3 +5,6 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/travel_plan}
     username: ${SPRING_DATASOURCE_USERNAME:travel_plan}
     password: ${SPRING_DATASOURCE_PASSWORD:travel_plan_dev}
+
+server:
+  port: ${SERVER_PORT:8081}
