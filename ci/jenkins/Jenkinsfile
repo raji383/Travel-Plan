@@ -10,7 +10,7 @@ def frontendLcovPath = 'coverage/frontend/lcov.info'
 // Maven plugins (pinned)
 def jacoco = 'org.jacoco:jacoco-maven-plugin:0.8.12'
 def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
-
+def envCredentialId = 'travel-plan-env'
 pipeline {
     agent any
 
@@ -20,7 +20,21 @@ pipeline {
         timeout(time: 60, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
+ stage('Prepare Secrets') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: envCredentialId,
+                        variable: 'ENV_FILE'
+                    )
+                ]) {
+                    sh '''
+                        cp "$ENV_FILE" .env
 
+                    '''
+                }
+            }
+        }
     stages {
         stage('Build') {
             when {
