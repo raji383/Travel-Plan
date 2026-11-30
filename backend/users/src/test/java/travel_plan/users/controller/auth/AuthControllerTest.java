@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import travel_plan.users.dto.request.LoginRequest;
 import travel_plan.users.dto.request.RegisterRequest;
 import travel_plan.users.dto.response.LoginResponse;
-import travel_plan.users.dto.response.RegistrationResponse;
+import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.exception.GlobalExceptionHandler;
 import travel_plan.users.service.AuthService;
@@ -56,7 +56,7 @@ class AuthControllerTest {
     @Test
     void register_returns201WithTheCreatedUser() throws Exception {
         when(authService.register(any(RegisterRequest.class)))
-                .thenReturn(new RegistrationResponse("reda", "reda@test.com", "USER"));
+                .thenReturn(new UserResponse("reda", "reda@test.com", "USER"));
 
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)

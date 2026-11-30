@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -14,6 +15,7 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
 
 class JwtServiceTest {
@@ -26,9 +28,9 @@ class JwtServiceTest {
 
     private static User user() {
         User user = new User();
-        user.setId("42");
-        user.setUsername("reda");
-        user.setRole("ADMIN");
+        user.setId(UUID.fromString("00000000-0000-0000-0000-000000000042"));
+        user.setEmail("reda@test.com");
+        user.setRole(Role.ADMIN);
         return user;
     }
 
@@ -40,8 +42,8 @@ class JwtServiceTest {
 
         Claims claims = Jwts.parser().verifyWith(keyFor(SECRET)).build()
                 .parseSignedClaims(token).getPayload();
-        assertThat(claims.getSubject()).isEqualTo("42");
-        assertThat(claims.get("username", String.class)).isEqualTo("reda");
+        assertThat(claims.getSubject()).isEqualTo("00000000-0000-0000-0000-000000000042");
+        assertThat(claims.get("email", String.class)).isEqualTo("reda@test.com");
         assertThat(claims.get("role", String.class)).isEqualTo("ADMIN");
         assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime())
                 .isEqualTo(5 * 60 * 1000L);

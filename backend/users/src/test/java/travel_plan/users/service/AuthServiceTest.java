@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,8 +24,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import travel_plan.users.dto.request.LoginRequest;
 import travel_plan.users.dto.request.RegisterRequest;
 import travel_plan.users.dto.response.LoginResponse;
-import travel_plan.users.dto.response.RegistrationResponse;
+import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.ApiException;
+import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
 import travel_plan.users.repository.UserRepository;
 import travel_plan.users.security.JwtService;
@@ -66,11 +68,12 @@ class AuthServiceTest {
 
     private static User storedUser() {
         User user = new User();
-        user.setId("user-1");
-        user.setUsername("reda");
+        user.setId(UUID.randomUUID());
+        user.setFirstName("reda");
         user.setEmail("reda@test.com");
         user.setPassword("hashed");
-        user.setRole("USER");
+        user.setRole(Role.USER);
+        user.setEnabled(true);
         return user;
     }
 
@@ -85,11 +88,10 @@ class AuthServiceTest {
 
     @Test
     void register_savesNormalizedUserWithHashedPasswordAndUserRole() {
-        when(userRepository.existsByUsername("reda")).thenReturn(false);
         when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
 
-        RegistrationResponse response = authService.register(
+        UserResponse response = authService.register(
                 registerRequest("  reda ", "  Reda@Test.COM ", PASSWORD, PASSWORD));
 
         assertThat(response.username()).isEqualTo("reda");
@@ -98,10 +100,11 @@ class AuthServiceTest {
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
-        assertThat(saved.getValue().getUsername()).isEqualTo("reda");
+        assertThat(saved.getValue().getFirstName()).isEqualTo("reda");
         assertThat(saved.getValue().getEmail()).isEqualTo("reda@test.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
-        assertThat(saved.getValue().getRole()).isEqualTo("USER");
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
+        assertThat(saved.getValue().isEnabled()).isTrue();
     }
 
     @Test
@@ -115,19 +118,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void register_rejectsWhenUsernameIsTaken() {
-        when(userRepository.existsByUsername("reda")).thenReturn(true);
-        RegisterRequest request = registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD);
-
-        assertThatThrownBy(() -> authService.register(request))
-                .satisfies(error -> assertApiError(error, HttpStatus.CONFLICT, "Username is already taken"));
-
-        verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
     void register_rejectsWhenEmailIsTaken() {
-        when(userRepository.existsByUsername("reda")).thenReturn(false);
         when(userRepository.existsByEmail("reda@test.com")).thenReturn(true);
         RegisterRequest request = registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD);
 
@@ -139,7 +130,6 @@ class AuthServiceTest {
 
     @Test
     void register_turnsConcurrentDuplicateIntoConflict() {
-        when(userRepository.existsByUsername("reda")).thenReturn(false);
         when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
@@ -147,28 +137,26 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.register(request))
                 .satisfies(error -> assertApiError(
-                        error, HttpStatus.CONFLICT, "Username or email is already registered"));
+                        error, HttpStatus.CONFLICT, "Email is already registered"));
     }
 
     // ---------- login ----------
 
     @Test
-    void login_succeedsWithUsername() {
+    void login_succeedsWithEmail() {
         User user = storedUser();
-        when(userRepository.findByUsername("reda")).thenReturn(Optional.of(user));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token");
 
-        LoginResponse response = authService.login(loginRequest("reda", PASSWORD));
+        LoginResponse response = authService.login(loginRequest("reda@test.com", PASSWORD));
 
         assertThat(response.token()).isEqualTo("jwt-token");
-        verify(userRepository, never()).findByEmail(any(String.class));
     }
 
     @Test
-    void login_fallsBackToEmailWhenUsernameIsUnknown() {
+    void login_normalizesTheEmailBeforeLookingItUp() {
         User user = storedUser();
-        when(userRepository.findByUsername("Reda@Test.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token");
@@ -180,26 +168,25 @@ class AuthServiceTest {
 
     @Test
     void login_rejectsUnknownUser() {
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("ghost")).thenReturn(Optional.empty());
-        LoginRequest request = loginRequest("ghost", PASSWORD);
+        when(userRepository.findByEmail("ghost@test.com")).thenReturn(Optional.empty());
+        LoginRequest request = loginRequest("ghost@test.com", PASSWORD);
 
         assertThatThrownBy(() -> authService.login(request))
                 .satisfies(error -> assertApiError(
-                        error, HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+                        error, HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
         verifyNoInteractions(jwtService);
     }
 
     @Test
     void login_rejectsWrongPassword() {
-        when(userRepository.findByUsername("reda")).thenReturn(Optional.of(storedUser()));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(storedUser()));
         when(passwordEncoder.matches("wrong-password", "hashed")).thenReturn(false);
-        LoginRequest request = loginRequest("reda", "wrong-password");
+        LoginRequest request = loginRequest("reda@test.com", "wrong-password");
 
         assertThatThrownBy(() -> authService.login(request))
                 .satisfies(error -> assertApiError(
-                        error, HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+                        error, HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
         verifyNoInteractions(jwtService);
     }
