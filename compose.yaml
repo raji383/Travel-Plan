@@ -57,6 +57,7 @@ services:
     command: mvn spring-boot:run
     environment:
       SERVER_PORT: 8080
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
     volumes:
       - ./backend/api-gateway:/app
       - maven_repository:/root/.m2
@@ -86,6 +87,7 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8081
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -104,6 +106,7 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8082
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
@@ -122,6 +125,7 @@ services:
         condition: service_healthy
     environment:
       SERVER_PORT: 8083
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}

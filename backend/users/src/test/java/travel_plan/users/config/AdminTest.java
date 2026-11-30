@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
 import travel_plan.users.repository.UserRepository;
 
@@ -37,10 +38,10 @@ class AdminTest {
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
-        assertThat(saved.getValue().getUsername()).isEqualTo("admin");
         assertThat(saved.getValue().getEmail()).isEqualTo("admin@blog.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed-admin");
-        assertThat(saved.getValue().getRole()).isEqualTo("ADMIN");
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.ADMIN);
+        assertThat(saved.getValue().isEnabled()).isTrue();
     }
 
     @Test

@@ -70,8 +70,9 @@ class FilterTest {
 
 	@Test
 	void rejectsClaimsWithoutAUserIdAndJwtParsingErrors() {
-		Claims missingSubject = Jwts.claims();
-		missingSubject.put("role", "USER");
+		Claims missingSubject = Jwts.claims()
+				.add("role", "USER")
+				.build();
 		MockServerWebExchange missing = exchange("/api/trips", HttpMethod.GET, "Bearer token");
 		new Filter(new StubJwtUtil(missingSubject))
 				.filter(missing, chain -> Mono.empty())
@@ -79,8 +80,9 @@ class FilterTest {
 		assertUnauthorized(missing);
 
 		MockServerWebExchange blank = exchange("/api/trips", HttpMethod.GET, "Bearer token");
-		Claims blankSubject = Jwts.claims();
-		blankSubject.setSubject(" ");
+		Claims blankSubject = Jwts.claims()
+				.subject(" ")
+				.build();
 		new Filter(new StubJwtUtil(blankSubject))
 				.filter(blank, chain -> Mono.empty())
 				.block();
@@ -93,9 +95,10 @@ class FilterTest {
 
 	@Test
 	void addsAuthenticatedHeadersAndSupportsMissingRole() {
-		Claims claims = Jwts.claims();
-		claims.setSubject("user-123");
-		claims.put("role", "ADMIN");
+		Claims claims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "ADMIN")
+				.build();
 
 		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
 		MockServerWebExchange exchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
@@ -112,8 +115,9 @@ class FilterTest {
 				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
 		assertNull(exchange.getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
 
-		Claims noRole = Jwts.claims();
-		noRole.setSubject("user-456");
+		Claims noRole = Jwts.claims()
+				.subject("user-456")
+				.build();
 		MockServerWebExchange noRoleExchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
 		new Filter(new StubJwtUtil(noRole))
 				.filter(noRoleExchange, sanitized -> {
