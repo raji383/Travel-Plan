@@ -1,4 +1,4 @@
-package Travel_Plan.api_gateway;
+package travel_plan.api_gateway;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

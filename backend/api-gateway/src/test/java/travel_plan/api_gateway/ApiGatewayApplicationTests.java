@@ -1,4 +1,4 @@
-package Travel_Plan.api_gateway;
+package travel_plan.api_gateway;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
