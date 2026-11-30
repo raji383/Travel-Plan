@@ -2,8 +2,12 @@ server:
   port: 8761
 
 spring:
+  config:
+    import: optional:file:${ENV_FILE:../../.env}[.properties]
   application:
     name: eureka
+server:
+  port: ${REGISTRY_PORT}
 
 eureka:
   client:
