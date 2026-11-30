@@ -73,12 +73,16 @@ pipeline {
                 script {
                     backendServices.each { service ->
                         dir("backend/${service}") {
-                            sh """
-                                ./mvnw --batch-mode --no-transfer-progress \
-                                    ${jacoco}:prepare-agent \
-                                    verify \
-                                    ${jacoco}:report
-                            """
+                            if (service == 'api-gateway') {
+                                sh './mvnw --batch-mode --no-transfer-progress verify'
+                            } else {
+                                sh """
+                                    ./mvnw --batch-mode --no-transfer-progress \
+                                        ${jacoco}:prepare-agent \
+                                        verify \
+                                        ${jacoco}:report
+                                """
+                            }
                         }
                     }
 
