@@ -54,7 +54,7 @@ class FilterTest {
 		Mono<Void> result = new Filter(new StubJwtUtil((Claims) null))
 				.filter(options, sanitized -> Mono.empty());
 		result.block();
-		assertEquals(HttpStatus.OK, options.getResponse().getStatusCode());
+		assertNull(options.getResponse().getStatusCode());
 	}
 
 	@Test

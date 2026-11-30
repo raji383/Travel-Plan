@@ -1,0 +1,94 @@
+:host {
+      position: fixed;
+      z-index: 1000;
+      right: 1.5rem;
+      bottom: 1.5rem;
+      width: min(26rem, calc(100vw - 2rem));
+      pointer-events: none;
+    }
+
+    .snackbar {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      padding: 1rem 1.125rem;
+      color: #fff;
+      background: linear-gradient(135deg, #7f1d2d, #a9273b);
+      border: 1px solid rgb(255 255 255 / 18%);
+      border-radius: 0.875rem;
+      box-shadow: 0 12px 32px rgb(34 12 18 / 28%);
+      font: 500 0.9375rem/1.45 system-ui, sans-serif;
+      pointer-events: auto;
+      animation: slide-in 180ms ease-out;
+    }
+
+    .icon {
+      display: grid;
+      flex: 0 0 1.75rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      place-items: center;
+      color: #8d2032;
+      background: #fff;
+      border-radius: 50%;
+      font-weight: 800;
+    }
+
+    p {
+      flex: 1;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    button {
+      display: grid;
+      flex: 0 0 2rem;
+      width: 2rem;
+      height: 2rem;
+      padding: 0;
+      place-items: center;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      font: inherit;
+      font-size: 1.375rem;
+      line-height: 1;
+    }
+
+    button:hover {
+      background: rgb(255 255 255 / 14%);
+    }
+
+    button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
+    @keyframes slide-in {
+      from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 480px) {
+      :host {
+        right: 1rem;
+        bottom: 1rem;
+        width: calc(100vw - 2rem);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .snackbar {
+        animation: none;
+      }
+    }
+ 
