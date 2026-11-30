@@ -1,0 +1,9 @@
+@if (errorMessage.currentMessage(); as message) {
+<div class="snackbar" role="alert">
+    <span class="icon" aria-hidden="true">!</span>
+    <p>{{ message }}</p>
+    <button type="button" aria-label="Dismiss error" (click)="errorMessage.dismiss()">
+        &times;
+    </button>
+</div>
+}
