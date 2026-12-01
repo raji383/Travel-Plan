@@ -1,5 +1,8 @@
 package travel_plan.users.service;
 
+import java.util.Locale;
+import java.util.UUID;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -32,42 +35,56 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    public UserResponse register(RegisterRequest request) {
-        String firstName = request.getUsername().trim();
-        String email = request.getEmail().trim().toLowerCase();
+    // public UserResponse register(RegisterRequest request) {
+    //     String firstName = request.getUsername().trim();
+    //     String email = normalizeEmail(request.getEmail());
 
-        if (!request.getPassword().equals(request.getConfirmPassword())) {
-            throw ApiException.badRequest("Passwords do not match");
-        }
-        if (userRepository.existsByEmail(email)) {
-            throw ApiException.conflict("Email is already registered");
-        }
+    //     if (!request.getPassword().equals(request.getConfirmPassword())) {
+    //         throw ApiException.badRequest("Passwords do not match");
+    //     }
+    //     if (userRepository.existsByEmail(email)) {
+    //         throw ApiException.conflict("Email is already registered");
+    //     }
 
-        User user = new User();
-        user.setFirstName(firstName);
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(DEFAULT_ROLE);
-        user.setEnabled(true);
+    //     User user = new User();
+    //     user.setFirstName(firstName);
+    //     user.setLastName(request.getLastName().trim());
+    //     user.setEmail(email);
+    //     user.setPassword(passwordEncoder.encode(request.getPassword()));
+    //     user.setPhone(request.getPhone().trim());
+    //     user.setRole(DEFAULT_ROLE);
+    //     user.setEnabled(true);
 
-        try {
-            userRepository.save(user);
-        } catch (DataIntegrityViolationException e) {
-            // Two requests registered the same email at the same time.
-            throw ApiException.conflict("Email is already registered");
-        }
+    //     try {
+    //         user = userRepository.save(user);
+    //     } catch (DataIntegrityViolationException e) {
+    //         // Two requests registered the same email at the same time.
+    //         throw ApiException.conflict("Email is already registered");
+    //     }
 
-        return new UserResponse(user.getFirstName(), user.getEmail(), user.getRole().name());
-    }
+    //     return UserResponse.from(user);
+    // }
 
     public LoginResponse login(LoginRequest request) {
-        String email = request.getUsername().trim().toLowerCase();
+        String email = normalizeEmail(request.getUsername());
 
         User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (user == null
+                || !passwordEncoder.matches(request.getPassword(), user.getPassword())
+                || !user.isEnabled()) {
             throw ApiException.unauthorized(INVALID_CREDENTIALS);
         }
 
         return new LoginResponse(jwtService.generateToken(user));
+    }
+
+    public UserResponse getCurrentUser(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+        return UserResponse.from(user);
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

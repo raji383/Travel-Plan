@@ -56,10 +56,14 @@ services:
   #   image: maven:3.9-eclipse-temurin-17
   #   networks:
   #     - travel_plan
+  #   ports:
+  #     - "127.0.0.1:8080:8080"
   #   working_dir: /app
   #   command: mvn spring-boot:run
   #   environment:
-  #     SERVER_PORT: 8080
+  #     API_GATEWAY_PORT: 8080
+  #     EUREKA_URL: http://eureka:8761/eureka
+  #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
   #   volumes:
   #     - ./backend/api-gateway:/app
   #     - maven_repository:/root/.m2
@@ -89,9 +93,13 @@ services:
   #       condition: service_healthy
   #   environment:
   #     SERVER_PORT: 8081
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
-  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
+  #     SPRING_DATASOURCE_USERNAME: users_user
+  #     SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD}
+  #     EUREKA_SERVER_URL: http://eureka:8761/eureka/
+  #     ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+  #     ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+  #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
   #   volumes:
   #     - ./backend/users:/app
   #     - maven_repository:/root/.m2
@@ -107,9 +115,9 @@ services:
   #       condition: service_healthy
   #   environment:
   #     SERVER_PORT: 8082
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
-  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_db
+  #     SPRING_DATASOURCE_USERNAME: travel_user
+  #     SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
   #   volumes:
   #     - ./backend/Travel:/app
   #     - maven_repository:/root/.m2
@@ -125,9 +133,9 @@ services:
   #       condition: service_healthy
   #   environment:
   #     SERVER_PORT: 8083
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_plan
-  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
+  #     SPRING_DATASOURCE_USERNAME: payment_user
+  #     SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD}
   #   volumes:
   #     - ./backend/Payment:/app
   #     - maven_repository:/root/.m2

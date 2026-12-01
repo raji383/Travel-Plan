@@ -1,6 +1,7 @@
 package travel_plan.users.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import travel_plan.users.model.Role;
@@ -30,25 +32,96 @@ class AdminTest {
 
     @Test
     void seedDefaultAdmin_createsAdminWhenMissing() throws Exception {
-        when(userRepository.existsByEmail("admin@blog.com")).thenReturn(false);
-        when(passwordEncoder.encode("admin123")).thenReturn("hashed-admin");
+        when(userRepository.existsByEmail("admin@travel-plan.com")).thenReturn(false);
+        PasswordEncoder bcrypt = new BCryptPasswordEncoder();
 
-        CommandLineRunner runner = new Admin().seedDefaultAdmin(userRepository, passwordEncoder);
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, bcrypt, "admin@travel-plan.com", "StrongPassword123!");
         runner.run();
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
-        assertThat(saved.getValue().getEmail()).isEqualTo("admin@blog.com");
-        assertThat(saved.getValue().getPassword()).isEqualTo("hashed-admin");
+        assertThat(saved.getValue().getEmail()).isEqualTo("admin@travel-plan.com");
+        assertThat(bcrypt.matches("StrongPassword123!", saved.getValue().getPassword())).isTrue();
         assertThat(saved.getValue().getRole()).isEqualTo(Role.ADMIN);
         assertThat(saved.getValue().isEnabled()).isTrue();
     }
 
     @Test
-    void seedDefaultAdmin_doesNothingWhenAdminAlreadyExists() throws Exception {
-        when(userRepository.existsByEmail("admin@blog.com")).thenReturn(true);
+    void seedDefaultAdmin_skipsWhenBothCredentialsAreAbsent() throws Exception {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "", "");
 
-        CommandLineRunner runner = new Admin().seedDefaultAdmin(userRepository, passwordEncoder);
+        runner.run();
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_treatsNullCredentialsAsAbsent() throws Exception {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, null, null);
+
+        runner.run();
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_failsWhenOnlyOneCredentialIsProvided() {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", "");
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Both ADMIN_EMAIL and ADMIN_PASSWORD must be configured.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_failsWhenEmailIsMissingButPasswordIsProvided() {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "", "StrongPassword123!");
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Both ADMIN_EMAIL and ADMIN_PASSWORD must be configured.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_rejectsAnAdminPasswordThatIsTooShort() {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", "too-short");
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("ADMIN_PASSWORD must be at least 12 characters and at most 72 UTF-8 bytes.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_rejectsAdminPasswordOverTheUtf8ByteLimit() {
+        String passwordWithTooManyUtf8Bytes = "\uD83D\uDE00".repeat(19);
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", passwordWithTooManyUtf8Bytes);
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("ADMIN_PASSWORD must be at least 12 characters and at most 72 UTF-8 bytes.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_doesNothingWhenAdminAlreadyExists() throws Exception {
+        when(userRepository.existsByEmail("admin@travel-plan.com")).thenReturn(true);
+
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", "StrongPassword123!");
         runner.run();
 
         verify(userRepository, never()).save(any(User.class));

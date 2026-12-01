@@ -97,11 +97,15 @@ class FilterTest {
 	void addsAuthenticatedHeadersAndSupportsMissingRole() {
 		Claims claims = Jwts.claims()
 				.subject("user-123")
-				.add("role", "ADMIN")
+				.add("role", "USER")
 				.build();
 
 		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
-		MockServerWebExchange exchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/trips")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+						.header("X-Authenticated-User-Id", "client-user")
+						.header("X-Authenticated-Role", "ADMIN"));
 		new Filter(new StubJwtUtil(claims))
 				.filter(exchange, sanitized -> {
 					forwarded.set(sanitized);
@@ -111,9 +115,9 @@ class FilterTest {
 
 		assertEquals("user-123",
 				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
-		assertEquals("ADMIN",
+		assertEquals("USER",
 				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
-		assertNull(exchange.getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
+		assertEquals("client-user", exchange.getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
 
 		Claims noRole = Jwts.claims()
 				.subject("user-456")

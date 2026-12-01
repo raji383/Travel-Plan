@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 
 class jwtUtilTest {
@@ -23,7 +22,7 @@ class jwtUtilTest {
 	@Test
 	void parsesSignedJwtClaims() {
 		jwtUtil util = new jwtUtil(SECRET);
-		SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET));
+		SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
 
 		String token = Jwts.builder()
 				.setSubject("user-123")
