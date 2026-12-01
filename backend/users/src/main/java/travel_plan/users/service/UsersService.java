@@ -73,33 +73,44 @@ public class UsersService {
         return saveUser(user);
     }
 
-    @Transactional
-    public void deactivateUser(UUID id, UUID authenticatedUserId) {
-        List<User> activeAdmins = userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
+    public void deleteUser(UUID id) {
         User user = findUser(id);
-        if (!user.isEnabled()) {
-            throw ApiException.conflict("User account is already deactivated");
-        }
-        if (user.getRole() == Role.ADMIN && activeAdmins.size() <= 1) {
-            if (id.equals(authenticatedUserId)) {
-                throw ApiException.conflict("Cannot deactivate your last active admin account");
+        if (user.getRole() == Role.ADMIN) {
+            List<User> activeAdmins = userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
+            if (activeAdmins.size() <= 1) {
+                throw ApiException.conflict("Cannot delete the last active admin account");
             }
-            throw ApiException.conflict("Cannot deactivate the last active admin account");
         }
-
-        user.setEnabled(false);
-        saveUser(user);
+        userRepository.delete(user);
     }
 
-    public void reactivateUser(UUID id) {
-        User user = findUser(id);
-        if (user.isEnabled()) {
-            throw ApiException.conflict("User account is already active");
-        }
+    // @Transactional
+    // public void deactivateUser(UUID id, UUID authenticatedUserId) {
+    //     List<User> activeAdmins = userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
+    //     User user = findUser(id);
+    //     if (!user.isEnabled()) {
+    //         throw ApiException.conflict("User account is already deactivated");
+    //     }
+    //     if (user.getRole() == Role.ADMIN && activeAdmins.size() <= 1) {
+    //         if (id.equals(authenticatedUserId)) {
+    //             throw ApiException.conflict("Cannot deactivate your last active admin account");
+    //         }
+    //         throw ApiException.conflict("Cannot deactivate the last active admin account");
+    //     }
 
-        user.setEnabled(true);
-        saveUser(user);
-    }
+    //     user.setEnabled(false);
+    //     saveUser(user);
+    // }
+
+    // public void reactivateUser(UUID id) {
+    //     User user = findUser(id);
+    //     if (user.isEnabled()) {
+    //         throw ApiException.conflict("User account is already active");
+    //     }
+
+    //     user.setEnabled(true);
+    //     saveUser(user);
+    // }
 
     private User findUser(UUID id) {
         return userRepository.findById(id)

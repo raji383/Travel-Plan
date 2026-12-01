@@ -67,32 +67,31 @@ public class AdminAction {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deactivateUser(
-            @PathVariable UUID id,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role,
-            @RequestHeader("X-Authenticated-User-Id") UUID authenticatedUserId) {
-        requireAdmin(role);
-        usersService.deactivateUser(id, authenticatedUserId);
-    }
-
-    @PatchMapping("/{id}/deactivate")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deactivateUserExplicitly(
-            @PathVariable UUID id,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role,
-            @RequestHeader("X-Authenticated-User-Id") UUID authenticatedUserId) {
-        requireAdmin(role);
-        usersService.deactivateUser(id, authenticatedUserId);
-    }
-
-    @PatchMapping("/{id}/reactivate")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reactivateUser(
+    public void deleteUser(
             @PathVariable UUID id,
             @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
         requireAdmin(role);
-        usersService.reactivateUser(id);
+        usersService.deleteUser(id);
     }
+
+    // @PatchMapping("/{id}/deactivate")
+    // @ResponseStatus(HttpStatus.NO_CONTENT)
+    // public void deactivateUserExplicitly(
+    //         @PathVariable UUID id,
+    //         @RequestHeader(value = "X-Authenticated-Role", required = false) String role,
+    //         @RequestHeader("X-Authenticated-User-Id") UUID authenticatedUserId) {
+    //     requireAdmin(role);
+    //     usersService.deactivateUser(id, authenticatedUserId);
+    // }
+
+    // @PatchMapping("/{id}/reactivate")
+    // @ResponseStatus(HttpStatus.NO_CONTENT)
+    // public void reactivateUser(
+    //         @PathVariable UUID id,
+    //         @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+    //     requireAdmin(role);
+    //     usersService.reactivateUser(id);
+    // }
 
     private static void requireAdmin(String role) {
         if (!"ADMIN".equals(role)) {

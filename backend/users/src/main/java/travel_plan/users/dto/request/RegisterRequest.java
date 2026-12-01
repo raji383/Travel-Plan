@@ -25,4 +25,12 @@ public class RegisterRequest {
     @Email(message = "Email should be valid")
     @Size(max = 254, message = "Email is too long")
     private String email;
+
+    @NotBlank(message = "Last name is required")
+    @Size(max = 80, message = "Last name is too long")
+    private String lastName;
+
+    @NotBlank(message = "Phone number is required")
+    @Size(max = 32, message = "Phone number is too long")
+    private String phone;
 }

@@ -28,13 +28,13 @@ public class AuthController {
         this.authService = authService;
     }
 
-    @PostMapping("/register")
-    @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse register(
-            @RequestBody @Valid RegisterRequest request) {
+    // @PostMapping("/register")
+    // @ResponseStatus(HttpStatus.CREATED)
+    // public UserResponse register(
+    //         @RequestBody @Valid RegisterRequest request) {
 
-        return authService.register(request);
-    }
+    //     return authService.register(request);
+    // }
 
     @PostMapping("/login")
     public LoginResponse login(

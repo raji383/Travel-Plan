@@ -37,6 +37,8 @@ class RequestValidationTest {
         request.setEmail("reda@test.com");
         request.setPassword("Passw0rd!");
         request.setConfirmPassword("Passw0rd!");
+        request.setLastName("User");
+        request.setPhone("555-0100");
         return request;
     }
 
@@ -58,9 +60,12 @@ class RequestValidationTest {
         request.setEmail("not-an-email");
         request.setPassword("short");
         request.setConfirmPassword("");
+        request.setLastName(" ");
+        request.setPhone("");
 
         assertThat(invalidFields(validator.validate(request)))
-                .containsExactlyInAnyOrder("username", "email", "password", "confirmPassword");
+                .containsExactlyInAnyOrder(
+                        "username", "email", "password", "confirmPassword", "lastName", "phone");
     }
 
     @Test

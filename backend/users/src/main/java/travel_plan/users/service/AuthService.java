@@ -35,33 +35,35 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    public UserResponse register(RegisterRequest request) {
-        String firstName = request.getUsername().trim();
-        String email = normalizeEmail(request.getEmail());
+    // public UserResponse register(RegisterRequest request) {
+    //     String firstName = request.getUsername().trim();
+    //     String email = normalizeEmail(request.getEmail());
 
-        if (!request.getPassword().equals(request.getConfirmPassword())) {
-            throw ApiException.badRequest("Passwords do not match");
-        }
-        if (userRepository.existsByEmail(email)) {
-            throw ApiException.conflict("Email is already registered");
-        }
+    //     if (!request.getPassword().equals(request.getConfirmPassword())) {
+    //         throw ApiException.badRequest("Passwords do not match");
+    //     }
+    //     if (userRepository.existsByEmail(email)) {
+    //         throw ApiException.conflict("Email is already registered");
+    //     }
 
-        User user = new User();
-        user.setFirstName(firstName);
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(DEFAULT_ROLE);
-        user.setEnabled(true);
+    //     User user = new User();
+    //     user.setFirstName(firstName);
+    //     user.setLastName(request.getLastName().trim());
+    //     user.setEmail(email);
+    //     user.setPassword(passwordEncoder.encode(request.getPassword()));
+    //     user.setPhone(request.getPhone().trim());
+    //     user.setRole(DEFAULT_ROLE);
+    //     user.setEnabled(true);
 
-        try {
-            user = userRepository.save(user);
-        } catch (DataIntegrityViolationException e) {
-            // Two requests registered the same email at the same time.
-            throw ApiException.conflict("Email is already registered");
-        }
+    //     try {
+    //         user = userRepository.save(user);
+    //     } catch (DataIntegrityViolationException e) {
+    //         // Two requests registered the same email at the same time.
+    //         throw ApiException.conflict("Email is already registered");
+    //     }
 
-        return UserResponse.from(user);
-    }
+    //     return UserResponse.from(user);
+    // }
 
     public LoginResponse login(LoginRequest request) {
         String email = normalizeEmail(request.getUsername());

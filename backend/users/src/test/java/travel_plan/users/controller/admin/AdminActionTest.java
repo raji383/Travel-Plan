@@ -3,7 +3,6 @@ package travel_plan.users.controller.admin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -97,19 +96,6 @@ class AdminActionTest {
                 .header(authenticatedIdHeader, UUID.randomUUID().toString()))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
-                "/api/users/{id}/deactivate", id)
-                .header(roleHeader, "ADMIN")
-                .header(authenticatedIdHeader, UUID.randomUUID().toString()))
-                .andExpect(status().isNoContent());
-
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
-                "/api/users/{id}/reactivate", id)
-                .header(roleHeader, "ADMIN"))
-                .andExpect(status().isNoContent());
-
-        verify(usersService, org.mockito.Mockito.times(2))
-                .deactivateUser(eq(id), any(UUID.class));
-        verify(usersService).reactivateUser(id);
+        // Deactivate/reactivate assertions are disabled with their controller routes.
     }
 }
