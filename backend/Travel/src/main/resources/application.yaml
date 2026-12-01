@@ -1,6 +1,8 @@
 spring:
   application:
     name: Travel
+  config:
+    import: optional:file:${ENV_FILE:../../.env}[.properties]
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/travel_db}
     username: ${SPRING_DATASOURCE_USERNAME:travel_user}
