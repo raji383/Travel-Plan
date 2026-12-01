@@ -10,10 +10,11 @@ public record UserResponse(
     String email,
     String role,
     String lastName,
-    String phone
+    String phone,
+    boolean enabled
 ) {
     public UserResponse(String username, String email, String role) {
-        this(null, username, email, role, null, null);
+        this(null, username, email, role, null, null, true);
     }
 
     public static UserResponse from(User user) {
@@ -23,6 +24,7 @@ public record UserResponse(
                 user.getEmail(),
                 user.getRole().name(),
                 user.getLastName(),
-                user.getPhone());
+                user.getPhone(),
+                user.isEnabled());
     }
 }

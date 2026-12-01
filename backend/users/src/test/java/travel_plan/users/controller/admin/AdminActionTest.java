@@ -3,6 +3,7 @@ package travel_plan.users.controller.admin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -59,7 +60,7 @@ class AdminActionTest {
     @Test
     void adminCanUseUserCrudEndpoints() throws Exception {
         UUID id = UUID.randomUUID();
-        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "USER", null, null);
+        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "USER", null, null, true);
         when(usersService.getAllUsers()).thenReturn(List.of(response));
         when(usersService.getUser(id)).thenReturn(response);
         when(usersService.createUser(any(CreateUserRequest.class))).thenReturn(response);
@@ -90,7 +91,25 @@ class AdminActionTest {
                         """))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/users/{id}", id).header(roleHeader, "ADMIN"))
+        String authenticatedIdHeader = "X-Authenticated-User-Id";
+        mockMvc.perform(delete("/api/users/{id}", id)
+                .header(roleHeader, "ADMIN")
+                .header(authenticatedIdHeader, UUID.randomUUID().toString()))
                 .andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/users/{id}/deactivate", id)
+                .header(roleHeader, "ADMIN")
+                .header(authenticatedIdHeader, UUID.randomUUID().toString()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/users/{id}/reactivate", id)
+                .header(roleHeader, "ADMIN"))
+                .andExpect(status().isNoContent());
+
+        verify(usersService, org.mockito.Mockito.times(2))
+                .deactivateUser(eq(id), any(UUID.class));
+        verify(usersService).reactivateUser(id);
     }
 }

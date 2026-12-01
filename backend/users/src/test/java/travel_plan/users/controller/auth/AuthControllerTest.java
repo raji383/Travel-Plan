@@ -66,7 +66,8 @@ class AuthControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("reda"))
                 .andExpect(jsonPath("$.email").value("reda@test.com"))
-                .andExpect(jsonPath("$.role").value("USER"));
+                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
@@ -146,13 +147,15 @@ class AuthControllerTest {
     void getMe_returnsTheAuthenticatedUser() throws Exception {
         UUID userId = UUID.randomUUID();
         when(authService.getCurrentUser(userId))
-                .thenReturn(new UserResponse(userId, "reda", "reda@test.com", "USER", null, null));
+                .thenReturn(new UserResponse(userId, "reda", "reda@test.com", "USER", null, null, true));
 
         mockMvc.perform(get("/api/auth/me")
                 .header("X-Authenticated-User-Id", userId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(userId.toString()))
                 .andExpect(jsonPath("$.username").value("reda"))
-                .andExpect(jsonPath("$.email").value("reda@test.com"));
+                .andExpect(jsonPath("$.email").value("reda@test.com"))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 }

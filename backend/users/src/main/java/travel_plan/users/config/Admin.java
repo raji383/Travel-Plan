@@ -1,6 +1,9 @@
 
 package travel_plan.users.config;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
@@ -34,12 +37,13 @@ public class Admin {
                         "Both ADMIN_EMAIL and ADMIN_PASSWORD must be configured.");
             }
 
-            if (adminPassword.length() < 12) {
+            int passwordByteLength = adminPassword.getBytes(StandardCharsets.UTF_8).length;
+            if (adminPassword.codePointCount(0, adminPassword.length()) < 12 || passwordByteLength > 72) {
                 throw new IllegalStateException(
-                        "ADMIN_PASSWORD must contain at least 12 characters.");
+                        "ADMIN_PASSWORD must be at least 12 characters and at most 72 UTF-8 bytes.");
             }
 
-            String normalizedEmail = adminEmail.trim().toLowerCase();
+            String normalizedEmail = adminEmail.trim().toLowerCase(Locale.ROOT);
 
             if (userRepository.existsByEmail(normalizedEmail)) {
                 return;
@@ -51,6 +55,7 @@ public class Admin {
             admin.setEmail(normalizedEmail);
             admin.setPassword(passwordEncoder.encode(adminPassword));
             admin.setRole(Role.ADMIN);
+            admin.setEnabled(true);
 
             userRepository.save(admin);
         };

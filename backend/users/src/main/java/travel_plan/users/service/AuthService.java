@@ -51,6 +51,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(DEFAULT_ROLE);
+        user.setEnabled(true);
 
         try {
             user = userRepository.save(user);
@@ -66,7 +67,9 @@ public class AuthService {
         String email = normalizeEmail(request.getUsername());
 
         User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (user == null
+                || !passwordEncoder.matches(request.getPassword(), user.getPassword())
+                || !user.isEnabled()) {
             throw ApiException.unauthorized(INVALID_CREDENTIALS);
         }
 

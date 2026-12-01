@@ -104,6 +104,8 @@ class AuthServiceTest {
         assertThat(saved.getValue().getEmail()).isEqualTo("reda@test.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
         assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
+        assertThat(saved.getValue().isEnabled()).isTrue();
+        assertThat(response.enabled()).isTrue();
     }
 
     @Test
@@ -144,6 +146,7 @@ class AuthServiceTest {
     @Test
     void login_succeedsWithEmail() {
         User user = storedUser();
+        assertThat(user.isEnabled()).isTrue();
         when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token");
@@ -184,6 +187,20 @@ class AuthServiceTest {
         LoginRequest request = loginRequest("reda@test.com", "wrong-password");
 
         assertThatThrownBy(() -> authService.login(request))
+                .satisfies(error -> assertApiError(
+                        error, HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void login_rejectsDisabledUserWithoutIssuingAToken() {
+        User user = storedUser();
+        user.setEnabled(false);
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.login(loginRequest("reda@test.com", PASSWORD)))
                 .satisfies(error -> assertApiError(
                         error, HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 

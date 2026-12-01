@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
@@ -72,9 +73,32 @@ public class UsersService {
         return saveUser(user);
     }
 
-    public void deleteUser(UUID id) {
+    @Transactional
+    public void deactivateUser(UUID id, UUID authenticatedUserId) {
+        List<User> activeAdmins = userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
         User user = findUser(id);
-        userRepository.delete(user);
+        if (!user.isEnabled()) {
+            throw ApiException.conflict("User account is already deactivated");
+        }
+        if (user.getRole() == Role.ADMIN && activeAdmins.size() <= 1) {
+            if (id.equals(authenticatedUserId)) {
+                throw ApiException.conflict("Cannot deactivate your last active admin account");
+            }
+            throw ApiException.conflict("Cannot deactivate the last active admin account");
+        }
+
+        user.setEnabled(false);
+        saveUser(user);
+    }
+
+    public void reactivateUser(UUID id) {
+        User user = findUser(id);
+        if (user.isEnabled()) {
+            throw ApiException.conflict("User account is already active");
+        }
+
+        user.setEnabled(true);
+        saveUser(user);
     }
 
     private User findUser(UUID id) {

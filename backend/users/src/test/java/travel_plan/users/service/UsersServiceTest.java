@@ -3,6 +3,7 @@ package travel_plan.users.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,6 +66,7 @@ class UsersServiceTest {
         assertThat(response.username()).isEqualTo("reda");
         assertThat(response.email()).isEqualTo("reda@test.com");
         assertThat(response.role()).isEqualTo("USER");
+        assertThat(response.enabled()).isTrue();
         assertThat(response.id()).isNotNull();
         verify(userRepository).save(org.mockito.ArgumentMatchers.argThat(saved ->
                 saved.getPassword().equals("hashed-password")
@@ -121,14 +123,75 @@ class UsersServiceTest {
     }
 
     @Test
-    void deleteUser_deletesTheExistingUser() {
+    void deactivateUser_disablesTheExistingUserWithoutDeletingIt() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        usersService.deactivateUser(id, UUID.randomUUID());
+
+        assertThat(user.isEnabled()).isFalse();
+        verify(userRepository).save(user);
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void deactivateUser_preventsLockingOutTheLastActiveAdmin() {
+        UUID id = UUID.randomUUID();
+        User admin = user(id, "admin", "admin@test.com");
+        admin.setRole(Role.ADMIN);
+        when(userRepository.findById(id)).thenReturn(Optional.of(admin));
+        when(userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN)).thenReturn(List.of(admin));
+
+        assertThatThrownBy(() -> usersService.deactivateUser(id, id))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        assertThat(admin.isEnabled()).isTrue();
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void deactivateUser_rejectsAnAlreadyDisabledUser() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "reda", "reda@test.com");
+        user.setEnabled(false);
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> usersService.deactivateUser(id, UUID.randomUUID()))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void reactivateUser_enablesADisabledUserWithoutDeletingIt() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "reda", "reda@test.com");
+        user.setEnabled(false);
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        usersService.reactivateUser(id);
+
+        assertThat(user.isEnabled()).isTrue();
+        verify(userRepository).save(user);
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void reactivateUser_rejectsAnAlreadyActiveUser() {
         UUID id = UUID.randomUUID();
         User user = user(id, "reda", "reda@test.com");
         when(userRepository.findById(id)).thenReturn(Optional.of(user));
 
-        usersService.deleteUser(id);
+        assertThatThrownBy(() -> usersService.reactivateUser(id))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
-        verify(userRepository).delete(user);
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test

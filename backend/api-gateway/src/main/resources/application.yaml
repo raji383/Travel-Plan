@@ -26,11 +26,11 @@ spring:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
           routes:
             - id: user-auth
-              uri: lb://user-service
+              uri: lb://users
               predicates:
                 - Path=/api/auth/**
             - id: user-profile
-              uri: lb://user-service
+              uri: lb://users
               predicates:
                 - Path=/api/users/**
             

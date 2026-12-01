@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -66,11 +67,31 @@ public class AdminAction {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteUser(
+    public void deactivateUser(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role,
+            @RequestHeader("X-Authenticated-User-Id") UUID authenticatedUserId) {
+        requireAdmin(role);
+        usersService.deactivateUser(id, authenticatedUserId);
+    }
+
+    @PatchMapping("/{id}/deactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivateUserExplicitly(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role,
+            @RequestHeader("X-Authenticated-User-Id") UUID authenticatedUserId) {
+        requireAdmin(role);
+        usersService.deactivateUser(id, authenticatedUserId);
+    }
+
+    @PatchMapping("/{id}/reactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reactivateUser(
             @PathVariable UUID id,
             @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
         requireAdmin(role);
-        usersService.deleteUser(id);
+        usersService.reactivateUser(id);
     }
 
     private static void requireAdmin(String role) {
