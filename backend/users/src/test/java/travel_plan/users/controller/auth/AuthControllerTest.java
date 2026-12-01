@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,6 +26,7 @@ import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.exception.GlobalExceptionHandler;
 import travel_plan.users.service.AuthService;
+import java.util.UUID;
 
 /**
  * Standalone MockMvc test: exercises AuthController, Bean Validation and
@@ -138,5 +140,19 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void getMe_returnsTheAuthenticatedUser() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(authService.getCurrentUser(userId))
+                .thenReturn(new UserResponse(userId, "reda", "reda@test.com", "USER", null, null));
+
+        mockMvc.perform(get("/api/auth/me")
+                .header("X-Authenticated-User-Id", userId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(userId.toString()))
+                .andExpect(jsonPath("$.username").value("reda"))
+                .andExpect(jsonPath("$.email").value("reda@test.com"));
     }
 }

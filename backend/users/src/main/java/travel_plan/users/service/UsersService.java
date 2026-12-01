@@ -1,16 +1,129 @@
 package travel_plan.users.service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import travel_plan.users.dto.request.CreateUserRequest;
+import travel_plan.users.dto.request.UpdateUserRequest;
 import travel_plan.users.dto.response.UserResponse;
+import travel_plan.users.exception.ApiException;
+import travel_plan.users.model.Role;
+import travel_plan.users.model.User;
+import travel_plan.users.repository.UserRepository;
 
 @Service
 public class UsersService {
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public List<UserResponse> getallusers() {
-        return List.of();
+    public UsersService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
+    public List<UserResponse> getAllUsers() {
+        return userRepository.findAll().stream()
+                .map(UserResponse::from)
+                .toList();
+    }
+
+    public UserResponse getUser(UUID id) {
+        return UserResponse.from(findUser(id));
+    }
+
+    public UserResponse createUser(CreateUserRequest request) {
+        if (!request.getPassword().equals(request.getConfirmPassword())) {
+            throw ApiException.badRequest("Passwords do not match");
+        }
+
+        String email = normalizeEmail(request.getEmail());
+        ensureEmailAvailable(email);
+
+        User user = new User();
+        user.setFirstName(request.getUsername().trim());
+        user.setLastName(request.getLastName());
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setPhone(request.getPhone());
+        user.setRole(request.getRole() == null ? Role.USER : request.getRole());
+
+        return saveUser(user);
+    }
+
+    public UserResponse updateUser(UUID id, UpdateUserRequest request) {
+        User user = findUser(id);
+        String email = normalizeEmail(request.getEmail());
+        ensureEmailAvailableForUser(email, id);
+        updatePasswordIfProvided(user, request);
+
+        user.setFirstName(request.getUsername().trim());
+        user.setLastName(request.getLastName());
+        user.setEmail(email);
+        user.setPhone(request.getPhone());
+        if (request.getRole() != null) {
+            user.setRole(request.getRole());
+        }
+
+        return saveUser(user);
+    }
+
+    public void deleteUser(UUID id) {
+        User user = findUser(id);
+        userRepository.delete(user);
+    }
+
+    private User findUser(UUID id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+    }
+
+    private void ensureEmailAvailable(String email) {
+        if (userRepository.existsByEmail(email)) {
+            throw ApiException.conflict("Email is already registered");
+        }
+    }
+
+    private void ensureEmailAvailableForUser(String email, UUID id) {
+        userRepository.findByEmail(email)
+                .filter(existingUser -> !id.equals(existingUser.getId()))
+                .ifPresent(existingUser -> {
+                    throw ApiException.conflict("Email is already registered");
+                });
+    }
+
+    private void updatePasswordIfProvided(User user, UpdateUserRequest request) {
+        String password = request.getPassword();
+        String confirmation = request.getConfirmPassword();
+        boolean passwordProvided = password != null && !password.isBlank();
+        boolean confirmationProvided = confirmation != null && !confirmation.isBlank();
+
+        if (!passwordProvided && !confirmationProvided) {
+            return;
+        }
+        if (!passwordProvided || !confirmationProvided || !password.equals(confirmation)) {
+            throw ApiException.badRequest("Passwords do not match");
+        }
+        if (password.length() < 8 || password.length() > 72) {
+            throw ApiException.badRequest("Password must be between 8 and 72 characters");
+        }
+
+        user.setPassword(passwordEncoder.encode(password));
+    }
+
+    private UserResponse saveUser(User user) {
+        try {
+            return UserResponse.from(userRepository.save(user));
+        } catch (DataIntegrityViolationException exception) {
+            throw ApiException.conflict("Email is already registered");
+        }
+    }
+
+    private static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
 }

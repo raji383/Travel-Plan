@@ -21,6 +21,9 @@ app:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
     expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+  admin:
+    email: ${ADMIN_EMAIL:admin@travel-plan.com}
+    password: ${ADMIN_PASSWORD:YourStrongPassword123!}
 
 eureka:
   client:

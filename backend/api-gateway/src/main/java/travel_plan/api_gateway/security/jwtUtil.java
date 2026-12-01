@@ -1,5 +1,5 @@
 
-package travel_plan.security;
+package travel_plan.api_gateway.security;
 
 import java.nio.charset.StandardCharsets;
 

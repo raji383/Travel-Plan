@@ -73,7 +73,6 @@ class AuthServiceTest {
         user.setEmail("reda@test.com");
         user.setPassword("hashed");
         user.setRole(Role.USER);
-        user.setEnabled(true);
         return user;
     }
 
@@ -90,6 +89,7 @@ class AuthServiceTest {
     void register_savesNormalizedUserWithHashedPasswordAndUserRole() {
         when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
         when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserResponse response = authService.register(
                 registerRequest("  reda ", "  Reda@Test.COM ", PASSWORD, PASSWORD));
@@ -104,7 +104,6 @@ class AuthServiceTest {
         assertThat(saved.getValue().getEmail()).isEqualTo("reda@test.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
         assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
-        assertThat(saved.getValue().isEnabled()).isTrue();
     }
 
     @Test

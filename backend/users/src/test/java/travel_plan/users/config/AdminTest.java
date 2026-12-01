@@ -30,25 +30,26 @@ class AdminTest {
 
     @Test
     void seedDefaultAdmin_createsAdminWhenMissing() throws Exception {
-        when(userRepository.existsByEmail("admin@blog.com")).thenReturn(false);
-        when(passwordEncoder.encode("admin123")).thenReturn("hashed-admin");
+        when(userRepository.existsByEmail("admin@travel-plan.com")).thenReturn(false);
+        when(passwordEncoder.encode("StrongPassword123!")).thenReturn("hashed-admin");
 
-        CommandLineRunner runner = new Admin().seedDefaultAdmin(userRepository, passwordEncoder);
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", "StrongPassword123!");
         runner.run();
 
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(saved.capture());
-        assertThat(saved.getValue().getEmail()).isEqualTo("admin@blog.com");
+        assertThat(saved.getValue().getEmail()).isEqualTo("admin@travel-plan.com");
         assertThat(saved.getValue().getPassword()).isEqualTo("hashed-admin");
         assertThat(saved.getValue().getRole()).isEqualTo(Role.ADMIN);
-        assertThat(saved.getValue().isEnabled()).isTrue();
     }
 
     @Test
     void seedDefaultAdmin_doesNothingWhenAdminAlreadyExists() throws Exception {
-        when(userRepository.existsByEmail("admin@blog.com")).thenReturn(true);
+        when(userRepository.existsByEmail("admin@travel-plan.com")).thenReturn(true);
 
-        CommandLineRunner runner = new Admin().seedDefaultAdmin(userRepository, passwordEncoder);
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", "StrongPassword123!");
         runner.run();
 
         verify(userRepository, never()).save(any(User.class));
