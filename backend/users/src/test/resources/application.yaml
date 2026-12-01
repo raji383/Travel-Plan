@@ -1,15 +1,15 @@
 spring:
   application:
     name: users
-   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/users_db}
-    username: ${SPRING_DATASOURCE_USERNAME:users_user}
-    password: ${SPRING_DATASOURCE_PASSWORD}
-    driver-class-name: org.postgresql.Driver
+  datasource:
+    url: jdbc:h2:mem:users_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
 
   jpa:
     hibernate:
-      ddl-auto: validate   
+      ddl-auto: create-drop
     open-in-view: false
     properties:
       hibernate:
