@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -84,6 +85,50 @@ class UsersServiceTest {
     }
 
     @Test
+    void createUser_rejectsAnExistingEmail() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> usersService.createUser(createRequest("reda", "reda@test.com")))
+                .isInstanceOfSatisfying(ApiException.class, exception -> {
+                    assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(exception.getMessage()).isEqualTo("Email is already registered");
+                });
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void createUser_mapsOptionalProfileFieldsAndExplicitRole() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("Passw0rd!")).thenReturn("hashed-password");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        CreateUserRequest request = createRequest("reda", "reda@test.com");
+        request.setLastName("User");
+        request.setPhone("555-0100");
+        request.setRole(Role.ADMIN);
+
+        var response = usersService.createUser(request);
+
+        assertThat(response.lastName()).isEqualTo("User");
+        assertThat(response.phone()).isEqualTo("555-0100");
+        assertThat(response.role()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void createUser_mapsConcurrentDuplicateToConflict() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("Passw0rd!")).thenReturn("hashed-password");
+        when(userRepository.save(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate email"));
+
+        assertThatThrownBy(() -> usersService.createUser(createRequest("reda", "reda@test.com")))
+                .isInstanceOfSatisfying(ApiException.class, exception -> {
+                    assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(exception.getMessage()).isEqualTo("Email is already registered");
+                });
+    }
+
+    @Test
     void updateUser_rejectsAnEmailOwnedByAnotherUser() {
         UUID id = UUID.randomUUID();
         User current = user(id, "reda", "reda@test.com");
@@ -95,6 +140,116 @@ class UsersServiceTest {
         assertThatThrownBy(() -> usersService.updateUser(id, request))
                 .isInstanceOfSatisfying(ApiException.class, exception ->
                         assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void getUser_returnsTheMatchingUser() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+
+        var response = usersService.getUser(id);
+
+        assertThat(response.id()).isEqualTo(id);
+        assertThat(response.username()).isEqualTo("reda");
+        assertThat(response.email()).isEqualTo("reda@test.com");
+    }
+
+    @Test
+    void updateUser_preservesPasswordAndRoleWhenTheyAreOmitted() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+        when(userRepository.save(current)).thenReturn(current);
+        UpdateUserRequest request = updateRequest("reda", "reda@test.com");
+        request.setPassword("");
+        request.setConfirmPassword(" ");
+
+        var response = usersService.updateUser(id, request);
+
+        assertThat(current.getPassword()).isEqualTo("hashed");
+        assertThat(current.getRole()).isEqualTo(Role.USER);
+        assertThat(response.role()).isEqualTo("USER");
+        verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void updateUser_rejectsAnIncompletePasswordChange() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+        UpdateUserRequest request = updateRequest("reda", "reda@test.com");
+        request.setConfirmPassword("Newpass1!");
+
+        assertThatThrownBy(() -> usersService.updateUser(id, request))
+                .isInstanceOfSatisfying(ApiException.class, exception -> {
+                    assertThat(exception.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(exception.getMessage()).isEqualTo("Passwords do not match");
+                });
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void updateUser_rejectsPasswordWithoutConfirmation() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+        UpdateUserRequest request = updateRequest("reda", "reda@test.com");
+        request.setPassword("Newpass1!");
+
+        assertThatThrownBy(() -> usersService.updateUser(id, request))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getMessage()).isEqualTo("Passwords do not match"));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void updateUser_rejectsMismatchedPasswordConfirmation() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+        UpdateUserRequest request = updateRequest("reda", "reda@test.com");
+        request.setPassword("Newpass1!");
+        request.setConfirmPassword("Otherpass1!");
+
+        assertThatThrownBy(() -> usersService.updateUser(id, request))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getMessage()).isEqualTo("Passwords do not match"));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void updateUser_rejectsPasswordsOutsideTheSupportedLength() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+
+        UpdateUserRequest shortPassword = updateRequest("reda", "reda@test.com");
+        shortPassword.setPassword("short");
+        shortPassword.setConfirmPassword("short");
+        assertThatThrownBy(() -> usersService.updateUser(id, shortPassword))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getMessage())
+                                .isEqualTo("Password must be between 8 and 72 characters"));
+
+        String longPassword = "P".repeat(73);
+        UpdateUserRequest longPasswordRequest = updateRequest("reda", "reda@test.com");
+        longPasswordRequest.setPassword(longPassword);
+        longPasswordRequest.setConfirmPassword(longPassword);
+        assertThatThrownBy(() -> usersService.updateUser(id, longPasswordRequest))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getMessage())
+                                .isEqualTo("Password must be between 8 and 72 characters"));
+
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -120,6 +275,33 @@ class UsersServiceTest {
         assertThat(response.phone()).isEqualTo("555-0100");
         assertThat(response.role()).isEqualTo("ADMIN");
         assertThat(current.getPassword()).isEqualTo("new-hash");
+    }
+
+    @Test
+    void updateUser_returnsNotFoundForAnUnknownUser() {
+        UUID id = UUID.randomUUID();
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> usersService.updateUser(id, updateRequest("reda", "reda@test.com")))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void deleteUser_rejectsDeletingTheLastActiveAdmin() {
+        UUID id = UUID.randomUUID();
+        User admin = user(id, "admin", "admin@test.com");
+        admin.setRole(Role.ADMIN);
+        when(userRepository.findById(id)).thenReturn(Optional.of(admin));
+        when(userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN)).thenReturn(List.of(admin));
+
+        assertThatThrownBy(() -> usersService.deleteUser(id))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+
+        verify(userRepository, never()).delete(any(User.class));
     }
 
     // @Test

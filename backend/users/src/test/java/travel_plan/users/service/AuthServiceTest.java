@@ -212,4 +212,32 @@ class AuthServiceTest {
 
         verifyNoInteractions(jwtService);
     }
+
+    @Test
+    void getCurrentUser_returnsTheMatchingSafeResponse() {
+        UUID id = UUID.randomUUID();
+        User user = storedUser();
+        user.setId(id);
+        user.setLastName("User");
+        user.setPhone("555-0100");
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+
+        UserResponse response = authService.getCurrentUser(id);
+
+        assertThat(response.id()).isEqualTo(id);
+        assertThat(response.username()).isEqualTo("reda");
+        assertThat(response.email()).isEqualTo("reda@test.com");
+        assertThat(response.lastName()).isEqualTo("User");
+        assertThat(response.phone()).isEqualTo("555-0100");
+        assertThat(response.enabled()).isTrue();
+    }
+
+    @Test
+    void getCurrentUser_returnsNotFoundForAnUnknownId() {
+        UUID id = UUID.randomUUID();
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.getCurrentUser(id))
+                .satisfies(error -> assertApiError(error, HttpStatus.NOT_FOUND, "User not found"));
+    }
 }

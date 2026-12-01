@@ -58,6 +58,16 @@ class AdminTest {
     }
 
     @Test
+    void seedDefaultAdmin_treatsNullCredentialsAsAbsent() throws Exception {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, null, null);
+
+        runner.run();
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
     void seedDefaultAdmin_failsWhenOnlyOneCredentialIsProvided() {
         CommandLineRunner runner = new Admin().seedDefaultAdmin(
                 userRepository, passwordEncoder, "admin@travel-plan.com", "");
@@ -70,9 +80,34 @@ class AdminTest {
     }
 
     @Test
+    void seedDefaultAdmin_failsWhenEmailIsMissingButPasswordIsProvided() {
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "", "StrongPassword123!");
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Both ADMIN_EMAIL and ADMIN_PASSWORD must be configured.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
     void seedDefaultAdmin_rejectsAnAdminPasswordThatIsTooShort() {
         CommandLineRunner runner = new Admin().seedDefaultAdmin(
                 userRepository, passwordEncoder, "admin@travel-plan.com", "too-short");
+
+        assertThatThrownBy(() -> runner.run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("ADMIN_PASSWORD must be at least 12 characters and at most 72 UTF-8 bytes.");
+
+        verifyNoInteractions(userRepository, passwordEncoder);
+    }
+
+    @Test
+    void seedDefaultAdmin_rejectsAdminPasswordOverTheUtf8ByteLimit() {
+        String passwordWithTooManyUtf8Bytes = "\uD83D\uDE00".repeat(19);
+        CommandLineRunner runner = new Admin().seedDefaultAdmin(
+                userRepository, passwordEncoder, "admin@travel-plan.com", passwordWithTooManyUtf8Bytes);
 
         assertThatThrownBy(() -> runner.run())
                 .isInstanceOf(IllegalStateException.class)
