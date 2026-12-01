@@ -1,5 +1,6 @@
 package travel_plan.users.controller.auth;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import travel_plan.users.dto.request.LoginRequest;
 import travel_plan.users.dto.request.RegisterRequest;
 import travel_plan.users.dto.response.LoginResponse;
-import travel_plan.users.dto.response.RegistrationResponse;
+import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.service.AuthService;
 
 import org.springframework.http.HttpStatus;
@@ -26,7 +27,7 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public RegistrationResponse register(
+    public UserResponse register(
             @RequestBody @Valid RegisterRequest request) {
 
         return authService.register(request);
@@ -37,5 +38,10 @@ public class AuthController {
             @RequestBody @Valid LoginRequest request) {
 
         return authService.login(request);
+    }
+
+    @GetMapping("/me")
+    public void getme() {
+
     }
 }
