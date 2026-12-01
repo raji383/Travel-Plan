@@ -40,109 +40,109 @@ services:
       timeout: 5s
       retries: 10
 
-  # frontend:
-  #   image: node:24-alpine
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: sh -c "npm ci && npm start -- --host 0.0.0.0"
-  #   ports:
-  #     - "4200:4200"
-  #   volumes:
-  #     - ./frontend:/app
-  #     - frontend_node_modules:/app/node_modules
+  frontend:
+    image: node:24-alpine
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: sh -c "npm ci && npm start -- --host 0.0.0.0"
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
 
-  # api-gateway:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   ports:
-  #     - "127.0.0.1:8080:8080"
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   environment:
-  #     API_GATEWAY_PORT: 8080
-  #     EUREKA_URL: http://eureka:8761/eureka
-  #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-  #   volumes:
-  #     - ./backend/api-gateway:/app
-  #     - maven_repository:/root/.m2
+  api-gateway:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    ports:
+      - "127.0.0.1:8081:8080"
+    working_dir: /app
+    command: mvn spring-boot:run
+    environment:
+      API_GATEWAY_PORT: 8080
+      EUREKA_URL: http://eureka:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    volumes:
+      - ./backend/api-gateway:/app
+      - maven_repository:/root/.m2
 
-  # eureka:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   ports:
-  #     - "8761:8761"
-  #   environment:
-  #     SERVER_PORT: 8761
-  #   volumes:
-  #     - ./backend/eureka:/app
-  #     - maven_repository:/root/.m2
+  eureka:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    ports:
+      - "8761:8761"
+    environment:
+      SERVER_PORT: 8761
+    volumes:
+      - ./backend/eureka:/app
+      - maven_repository:/root/.m2
 
-  # users:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   environment:
-  #     SERVER_PORT: 8081
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
-  #     SPRING_DATASOURCE_USERNAME: users_user
-  #     SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD}
-  #     EUREKA_SERVER_URL: http://eureka:8761/eureka/
-  #     ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-  #     ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-  #     JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-  #   volumes:
-  #     - ./backend/users:/app
-  #     - maven_repository:/root/.m2
+  users:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
+      SPRING_DATASOURCE_USERNAME: users_user
+      SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD}
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    volumes:
+      - ./backend/users:/app
+      - maven_repository:/root/.m2
 
-  # travel:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   environment:
-  #     SERVER_PORT: 8082
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_db
-  #     SPRING_DATASOURCE_USERNAME: travel_user
-  #     SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
-  #   volumes:
-  #     - ./backend/Travel:/app
-  #     - maven_repository:/root/.m2
+  travel:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_db
+      SPRING_DATASOURCE_USERNAME: travel_user
+      SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
+    volumes:
+      - ./backend/Travel:/app
+      - maven_repository:/root/.m2
 
-  # payment:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   environment:
-  #     SERVER_PORT: 8083
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
-  #     SPRING_DATASOURCE_USERNAME: payment_user
-  #     SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD}
-  #   volumes:
-  #     - ./backend/Payment:/app
-  #     - maven_repository:/root/.m2
+  payment:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
+      SPRING_DATASOURCE_USERNAME: payment_user
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD}
+    volumes:
+      - ./backend/Payment:/app
+      - maven_repository:/root/.m2
 
 volumes:
-  # frontend_node_modules:
-  # maven_repository:
+  frontend_node_modules:
+  maven_repository:
   postgres_data:
   neo4j-data:
 
