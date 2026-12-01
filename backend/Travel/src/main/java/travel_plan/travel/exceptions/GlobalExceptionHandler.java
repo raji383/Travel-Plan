@@ -10,6 +10,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -62,8 +63,8 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "CONFLICT", "The request conflicts with existing data");
     }
 
-    @ExceptionHandler(java.nio.file.AccessDeniedException.class)
-    public ResponseEntity<ApiErrorResponse> handleDenied(java.nio.file.AccessDeniedException ex) {
+    @ExceptionHandler({ AccessDeniedException.class, java.nio.file.AccessDeniedException.class })
+    public ResponseEntity<ApiErrorResponse> handleDenied(Exception ex) {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to access this resource");
     }
 

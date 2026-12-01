@@ -1,6 +1,6 @@
 spring:
   application:
-    name: travel-plan
+    name: api-gateway
   config:
     import: optional:file:${ENV_FILE:../../.env}[.properties]
   cloud:

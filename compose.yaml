@@ -52,31 +52,34 @@ services:
   #     - ./frontend:/app
   #     - frontend_node_modules:/app/node_modules
 
-  # api-gateway:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   environment:
-  #     SERVER_PORT: 8080
-  #   volumes:
-  #     - ./backend/api-gateway:/app
-  #     - maven_repository:/root/.m2
+  api-gateway:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    environment:
+      API_GATEWAY_PORT: ${API_GATEWAY_PORT:-8443}
+      JWT_SECRET: ${JWT_SECRET:?Set a non-empty JWT_SECRET in .env}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-3600000}
+      EUREKA_URL: http://eureka:8761/eureka
+    volumes:
+      - ./backend/api-gateway:/app
+      - maven_repository:/root/.m2
 
-  # eureka:
-  #   image: maven:3.9-eclipse-temurin-17
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: mvn spring-boot:run
-  #   ports:
-  #     - "8761:8761"
-  #   environment:
-  #     SERVER_PORT: 8761
-  #   volumes:
-  #     - ./backend/eureka:/app
-  #     - maven_repository:/root/.m2
+  eureka:
+    image: maven:3.9-eclipse-temurin-17
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: mvn spring-boot:run
+    ports:
+      - "8761:8761"
+    environment:
+      SERVER_PORT: 8761
+    volumes:
+      - ./backend/eureka:/app
+      - maven_repository:/root/.m2
 
   # users:
   #   image: maven:3.9-eclipse-temurin-17
@@ -134,7 +137,7 @@ services:
 
 volumes:
   # frontend_node_modules:
-  # maven_repository:
+  maven_repository:
   postgres_data:
   neo4j-data:
 
