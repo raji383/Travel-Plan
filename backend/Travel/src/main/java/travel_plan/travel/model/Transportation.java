@@ -1,7 +1,6 @@
 package travel_plan.travel.model;
 import java.math.BigDecimal;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
