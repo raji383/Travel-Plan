@@ -4,6 +4,7 @@
 }
 
 .login-page {
+  box-sizing: border-box;
   display: grid;
   min-height: 100vh;
   place-items: center;
@@ -12,7 +13,8 @@
 }
 
 .login-card {
-  width: min(100%, 440px);
+  box-sizing: border-box;
+  width: min(100%, 520px);
   padding: 40px;
   border: 1px solid #e5eaf2;
   border-radius: 20px;
