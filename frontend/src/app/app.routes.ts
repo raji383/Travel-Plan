@@ -6,6 +6,9 @@ import { authGuard } from './core/guards/auth-guard';
 import { Layout } from './features/layout/layout';
 import { roleGuard } from './core/guards/role-guard';
 import { Dashboard } from './features/dashboard/dashboard';
+import { Users } from './shared/components/users/users';
+import { Travels } from './shared/components/travels/travels';
+import { Payment } from './shared/components/payment/payment';
 
 export const routes: Routes = [
     { path: 'login', component: Auth, canActivate: [guestGuard] },
@@ -16,7 +19,17 @@ export const routes: Routes = [
         canActivate: [authGuard],
         children: [
             { path: 'home', component: Home, canActivate: [authGuard] },
-            { path: 'dashboard', component: Dashboard, canActivate: [roleGuard(['ADMIN'])] },
+            {
+                path: 'dashboard',
+                component: Dashboard,
+                canActivate: [roleGuard(['ADMIN'])],
+                children: [
+                    { path: '', redirectTo: 'users', pathMatch: 'full' },
+                    { path: 'users', component: Users, canActivate: [authGuard] },
+                    { path: 'travels', component: Travels, canActivate: [authGuard] },
+                    { path: 'payment', component: Payment, canActivate: [authGuard] },
+                ],
+            },
         ]
     },
     { path: '**', redirectTo: 'login' }

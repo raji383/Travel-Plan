@@ -19,7 +19,7 @@
       @for (item of menuItems; track item.route) {
         <li
           routerLinkActive="active"
-          [routerLinkActiveOptions]="{ exact: true }"
+          [routerLinkActiveOptions]="item.route === '/dashboard' ? { exact: false } : { exact: true }"
         >
           <a [routerLink]="item.route" [attr.aria-label]="item.label">
             <span class="material-symbols-outlined" aria-hidden="true">{{ item.icon }}</span>

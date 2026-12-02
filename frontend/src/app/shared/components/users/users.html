@@ -1,0 +1,192 @@
+<section class="user-management" aria-labelledby="users-heading">
+  <header class="user-toolbar">
+    <div>
+      <h2 id="users-heading">Users</h2>
+      <p>Manage registered accounts and access roles.</p>
+    </div>
+    <button type="button" class="create-button" (click)="createUser()">
+      <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+      Create user
+    </button>
+  </header>
+
+  @if (showCreateForm()) {
+    <div class="dialog-backdrop">
+      <section
+        class="create-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-user-title"
+      >
+        <header class="dialog-header">
+          <div>
+            <p class="eyebrow">USER MANAGEMENT</p>
+            <h2 id="create-user-title">Create user</h2>
+          </div>
+          <button
+            type="button"
+            class="close-button"
+            aria-label="Close create user form"
+            [disabled]="isCreating()"
+            (click)="closeCreateForm()"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+
+        <form [formGroup]="createUserForm" (ngSubmit)="submitCreateUser()" novalidate>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="create-username">Username <span aria-hidden="true">*</span></label>
+              <input
+                id="create-username"
+                type="text"
+                formControlName="username"
+                autocomplete="username"
+                [attr.aria-invalid]="createUserForm.controls.username.invalid && createUserForm.controls.username.touched"
+              />
+              @if (createUserForm.controls.username.touched && createUserForm.controls.username.hasError('required')) {
+                <p class="field-error">Enter a username.</p>
+              } @else if (createUserForm.controls.username.touched && createUserForm.controls.username.hasError('minlength')) {
+                <p class="field-error">Username must be at least 3 characters.</p>
+              } @else if (createUserForm.controls.username.touched && createUserForm.controls.username.hasError('maxlength')) {
+                <p class="field-error">Username must be 30 characters or fewer.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-email">Email <span aria-hidden="true">*</span></label>
+              <input
+                id="create-email"
+                type="email"
+                formControlName="email"
+                autocomplete="email"
+                [attr.aria-invalid]="createUserForm.controls.email.invalid && createUserForm.controls.email.touched"
+              />
+              @if (createUserForm.controls.email.touched && createUserForm.controls.email.hasError('required')) {
+                <p class="field-error">Enter an email address.</p>
+              } @else if (createUserForm.controls.email.touched && createUserForm.controls.email.hasError('email')) {
+                <p class="field-error">Enter a valid email address.</p>
+              } @else if (createUserForm.controls.email.touched && createUserForm.controls.email.hasError('maxlength')) {
+                <p class="field-error">Email must be 254 characters or fewer.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-password">Password <span aria-hidden="true">*</span></label>
+              <input
+                id="create-password"
+                type="password"
+                formControlName="password"
+                autocomplete="new-password"
+                [attr.aria-invalid]="createUserForm.controls.password.invalid && createUserForm.controls.password.touched"
+              />
+              @if (createUserForm.controls.password.touched && createUserForm.controls.password.hasError('required')) {
+                <p class="field-error">Enter a password.</p>
+              } @else if (createUserForm.controls.password.touched && createUserForm.controls.password.hasError('minlength')) {
+                <p class="field-error">Password must be at least 8 characters.</p>
+              } @else if (createUserForm.controls.password.touched && createUserForm.controls.password.hasError('maxlength')) {
+                <p class="field-error">Password must be 72 characters or fewer.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-confirm-password">Confirm password <span aria-hidden="true">*</span></label>
+              <input
+                id="create-confirm-password"
+                type="password"
+                formControlName="confirmPassword"
+                autocomplete="new-password"
+                [attr.aria-invalid]="(createUserForm.controls.confirmPassword.invalid || createUserForm.hasError('passwordsDoNotMatch')) && createUserForm.controls.confirmPassword.touched"
+              />
+              @if (createUserForm.controls.confirmPassword.touched && createUserForm.controls.confirmPassword.hasError('required')) {
+                <p class="field-error">Confirm the password.</p>
+              } @else if (createUserForm.controls.confirmPassword.touched && createUserForm.hasError('passwordsDoNotMatch')) {
+                <p class="field-error">Passwords do not match.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-last-name">Last name</label>
+              <input id="create-last-name" type="text" formControlName="lastName" autocomplete="family-name" />
+              @if (createUserForm.controls.lastName.touched && createUserForm.controls.lastName.hasError('maxlength')) {
+                <p class="field-error">Last name must be 80 characters or fewer.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-phone">Phone</label>
+              <input id="create-phone" type="tel" formControlName="phone" autocomplete="tel" />
+              @if (createUserForm.controls.phone.touched && createUserForm.controls.phone.hasError('maxlength')) {
+                <p class="field-error">Phone must be 32 characters or fewer.</p>
+              }
+            </div>
+
+            <div class="form-field">
+              <label for="create-role">Role</label>
+              <select id="create-role" formControlName="role">
+                <option value="USER">User</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+          </div>
+
+          @if (createError()) {
+            <p class="form-error" role="alert">{{ createError() }}</p>
+          }
+
+          <footer class="dialog-actions">
+            <button type="button" class="cancel-button" [disabled]="isCreating()" (click)="closeCreateForm()">
+              Cancel
+            </button>
+            <button type="submit" class="submit-button" [disabled]="isCreating()">
+              {{ isCreating() ? 'Creating...' : 'Create user' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (isLoading()) {
+    <p class="status-message" role="status">Loading users...</p>
+  } @else if (loadError()) {
+    <div class="status-message error-message" role="alert">
+      <span>{{ loadError() }}</span>
+      <button type="button" (click)="fetchUsers()">Try again</button>
+    </div>
+  } @else if (users().length === 0) {
+    <p class="status-message">No users found.</p>
+  } @else {
+    <section class="users-grid" aria-label="Users">
+      @for (user of users(); track user.id) {
+        <article class="user-card">
+          <div class="user-avatar" aria-hidden="true">{{ user.username.charAt(0).toUpperCase() }}</div>
+          <div class="user-details">
+            <h3>{{ user.username }}</h3>
+            <p>{{ user.email }}</p>
+          </div>
+          <span class="role-badge">{{ user.role }}</span>
+          <div class="card-actions">
+            <button
+              type="button"
+              class="action-button"
+              [attr.aria-label]="'Edit ' + user.username"
+              (click)="editUser(user.id)"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              class="action-button delete-button"
+              [attr.aria-label]="'Delete ' + user.username"
+              (click)="deleteUser(user.id)"
+            >
+              Delete
+            </button>
+          </div>
+        </article>
+      }
+    </section>
+  }
+</section>
