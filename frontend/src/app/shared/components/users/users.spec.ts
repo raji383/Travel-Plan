@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { UserRole } from '../../models/admin';
 import { Users } from './users';
 
 describe('Users', () => {
@@ -36,7 +37,7 @@ describe('Users', () => {
       confirmPassword: 'TravelPass1',
       lastName: 'Jordan',
       phone: '5550100',
-      role: 'USER',
+      role: UserRole.USER,
     });
 
     component.submitCreateUser();
@@ -50,13 +51,13 @@ describe('Users', () => {
       confirmPassword: 'TravelPass1',
       lastName: 'Jordan',
       phone: '5550100',
-      role: 'USER',
+      role: UserRole.USER,
     });
     request.flush({
       id: 'user-id',
       username: 'jordan',
       email: 'jordan@example.com',
-      role: 'USER',
+      role: UserRole.USER,
     });
 
     expect(component.users()).toHaveLength(1);
@@ -73,12 +74,63 @@ describe('Users', () => {
       confirmPassword: 'DifferentPass2',
       lastName: '',
       phone: '',
-      role: 'USER',
+      role: UserRole.USER,
     });
 
     component.submitCreateUser();
 
     httpTesting.expectNone('http://localhost:8081/api/users', 'passwords must match');
     expect(component.createUserForm.hasError('passwordsDoNotMatch')).toBe(true);
+  });
+
+  it('updates a user and keeps the existing password when no new password is entered', () => {
+    const existingUser = {
+      id: 'user-id',
+      username: 'jordan',
+      email: 'jordan@example.com',
+      role: UserRole.USER,
+      lastName: 'Jordan',
+      phone: '5550100',
+    };
+    component.users.set([existingUser]);
+
+    component.editUser(existingUser.id);
+
+    expect(component.showCreateForm()).toBe(true);
+    expect(component.editingUserId()).toBe(existingUser.id);
+    expect(component.createUserForm.controls.password.hasError('required')).toBe(false);
+
+    component.createUserForm.patchValue({
+      username: 'jordan-new',
+      email: 'jordan-new@example.com',
+      lastName: 'New',
+    });
+    component.submitCreateUser();
+
+    const request = httpTesting.expectOne('http://localhost:8081/api/users/user-id');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      username: 'jordan-new',
+      email: 'jordan-new@example.com',
+      lastName: 'New',
+      phone: '5550100',
+      role: 'USER',
+    });
+    request.flush({
+      ...existingUser,
+      username: 'jordan-new',
+      email: 'jordan-new@example.com',
+      lastName: 'New',
+    });
+
+    expect(component.users()).toEqual([
+      {
+        ...existingUser,
+        username: 'jordan-new',
+        email: 'jordan-new@example.com',
+        lastName: 'New',
+      },
+    ]);
+    expect(component.showCreateForm()).toBe(false);
   });
 });

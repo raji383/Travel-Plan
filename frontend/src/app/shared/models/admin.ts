@@ -3,6 +3,8 @@ export interface User {
     username: string;
     email: string;
     role: string;
+    lastName?: string | null;
+    phone?: string | null;
 }
 
 export interface CreateUserRequest {
@@ -12,5 +14,20 @@ export interface CreateUserRequest {
     confirmPassword: string;
     lastName: string;
     phone: string;
-    role: 'ADMIN' | 'USER';
+    role: UserRole;
+}
+
+export interface UpdateUserRequest {
+    username: string;
+    email: string;
+    password?: string;
+    confirmPassword?: string;
+    lastName: string;
+    phone: string;
+    role: UserRole;
+}
+
+export enum UserRole {
+    ADMIN = 'ADMIN',
+    USER = 'USER'
 }

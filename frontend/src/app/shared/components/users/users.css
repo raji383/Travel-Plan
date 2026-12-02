@@ -149,6 +149,18 @@
   color: #b42318;
 }
 
+.form-field label .optional-label {
+  color: #68758a;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  color: #68758a;
+  font-size: 12px;
+}
+
 .form-field input,
 .form-field select {
   box-sizing: border-box;

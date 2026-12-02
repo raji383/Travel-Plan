@@ -21,12 +21,14 @@
         <header class="dialog-header">
           <div>
             <p class="eyebrow">USER MANAGEMENT</p>
-            <h2 id="create-user-title">Create user</h2>
+            <h2 id="create-user-title">
+              {{ editingUserId() === null ? 'Create user' : 'Edit user' }}
+            </h2>
           </div>
           <button
             type="button"
             class="close-button"
-            aria-label="Close create user form"
+            [attr.aria-label]="editingUserId() === null ? 'Close create user form' : 'Close edit user form'"
             [disabled]="isCreating()"
             (click)="closeCreateForm()"
           >
@@ -73,7 +75,14 @@
             </div>
 
             <div class="form-field">
-              <label for="create-password">Password <span aria-hidden="true">*</span></label>
+              <label for="create-password">
+                Password
+                @if (editingUserId() === null) {
+                  <span aria-hidden="true">*</span>
+                } @else {
+                  <span class="optional-label">(optional)</span>
+                }
+              </label>
               <input
                 id="create-password"
                 type="password"
@@ -88,10 +97,20 @@
               } @else if (createUserForm.controls.password.touched && createUserForm.controls.password.hasError('maxlength')) {
                 <p class="field-error">Password must be 72 characters or fewer.</p>
               }
+              @if (editingUserId() !== null) {
+                <p class="field-hint">Leave blank to keep the current password.</p>
+              }
             </div>
 
             <div class="form-field">
-              <label for="create-confirm-password">Confirm password <span aria-hidden="true">*</span></label>
+              <label for="create-confirm-password">
+                Confirm password
+                @if (editingUserId() === null) {
+                  <span aria-hidden="true">*</span>
+                } @else {
+                  <span class="optional-label">(optional)</span>
+                }
+              </label>
               <input
                 id="create-confirm-password"
                 type="password"
@@ -140,7 +159,11 @@
               Cancel
             </button>
             <button type="submit" class="submit-button" [disabled]="isCreating()">
-              {{ isCreating() ? 'Creating...' : 'Create user' }}
+              {{
+                isCreating()
+                  ? (editingUserId() === null ? 'Creating...' : 'Saving...')
+                  : (editingUserId() === null ? 'Create user' : 'Save changes')
+              }}
             </button>
           </footer>
         </form>

@@ -8,7 +8,7 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { CreateUserRequest, User } from '../../models/admin';
+import { CreateUserRequest, UpdateUserRequest, User, UserRole } from '../../models/admin';
 import { AdminService } from '../../../core/services/admin.service';
 
 @Component({
@@ -24,6 +24,7 @@ export class Users implements OnInit {
   readonly showCreateForm = signal(false);
   readonly isCreating = signal(false);
   readonly createError = signal('');
+  readonly editingUserId = signal<string | number | null>(null);
 
   private readonly adminService = inject(AdminService);
 
@@ -61,7 +62,7 @@ export class Users implements OnInit {
         nonNullable: true,
         validators: [Validators.maxLength(32)],
       }),
-      role: new FormControl<'USER' | 'ADMIN'>('USER', { nonNullable: true }),
+      role: new FormControl<UserRole>(UserRole.USER, { nonNullable: true }),
     },
     { validators: this.passwordsMatch },
   );
@@ -97,10 +98,30 @@ export class Users implements OnInit {
   }
 
   editUser(userId: string | number): void {
-    // Implement the logic to edit the user with the given userId
+    const user = this.users().find((item) => String(item.id) === String(userId));
+    if (!user) {
+      this.loadError.set('Unable to find that user. Refresh the list and try again.');
+      return;
+    }
+
+    this.editingUserId.set(user.id);
+    this.createError.set('');
+    this.setPasswordRequired(false);
+    this.createUserForm.reset({
+      username: user.username,
+      email: user.email,
+      password: '',
+      confirmPassword: '',
+      lastName: user.lastName ?? '',
+      phone: user.phone ?? '',
+      role: user.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.USER,
+    });
+    this.showCreateForm.set(true);
   }
 
   createUser(): void {
+    this.editingUserId.set(null);
+    this.setPasswordRequired(true);
     this.createError.set('');
     this.createUserForm.reset({
       username: '',
@@ -109,7 +130,7 @@ export class Users implements OnInit {
       confirmPassword: '',
       lastName: '',
       phone: '',
-      role: 'USER',
+      role: UserRole.USER,
     });
     this.showCreateForm.set(true);
   }
@@ -119,6 +140,7 @@ export class Users implements OnInit {
       return;
     }
     this.showCreateForm.set(false);
+    this.editingUserId.set(null);
     this.createError.set('');
   }
 
@@ -131,19 +153,67 @@ export class Users implements OnInit {
       return;
     }
 
-    const request: CreateUserRequest = this.createUserForm.getRawValue();
+    const values = this.createUserForm.getRawValue();
+    const userId = this.editingUserId();
+    const saveRequest =
+      userId === null
+        ? this.adminService.createUser(values)
+        : this.adminService.updateUser(userId, this.updateRequest(values));
+
     this.isCreating.set(true);
     this.createError.set('');
-    this.adminService.createUser(request).subscribe({
+    saveRequest.subscribe({
       next: (user) => {
-        this.users.update((users) => [...users, user]);
+        if (userId === null) {
+          this.users.update((users) => [...users, user]);
+        } else {
+          this.users.update((users) =>
+            users.map((existing) => (existing.id === userId ? user : existing)),
+          );
+        }
         this.isCreating.set(false);
         this.showCreateForm.set(false);
+        this.editingUserId.set(null);
       },
       error: () => {
         this.isCreating.set(false);
-        this.createError.set('Unable to create user. Check the details and try again.');
+        this.createError.set(
+          userId === null
+            ? 'Unable to create user. Check the details and try again.'
+            : 'Unable to update user. Check the details and try again.',
+        );
       },
     });
+  }
+
+  private setPasswordRequired(required: boolean): void {
+    const passwordValidators = [Validators.minLength(8), Validators.maxLength(72)];
+    if (required) {
+      passwordValidators.push(Validators.required);
+      this.createUserForm.controls.confirmPassword.setValidators(Validators.required);
+    } else {
+      this.createUserForm.controls.confirmPassword.clearValidators();
+    }
+
+    this.createUserForm.controls.password.setValidators(passwordValidators);
+    this.createUserForm.controls.password.updateValueAndValidity();
+    this.createUserForm.controls.confirmPassword.updateValueAndValidity();
+  }
+
+  private updateRequest(values: CreateUserRequest): UpdateUserRequest {
+    const request: UpdateUserRequest = {
+      username: values.username,
+      email: values.email,
+      lastName: values.lastName,
+      phone: values.phone,
+      role: values.role,
+    };
+
+    if (values.password) {
+      request.password = values.password;
+      request.confirmPassword = values.confirmPassword;
+    }
+
+    return request;
   }
 }

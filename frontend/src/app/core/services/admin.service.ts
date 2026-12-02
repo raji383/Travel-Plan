@@ -1,7 +1,7 @@
 import { HttpClient } from "@angular/common/http";
 import { Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { CreateUserRequest, User } from "../../shared/models/admin";
+import { CreateUserRequest, UpdateUserRequest, User } from "../../shared/models/admin";
 import { environment } from "../../../environments/environment";
 
 @Injectable({
@@ -20,6 +20,10 @@ export class AdminService {
 
     createUser(request: CreateUserRequest): Observable<User> {
         return this.http.post<User>(`${environment.apiUrl}/api/users`, request);
+    }
+
+    updateUser(userId: string | number, request: UpdateUserRequest): Observable<User> {
+        return this.http.put<User>(`${environment.apiUrl}/api/users/${userId}`, request);
     }
 
     deleteUser(userId: string | number): Observable<void> {
