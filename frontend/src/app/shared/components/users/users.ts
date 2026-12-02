@@ -91,7 +91,7 @@ export class Users implements OnInit {
         this.users.set(this.users().filter((user) => user.id !== userId));
       },
       error: () => {
-        this.loadError.set('Unable to delete user. Please try again.');
+        // this.loadError.set('Unable to delete user. Please try again.');
       },
     });
   }

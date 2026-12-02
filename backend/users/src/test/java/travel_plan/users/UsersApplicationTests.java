@@ -26,6 +26,28 @@ class UsersApplicationTests {
 	void contextLoads() {
 	}
 
+	@Test
+	void deleteAdminUserRunsTheLockedAdminCheckInATransaction() {
+		User adminToDelete = adminUser();
+		User remainingAdmin = adminUser();
+		userRepository.save(adminToDelete);
+		userRepository.save(remainingAdmin);
+
+		usersService.deleteUser(adminToDelete.getId());
+
+		assertThat(userRepository.existsById(adminToDelete.getId())).isFalse();
+		assertThat(userRepository.existsById(remainingAdmin.getId())).isTrue();
+	}
+
+	private User adminUser() {
+		User user = new User();
+		user.setFirstName("admin");
+		user.setEmail("admin-" + UUID.randomUUID() + "@test.com");
+		user.setPassword("hashed");
+		user.setRole(Role.ADMIN);
+		return user;
+	}
+
 	// @Test
 	// void deactivationPreservesTheUserRow() {
 	// 	User user = new User();
