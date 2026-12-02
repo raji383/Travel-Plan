@@ -23,6 +23,7 @@ import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
+import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
 import travel_plan.travel.exceptions.ApiException;
@@ -111,6 +112,13 @@ public class TravelService {
                                 counts.getOrDefault(travel.getId(), 0L)));
 
                 return PageResponse.from(dtoPage);
+        }
+
+        @Transactional(readOnly = true)
+        public TravelDetailResponse getById(UUID id) {
+                Travel travel = travelRepository.findDetailById(id)
+                                .orElseThrow(() -> ApiException.notFound("Travel not found"));
+                return travelMapper.toDetailResponse(travel); 
         }
 
         @Transactional

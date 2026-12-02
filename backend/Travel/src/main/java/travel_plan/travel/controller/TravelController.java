@@ -11,6 +11,7 @@ import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
+import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
 import travel_plan.travel.model.enums.TransportType;
@@ -50,6 +51,11 @@ public class TravelController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<TravelDetailResponse> getTravelById(@PathVariable UUID id) {
+        return ResponseEntity.ok(travelService.getById(id));
     }
 
     @PostMapping
