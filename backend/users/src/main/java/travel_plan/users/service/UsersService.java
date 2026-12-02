@@ -73,6 +73,7 @@ public class UsersService {
         return saveUser(user);
     }
 
+    @Transactional
     public void deleteUser(UUID id) {
         User user = findUser(id);
         if (user.getRole() == Role.ADMIN) {
