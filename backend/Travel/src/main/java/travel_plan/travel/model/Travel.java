@@ -71,6 +71,8 @@ public class Travel {
     // id of the user in the user-service: no FK, different database
     @Column(name = "created_by")
     private String createdBy;
+    @Column(name = "updated_by")
+    private String updatedBy;
 
     @OneToMany(mappedBy = "travel", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")

@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
 
 import travel_plan.travel.dto.request.CreateTravelRequest;
+import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.model.Travel;
 
@@ -28,5 +29,23 @@ public class TravelMapper {
                 t.getStartDate(), t.getEndDate(), t.getDurationInDays(),
                 t.getBasePrice(), t.getDiscountPercent(), t.getFinalPrice(),
                 t.getCurrency(), t.getStatus(), t.getCreatedAt(), t.getUpdatedAt());
+    }
+
+    public void updateEntity(Travel travel, UpdateTravelRequest request) {
+        if (request.title() != null) {
+            travel.setTitle(request.title().trim());
+        }
+        if (request.description() != null) {
+            travel.setDescription(request.description());
+        }
+        if (request.startDate() != null) {
+            travel.setStartDate(request.startDate());
+        }
+        if (request.endDate() != null) {
+            travel.setEndDate(request.endDate());
+        }
+        if (request.basePrice() != null) {
+            travel.setBasePrice(request.basePrice());
+        }
     }
 }

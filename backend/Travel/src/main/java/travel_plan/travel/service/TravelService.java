@@ -1,5 +1,6 @@
 package travel_plan.travel.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -17,9 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import lombok.AllArgsConstructor;
 import travel_plan.travel.dto.request.CreateTravelRequest;
+import travel_plan.travel.dto.request.UpdateDiscountRequest;
+import travel_plan.travel.dto.request.UpdateTravelRequest;
+import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
@@ -45,13 +50,13 @@ public class TravelService {
                         int page,
                         int size) {
                 if (page < 0 || size < 1 || size > 100) {
-                        throw new IllegalArgumentException("Invalid pagination parameters");
+                        throw ApiException.badRequest("Invalid page or size parameters");
                 }
 
                 if (startDate != null && endDate != null
                                 && startDate.isAfter(endDate)) {
-                        throw new IllegalArgumentException(
-                                        "Start date cannot be after end date");
+                        throw ApiException.badRequest("Start date cannot be after end date");
+
                 }
                 Specification<Travel> spec = (root, query, cb) -> cb.conjunction();
 
@@ -115,4 +120,51 @@ public class TravelService {
                 return travelMapper.toResponse(travelRepository.save(travel));
         }
 
+        @Transactional
+        public TravelResponse update(String id, UpdateTravelRequest request, String adminId) {
+                Travel travel = travelRepository.findById(UUID.fromString(id))
+                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                travelMapper.updateEntity(travel, request);
+                travel.setUpdatedBy(adminId);
+                return travelMapper.toResponse(travelRepository.save(travel));
+        }
+
+        @Transactional
+        public String cancelTravel(String id, String adminId) {
+                Travel travel = travelRepository.findById(UUID.fromString(id))
+                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                if (travel.getStatus() == TravelStatus.CANCELLED) {
+                        throw ApiException.badRequest("Travel is already cancelled");
+                }
+                travel.setStatus(TravelStatus.CANCELLED);
+                travel.setUpdatedBy(adminId);
+                travelRepository.save(travel);
+                return "Travel canceled successfully";
+        }
+
+        @Transactional
+        public DiscountResponse discountTravel(String id, String adminId, UpdateDiscountRequest request) {
+                Travel travel = travelRepository.findById(UUID.fromString(id))
+                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+
+                travel.setDiscountPercent(request.discountPercent());
+                travel.setUpdatedBy(adminId);
+                Travel updatedTravel = travelRepository.save(travel);
+                return new DiscountResponse(updatedTravel.getBasePrice(), updatedTravel.getDiscountPercent(),
+                                updatedTravel.getFinalPrice());
+        }
+
+        // still need
+        public String changeStatus(String id, String adminId, TravelStatus status) {
+                Travel travel = travelRepository.findById(UUID.fromString(id))
+                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+
+                if (!travel.getStatus().canMoveTo(status)) {
+                        throw ApiException.badRequest("Cannot change travel status from " + travel.getStatus() + " to " + status);
+                }
+                travel.setStatus(status);
+                travel.setUpdatedBy(adminId);
+                travelRepository.save(travel);
+                return "Travel status changed successfully";
+        }
 }

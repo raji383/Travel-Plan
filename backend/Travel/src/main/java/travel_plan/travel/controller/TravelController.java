@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import travel_plan.travel.dto.request.CreateTravelRequest;
+import travel_plan.travel.dto.request.UpdateDiscountRequest;
+import travel_plan.travel.dto.request.UpdateTravelRequest;
+import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
@@ -18,14 +21,15 @@ import java.security.Principal;
 import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 
 @RestController
 @RequestMapping("api/travels")
@@ -52,6 +56,34 @@ public class TravelController {
         TravelResponse created = travelService.create(request, principal.getName());
         URI location = URI.create("/api/travels/" + created.id());
         return ResponseEntity.created(location).body(created);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
+            Principal principal, @PathVariable String id) {
+
+        return ResponseEntity.ok(travelService.update(id, request, principal.getName()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
+        return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
+    }
+
+    @PatchMapping("/{id}/discount")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
+            @RequestBody @Valid UpdateDiscountRequest request) {
+        return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
+    }
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> changeStatus(Principal principal, @PathVariable String id,
+            @RequestBody @Valid TravelStatus request) {
+        return ResponseEntity.ok().body(travelService.changeStatus(id, principal.getName(), request));
     }
 
 }
