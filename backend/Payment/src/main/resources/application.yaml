@@ -1,10 +1,15 @@
 spring:
   application:
-    name: Payment
+    name: payment
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/payment_db}
     username: ${SPRING_DATASOURCE_USERNAME:payment_user}
     password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+server:
+  port: ${SERVER_PORT:8083}
 
 eureka:
   client:
