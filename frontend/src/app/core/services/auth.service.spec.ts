@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -25,7 +26,7 @@ describe('AuthService', () => {
     const credentials = { username: 'traveler@example.com', password: 'password123' };
     service.login(credentials).subscribe();
 
-    const request = httpTestingController.expectOne('http://localhost:8443/api/auth/login');
+    const request = httpTestingController.expectOne(`${environment.apiUrl}/api/auth/login`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(credentials);
     request.flush({ token: 'signed-in-token' });

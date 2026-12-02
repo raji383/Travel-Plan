@@ -1,1 +1,29 @@
-<p>navbar works!</p>
+<header class="navbar">
+  <a class="brand" routerLink="/home" aria-label="Travel Plan home">
+    <span class="brand-mark" aria-hidden="true">T</span>
+    <span class="brand-name">Travel Plan</span>
+  </a>
+
+  <div class="account">
+    <button
+      type="button"
+      class="account-button"
+      (click)="toggleMenu()"
+      [attr.aria-expanded]="menuOpen()"
+      aria-haspopup="menu"
+    >
+      <span class="avatar" aria-hidden="true">{{ accountName().charAt(0).toUpperCase() }}</span>
+      <span class="account-name">{{ accountName() }}</span>
+      <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+    </button>
+
+    @if (menuOpen()) {
+      <div class="account-menu" role="menu">
+        <button type="button" role="menuitem" (click)="logout()">
+          <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+          Sign out
+        </button>
+      </div>
+    }
+  </div>
+</header>
