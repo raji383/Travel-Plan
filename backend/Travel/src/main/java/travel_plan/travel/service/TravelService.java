@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.AllArgsConstructor;
+import travel_plan.travel.dto.request.ChangeTravelStatusRequest;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
@@ -154,17 +155,37 @@ public class TravelService {
                                 updatedTravel.getFinalPrice());
         }
 
-        // still need
-        public String changeStatus(String id, String adminId, TravelStatus status) {
-                Travel travel = travelRepository.findById(UUID.fromString(id))
+        @Transactional
+        public void changeStatus(
+                        UUID id,
+                        String adminId,
+                        TravelStatus nextStatus) {
+
+                Travel travel = travelRepository.findById(id)
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
 
-                if (!travel.getStatus().canMoveTo(status)) {
-                        throw ApiException.badRequest("Cannot change travel status from " + travel.getStatus() + " to " + status);
+                TravelStatus currentStatus = travel.getStatus();
+
+                if (!currentStatus.canMoveTo(nextStatus)) {
+                        throw ApiException.badRequest(
+                                        "Cannot change travel status from "
+                                                        + currentStatus + " to " + nextStatus);
                 }
-                travel.setStatus(status);
+
+                travel.setStatus(nextStatus);
                 travel.setUpdatedBy(adminId);
-                travelRepository.save(travel);
-                return "Travel status changed successfully";
+        }
+
+        @Transactional
+        public void deleteTravel(UUID id, String adminId) {
+                Travel travel = travelRepository.findById(id)
+                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+
+                if (!travel.getStatus().isFinal()) {
+                        throw ApiException.badRequest(
+                                        "Cannot delete travel with status: " + travel.getStatus());
+                }
+
+                travelRepository.delete(travel);
         }
 }

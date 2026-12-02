@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import travel_plan.travel.dto.request.ChangeTravelStatusRequest;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
@@ -19,10 +20,12 @@ import travel_plan.travel.service.TravelService;
 import java.net.URI;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -81,9 +84,16 @@ public class TravelController {
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> changeStatus(Principal principal, @PathVariable String id,
-            @RequestBody @Valid TravelStatus request) {
-        return ResponseEntity.ok().body(travelService.changeStatus(id, principal.getName(), request));
+    public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
+            @RequestBody @Valid ChangeTravelStatusRequest request) {
+        travelService.changeStatus(id, principal.getName(), request.status());
+        return ResponseEntity.ok().body("Travel status changed successfully");
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> deleteTravel(Principal principal, @PathVariable UUID id) {
+        travelService.deleteTravel(id, principal.getName());
+        return ResponseEntity.ok().body("Travel deleted successfully");
+    }
 }
