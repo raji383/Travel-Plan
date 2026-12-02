@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -100,6 +101,15 @@ class FilterTest {
 				.block();
 		assertUnauthorized(blank);
 
+		Claims emptySubject = Jwts.claims()
+				.subject("")
+				.build();
+		MockServerWebExchange empty = exchange("/api/trips", HttpMethod.GET, "Bearer token");
+		filter(new StubJwtUtil(emptySubject))
+				.filter(empty, chain -> Mono.empty())
+				.block();
+		assertUnauthorized(empty);
+
 		MockServerWebExchange invalid = exchange("/api/trips", HttpMethod.GET, "Bearer bad");
 		filter(StubJwtUtil.failing(new SignatureException("invalid")))
 				.filter(invalid, chain -> Mono.empty())
@@ -151,6 +161,26 @@ class FilterTest {
 	}
 
 	@Test
+	void rejectsAdministrationMethodsWithoutAMappedPrivilege() {
+		Claims claims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange exchange = exchange("/api/users/123", HttpMethod.PATCH, "Bearer valid");
+		AtomicBoolean downstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(claims))
+				.filter(exchange, chain -> {
+					downstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+		assertFalse(downstreamCalled.get());
+	}
+
+	@Test
 	void addsAuthenticatedHeadersAndSupportsMissingRole() {
 		Claims claims = Jwts.claims()
 				.subject("user-123")
@@ -186,6 +216,11 @@ class FilterTest {
 					return Mono.empty();
 				})
 				.block();
+	}
+
+	@Test
+	void runsAtHighestPrecedence() {
+		assertEquals(Ordered.HIGHEST_PRECEDENCE, filter(new StubJwtUtil((Claims) null)).getOrder());
 	}
 
 	private MockServerWebExchange exchange(String path, HttpMethod method, String authorization) {

@@ -11,8 +11,10 @@ import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 
 class jwtUtilTest {
 
@@ -40,6 +42,24 @@ class jwtUtilTest {
 	void rejectsInvalidJwt() {
 		jwtUtil util = new jwtUtil(SECRET);
 
-		assertThrows(Exception.class, () -> util.parseClaims("not-a-jwt"));
+		assertThrows(JwtException.class, () -> util.parseClaims("not-a-jwt"));
+	}
+
+	@Test
+	void rejectsSigningSecretsShorterThan32Bytes() {
+		assertThrows(IllegalStateException.class, () -> new jwtUtil("short-secret"));
+	}
+
+	@Test
+	void rejectsJwtSignedWithADifferentKey() {
+		jwtUtil util = new jwtUtil(SECRET);
+		SecretKey differentKey = Keys.hmacShaKeyFor(
+				"another-unit-test-secret-key-32-bytes".getBytes(StandardCharsets.UTF_8));
+		String token = Jwts.builder()
+				.setSubject("user-123")
+				.signWith(differentKey)
+				.compact();
+
+		assertThrows(SignatureException.class, () -> util.parseClaims(token));
 	}
 }
