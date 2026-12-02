@@ -1,8 +1,8 @@
 export interface AuthResponse {
-    jwtToken: string;
+    token: string;
 }
 
 export interface LoginRequest {
-    email: string;
+    username: string;
     password: string;
 }

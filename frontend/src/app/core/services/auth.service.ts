@@ -1,4 +1,3 @@
-
 import { isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -27,19 +26,12 @@ export class AuthService {
             credentials
         ).pipe(
             tap(response => {
-                if (response.jwtToken) {
-                    this.tokenStorage?.setItem('jwtToken', response.jwtToken);
+                if (response.token) {
+                    this.tokenStorage?.setItem('jwtToken', response.token);
                 }
             })
         );
     }
-
- 
-
-    
-
-
-
 
     logout(): void {
         this.tokenStorage?.removeItem('jwtToken');
