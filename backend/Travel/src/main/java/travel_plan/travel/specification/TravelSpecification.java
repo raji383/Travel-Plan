@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import org.springframework.data.jpa.domain.Specification;
 
 import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
@@ -12,7 +14,6 @@ import travel_plan.travel.model.enums.TravelStatus;
 
 public class TravelSpecification {
 
-    // Search by title or description
     public static Specification<Travel> hasKeyword(String q) {
         return (root, query, cb) -> {
 
@@ -25,39 +26,33 @@ public class TravelSpecification {
         };
     }
 
-    // Filter by travel status
     public static Specification<Travel> hasStatus(TravelStatus status) {
         return (root, query, cb) ->
                 cb.equal(root.get("status"), status);
     }
 
-    // Find travels overlapping the requested start date
     public static Specification<Travel> startsAfterOrOn(LocalDate date) {
         return (root, query, cb) ->
                 cb.greaterThanOrEqualTo(root.get("endDate"), date);
     }
 
-    // Find travels overlapping the requested end date
     public static Specification<Travel> endsBeforeOrOn(LocalDate date) {
         return (root, query, cb) ->
                 cb.lessThanOrEqualTo(root.get("startDate"), date);
     }
 
-    // Filter by transportation type
-    public static Specification<Travel> hasTransportType(
-            TransportType transportType) {
+  
+     public static Specification<Travel> hasTransportType(TransportType type) {
+    return (root, query, cb) -> {
+        Subquery<Integer> sub = query.subquery(Integer.class);
+        Root<Transportation> tr = sub.from(Transportation.class);
+        sub.select(cb.literal(1))
+           .where(cb.equal(tr.get("travel"), root),
+                  cb.equal(tr.get("type"), type));
+        return cb.exists(sub);
+    };
 
-        return (root, query, cb) -> {
 
-            jakarta.persistence.criteria.Join<Travel, Transportation> transportation =
-                    root.join("transportations", JoinType.INNER);
-
-            query.distinct(true);
-
-            return cb.equal(
-                    transportation.get("type"),
-                    transportType
-            );
-        };
-    }
+   
+}
 }
