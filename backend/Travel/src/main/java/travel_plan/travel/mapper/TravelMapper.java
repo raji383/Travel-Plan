@@ -77,6 +77,10 @@ public class TravelMapper {
     }
 
     public DestinationResponse toDestination(Destination d) {
+        System.out.println("-----------------------------------------");
+        System.out.println(d.getId());
+        System.out.println("-----------------------------------------");
+
         return new DestinationResponse(d.getId(), d.getCity(), d.getCountry(),
                 d.getArrivalDate(), d.getDepartureDate(), d.getPosition(),
                 d.getActivities().stream().map(this::toActivity).toList(),

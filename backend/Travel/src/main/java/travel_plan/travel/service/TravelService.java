@@ -135,6 +135,8 @@ public class TravelService {
                 Travel travel = travelMapper.toEntity(request);
                 travel.setStatus(TravelStatus.DRAFT);
                 travel.setCreatedBy(adminId);
+                // add entityManager.persist(travel); // Persist the travel entity to generate
+
                 return travelMapper.toResponse(travelRepository.save(travel));
         }
 

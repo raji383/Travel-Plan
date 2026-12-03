@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.http.HttpStatus;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -30,6 +31,7 @@ import jakarta.validation.constraints.DecimalMin;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.enums.TravelStatus;
 
 @Entity
@@ -126,4 +128,13 @@ public class Travel {
 
     @Version
     private Long version;
+
+    public void assertEditable() {
+        if (status != TravelStatus.DRAFT) {
+            throw ApiException.badRequest("Travel can only be modified while in DRAFT status");
+        }
+    }
+
+   
+
 }
