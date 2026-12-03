@@ -15,13 +15,13 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import lombok.RequiredArgsConstructor;
+import lombok.AllArgsConstructor;
 import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.service.MediaService;
 
 @RestController
 @RequestMapping("api/media")
-@RequiredArgsConstructor
+@AllArgsConstructor
 public class MediaController {
     private final MediaService mediaService;
 
