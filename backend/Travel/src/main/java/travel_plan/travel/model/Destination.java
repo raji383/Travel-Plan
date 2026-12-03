@@ -63,6 +63,7 @@ public class Destination {
     private List<Activity> activities = new ArrayList<>();
 
     @OneToMany(mappedBy = "destination", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("checkIn ASC, name ASC")
     private List<Accommodation> accommodations = new ArrayList<>();
 
     public void addActivity(Activity a) {
@@ -77,6 +78,11 @@ public class Destination {
 
     public void removeActivity(Activity a) {
         activities.remove(a);
+        a.setDestination(null);
+    }
+
+    public void removeAccommodation(Accommodation a) {
+        accommodations.remove(a);
         a.setDestination(null);
     }
 }
