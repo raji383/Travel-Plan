@@ -1,3 +1,4 @@
+
 spring:
   application:
     name: payment
@@ -7,6 +8,14 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME:payment_user}
     password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
 
 server:
   port: ${SERVER_PORT:8083}
