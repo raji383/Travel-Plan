@@ -19,9 +19,17 @@ public class AuthorizationPolicy {
     private final PathPattern userResource =
         PathPatternParser.defaultInstance.parse("/api/users/{id}");
 
-    public boolean isUsersAdminPath(String path) {
+    private final PathPattern paymentGatewayCollection =
+        PathPatternParser.defaultInstance.parse("/api/payment-gateway");
+
+    private final PathPattern paymentGatewayResource =
+        PathPatternParser.defaultInstance.parse("/api/payment-gateway/{id}");
+
+    public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
-            || path.startsWith("/api/users/");
+            || path.startsWith("/api/users/")
+            || path.equals("/api/payment-gateway")
+            || path.startsWith("/api/payment-gateway/");
     }
 
     public Optional<Privilege> requiredPrivilege(
@@ -32,6 +40,10 @@ public class AuthorizationPolicy {
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
+        boolean paymentGatewayCollectionMatch =
+            paymentGatewayCollection.matches(pathContainer);
+        boolean paymentGatewayResourceMatch =
+            paymentGatewayResource.matches(pathContainer);
 
         if (method == HttpMethod.GET && (collection || resource)) {
             return Optional.of(Privilege.USER_READ_ALL);
@@ -47,6 +59,25 @@ public class AuthorizationPolicy {
 
         if (method == HttpMethod.DELETE && resource) {
             return Optional.of(Privilege.USER_DELETE);
+        }
+
+        if (
+            method == HttpMethod.GET
+                && (paymentGatewayCollectionMatch || paymentGatewayResourceMatch)
+        ) {
+            return Optional.of(Privilege.PAYMENT_GATEWAY_READ);
+        }
+
+        if (method == HttpMethod.POST && paymentGatewayCollectionMatch) {
+            return Optional.of(Privilege.PAYMENT_GATEWAY_CREATE);
+        }
+
+        if (method == HttpMethod.PUT && paymentGatewayResourceMatch) {
+            return Optional.of(Privilege.PAYMENT_GATEWAY_UPDATE);
+        }
+
+        if (method == HttpMethod.DELETE && paymentGatewayResourceMatch) {
+            return Optional.of(Privilege.PAYMENT_GATEWAY_DELETE);
         }
 
         return Optional.empty();

@@ -15,7 +15,11 @@ public class RolePrivilegeMapper {
             Privilege.USER_READ_ALL,
             Privilege.USER_CREATE,
             Privilege.USER_UPDATE,
-            Privilege.USER_DELETE
+            Privilege.USER_DELETE,
+            Privilege.PAYMENT_GATEWAY_READ,
+            Privilege.PAYMENT_GATEWAY_CREATE,
+            Privilege.PAYMENT_GATEWAY_UPDATE,
+            Privilege.PAYMENT_GATEWAY_DELETE
         ),
         "USER", Set.of()
     );

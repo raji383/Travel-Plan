@@ -12,7 +12,7 @@ class RolePrivilegeMapperTest {
     private final RolePrivilegeMapper mapper = new RolePrivilegeMapper();
 
     @Test
-    void grantsAllUserManagementPrivilegesToAdmins() {
+    void grantsConfiguredPrivilegesToAdmins() {
         for (Privilege privilege : Privilege.values()) {
             assertTrue(mapper.hasPrivilege("ADMIN", privilege));
         }
@@ -21,6 +21,7 @@ class RolePrivilegeMapperTest {
     @Test
     void deniesPrivilegesToUsersAndUnknownRoles() {
         assertFalse(mapper.hasPrivilege("USER", Privilege.USER_READ_ALL));
+        assertFalse(mapper.hasPrivilege("USER", Privilege.PAYMENT_GATEWAY_READ));
         assertFalse(mapper.hasPrivilege("SUPPORT", Privilege.USER_READ_ALL));
     }
 
