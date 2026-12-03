@@ -44,15 +44,16 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
-## Running end-to-end tests
+## Running stack smoke tests
 
-For end-to-end (e2e) testing, run:
+Start the Docker Compose stack from the repository root, then run:
 
 ```bash
-ng e2e
+cd frontend
+npm run test:e2e:stack
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+The smoke tests exercise the login route and authentication boundary through the running frontend and API gateway. They use synthetic invalid credentials and do not create or modify application records.
 
 ## Additional Resources
 

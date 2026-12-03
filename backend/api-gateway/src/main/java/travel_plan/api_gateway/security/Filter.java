@@ -21,31 +21,53 @@ import reactor.core.publisher.Mono;
 @Component
 public class Filter implements GlobalFilter, Ordered {
 
-    private static final byte[] UNAUTHORIZED_BODY = "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\",\"details\":{}}"
+    private static final byte[] UNAUTHORIZED_BODY =
+        "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\",\"details\":{}}"
+            .getBytes(StandardCharsets.UTF_8);
+
+    private static final byte[] FORBIDDEN_BODY =
+        "{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient privileges\",\"details\":{}}"
             .getBytes(StandardCharsets.UTF_8);
 
     private final jwtUtil jwtUtil;
+    private final AuthorizationPolicy authorizationPolicy;
+    private final RolePrivilegeMapper rolePrivilegeMapper;
 
-    public Filter(jwtUtil jwtUtil) {
+    public Filter(
+        jwtUtil jwtUtil,
+        AuthorizationPolicy authorizationPolicy,
+        RolePrivilegeMapper rolePrivilegeMapper
+    ) {
         this.jwtUtil = jwtUtil;
+        this.authorizationPolicy = authorizationPolicy;
+        this.rolePrivilegeMapper = rolePrivilegeMapper;
     }
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        ServerHttpRequest cleanedRequest = exchange.getRequest().mutate()
-                .headers(h -> {
-                    h.remove("X-Authenticated-User-Id");
-                    h.remove("X-Authenticated-Role");
-                })
-                .build();
+    public Mono<Void> filter(
+        ServerWebExchange exchange,
+        GatewayFilterChain chain
+    ) {
+        ServerHttpRequest cleanedRequest = exchange.getRequest()
+            .mutate()
+            .headers(headers -> {
+                headers.remove("X-Authenticated-User-Id");
+                headers.remove("X-Authenticated-Role");
+            })
+            .build();
 
-        ServerWebExchange sanitizedExchange = exchange.mutate().request(cleanedRequest).build();
+        ServerWebExchange sanitizedExchange = exchange.mutate()
+            .request(cleanedRequest)
+            .build();
 
         if (isPublic(sanitizedExchange)) {
             return chain.filter(sanitizedExchange);
         }
 
-        String authorization = sanitizedExchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String authorization = sanitizedExchange.getRequest()
+            .getHeaders()
+            .getFirst(HttpHeaders.AUTHORIZATION);
+
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             return unauthorized(sanitizedExchange);
         }
@@ -54,21 +76,42 @@ public class Filter implements GlobalFilter, Ordered {
             Claims claims = jwtUtil.parseClaims(authorization.substring(7));
 
             String userId = claims.getSubject();
+
             if (userId == null || userId.isBlank()) {
                 return unauthorized(sanitizedExchange);
             }
 
-            Object rolesObj = claims.get("role");
-            String roles = rolesObj != null ? rolesObj.toString() : "";
+            Object roleClaim = claims.get("role");
+            String role = roleClaim != null ? roleClaim.toString() : "";
 
-          
-            ServerWebExchange authenticatedExchange = sanitizedExchange.mutate()
-                    .request(r -> r.headers(headers -> {
+            String path = sanitizedExchange.getRequest().getPath().value();
+            HttpMethod method = sanitizedExchange.getRequest().getMethod();
+
+            // Centralized authorization for Administration endpoints
+            if (authorizationPolicy.isUsersAdminPath(path)) {
+
+                var requiredPrivilege =
+                    authorizationPolicy.requiredPrivilege(method, path);
+
+                if (requiredPrivilege.isEmpty()
+                    || !rolePrivilegeMapper.hasPrivilege(
+                        role,
+                        requiredPrivilege.get()
+                    )) {
+                    return forbidden(sanitizedExchange);
+                }
+            }
+
+            ServerWebExchange authenticatedExchange =
+                sanitizedExchange.mutate()
+                    .request(request -> request.headers(headers -> {
                         headers.set("X-Authenticated-User-Id", userId);
-                        headers.set("X-Authenticated-Role", roles);
+                        headers.set("X-Authenticated-Role", role);
                     }))
                     .build();
+
             return chain.filter(authenticatedExchange);
+
         } catch (JwtException | IllegalArgumentException exception) {
             return unauthorized(sanitizedExchange);
         }
@@ -82,26 +125,47 @@ public class Filter implements GlobalFilter, Ordered {
             return true;
         }
 
-        if (method == HttpMethod.POST && (path.equals("/api/auth/login")
-            || path.equals("/api/auth/register")
+        if (method == HttpMethod.POST && (
+            path.equals("/api/auth/login")
             || path.equals("/api/auth/2fa/verify")
-            || path.equals("/api/auth/2fa/email/verify"))) {
+            || path.equals("/api/auth/2fa/email/verify")
+        )) {
             return true;
         }
 
-        if (path.equals("/actuator/health") || path.startsWith("/actuator/health/")) {
-            return true;
-        }
-
-      
-
-        return false;
+        return path.equals("/actuator/health")
+            || path.startsWith("/actuator/health/");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange) {
-        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-        exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(UNAUTHORIZED_BODY);
+        return writeError(
+            exchange,
+            HttpStatus.UNAUTHORIZED,
+            UNAUTHORIZED_BODY
+        );
+    }
+
+    private Mono<Void> forbidden(ServerWebExchange exchange) {
+        return writeError(
+            exchange,
+            HttpStatus.FORBIDDEN,
+            FORBIDDEN_BODY
+        );
+    }
+
+    private Mono<Void> writeError(
+        ServerWebExchange exchange,
+        HttpStatus status,
+        byte[] body
+    ) {
+        exchange.getResponse().setStatusCode(status);
+        exchange.getResponse().getHeaders()
+            .setContentType(MediaType.APPLICATION_JSON);
+
+        DataBuffer buffer = exchange.getResponse()
+            .bufferFactory()
+            .wrap(body);
+
         return exchange.getResponse().writeWith(Mono.just(buffer));
     }
 
