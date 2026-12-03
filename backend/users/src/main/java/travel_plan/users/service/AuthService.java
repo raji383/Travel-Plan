@@ -3,23 +3,19 @@ package travel_plan.users.service;
 import java.util.Locale;
 import java.util.UUID;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import travel_plan.users.dto.request.LoginRequest;
-import travel_plan.users.dto.request.RegisterRequest;
 import travel_plan.users.dto.response.LoginResponse;
 import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.ApiException;
-import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
 import travel_plan.users.repository.UserRepository;
 import travel_plan.users.security.JwtService;
 
 @Service
 public class AuthService {
-    private static final Role DEFAULT_ROLE = Role.USER;
     private static final String INVALID_CREDENTIALS = "Invalid email or password";
 
     private final UserRepository userRepository;
