@@ -15,6 +15,7 @@ import travel_plan.travel.dto.request.UpdateDestinationRequest;
 import travel_plan.travel.dto.response.DestinationResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
+import travel_plan.travel.model.Activity;
 import travel_plan.travel.model.Destination;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.DestinationRepository;
@@ -92,6 +93,19 @@ public class DestinationService {
                 });
     }
 
+    private void ensureActivitiesFit(Destination d, LocalDate arrival, LocalDate departure) {
+        for (Activity a : d.getActivities()) {
+            LocalDate date = a.getActivityDate();
+            if (date == null)
+                continue;
+            if (arrival != null && date.isBefore(arrival)
+                    || departure != null && date.isAfter(departure)) {
+                throw new IllegalArgumentException(
+                        "Activity '" + a.getName() + "' falls outside the new destination dates");
+            }
+        }
+    }
+
     @Transactional
     public DestinationResponse updateDestination(UUID id, UpdateDestinationRequest req) {
         Travel travel = lockTravelOf(id);
@@ -108,7 +122,7 @@ public class DestinationService {
 
         validateDates(travel, travel.getDestinations(), id, position,
                 req.arrivalDate(), req.departureDate());
-
+        ensureActivitiesFit(d, req.arrivalDate(), req.departureDate());
         d.setCity(req.city().trim());
         d.setCountry(req.country().trim());
         d.setArrivalDate(req.arrivalDate());

@@ -1,11 +1,9 @@
 package travel_plan.travel.model;
 
-
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
@@ -21,6 +19,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -28,7 +27,9 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "destination")
-@Getter @Setter @NoArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
 public class Destination {
 
     @Id
@@ -57,6 +58,8 @@ public class Destination {
     private int position;
 
     @OneToMany(mappedBy = "destination", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("activityDate ASC, name ASC")
+
     private List<Activity> activities = new ArrayList<>();
 
     @OneToMany(mappedBy = "destination", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -70,5 +73,10 @@ public class Destination {
     public void addAccommodation(Accommodation a) {
         accommodations.add(a);
         a.setDestination(this);
+    }
+
+    public void removeActivity(Activity a) {
+        activities.remove(a);
+        a.setDestination(null);
     }
 }
