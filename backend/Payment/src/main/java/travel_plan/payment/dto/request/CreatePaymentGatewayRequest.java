@@ -14,5 +14,5 @@ public record CreatePaymentGatewayRequest(
 
         @NotNull(message = "Environment is required") PaymentEnvironment environment,
 
-        @NotNull(message = "Enabled status is required") Boolean enabled) {
+        Boolean enabled) {
 }
