@@ -1,7 +1,6 @@
 package travel_plan.travel.mapper;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -18,6 +17,7 @@ import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.model.Accommodation;
 import travel_plan.travel.model.Activity;
 import travel_plan.travel.model.Destination;
+import travel_plan.travel.model.Media;
 import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 
@@ -61,17 +61,10 @@ public class TravelMapper {
         }
     }
 
-    public TravelDetailResponse toDetailResponse(Travel t) {
-        // List<ImageResponse> images = t.getImages().stream()
-        // .sorted(Comparator.comparingInt(TravelImage::getPosition))
-        // .map(i -> new ImageResponse(i.getId(), imageUrl(i.getStorageKey()),
-        // i.getAltText(), i.getPosition(), i.isCover()))
-        // .toList();
-
-        List<MediaResponse> images = new ArrayList<>();
-        // String cover = images.stream().filter(MediaResponse::cover)
-        // .map(MediaResponse::url).findFirst()
-        // .orElse(images.isEmpty() ? null : images.get(0).url());
+    public TravelDetailResponse toDetailResponse(Travel t, List<Media> media) {
+        List<MediaResponse> images = media.stream()
+                .map(item -> new MediaResponse(item.getId(), item.getImageUrl(), item.getPublicId()))
+                .toList();
 
         return new TravelDetailResponse(
                 t.getId(), t.getTitle(), t.getDescription(),
