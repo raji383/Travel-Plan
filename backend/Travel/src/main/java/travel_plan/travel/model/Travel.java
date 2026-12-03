@@ -11,7 +11,6 @@ import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.springframework.http.HttpStatus;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -82,6 +81,7 @@ public class Travel {
     private List<Destination> destinations = new ArrayList<>();
 
     @OneToMany(mappedBy = "travel", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("departureTime ASC")
     private List<Transportation> transportations = new ArrayList<>();
 
     @CreationTimestamp
@@ -134,7 +134,5 @@ public class Travel {
             throw ApiException.badRequest("Travel can only be modified while in DRAFT status");
         }
     }
-
-   
 
 }

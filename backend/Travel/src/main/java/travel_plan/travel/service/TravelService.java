@@ -1,5 +1,6 @@
 package travel_plan.travel.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,7 @@ import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
+import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
@@ -180,19 +182,34 @@ public class TravelService {
                         String adminId,
                         TravelStatus nextStatus) {
 
-                Travel travel = travelRepository.findById(id)
+                Travel travel = travelRepository.findByIdForUpdate(id)
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
 
                 TravelStatus currentStatus = travel.getStatus();
 
-                if (!currentStatus.canMoveTo(nextStatus)) {
+                if (!travel.getStatus().canMoveTo(nextStatus)) {
                         throw ApiException.badRequest(
-                                        "Cannot change travel status from "
-                                                        + currentStatus + " to " + nextStatus);
+                                        "Cannot move from " + travel.getStatus() + " to " + nextStatus);
                 }
-
+                if (nextStatus == TravelStatus.PUBLISHED) {
+                        validateReadyToPublish(travel);
+                }
                 travel.setStatus(nextStatus);
                 travel.setUpdatedBy(adminId);
+        }
+
+        private void validateReadyToPublish(Travel travel) {
+                if (travel.getDestinations().isEmpty()) {
+                        throw ApiException.badRequest("Add at least one destination before publishing");
+                }
+                BigDecimal transportationTotal = travel.getTransportations().stream()
+                                .map(Transportation::getPrice)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                if (transportationTotal.compareTo(travel.getBasePrice()) > 0) {
+                        throw ApiException.conflict(
+                                        "Transportation costs (" + transportationTotal + ") exceed the base price ("
+                                                        + travel.getBasePrice() + ")");
+                }
         }
 
         @Transactional

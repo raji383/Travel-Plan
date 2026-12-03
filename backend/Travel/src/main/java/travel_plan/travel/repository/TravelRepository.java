@@ -20,4 +20,6 @@ public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecif
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select t from Travel t where t.id = :id")
   Optional<Travel> findByIdForUpdate(@Param("id") UUID id);
+
+
 }

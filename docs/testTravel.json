@@ -1,10 +1,33 @@
-{
-    "id":"92b26bfa-05b9-4ab4-b081-cf29a12952d2",
-  "title": "Weekend in Chefchaouen",
-  "description": "Explore the blue city and enjoy the mountain views.",
-  "startDate": "2027-08-02",
-  "endDate": "2027-08-03",
-  "basePrice": 1200.00,
-  "discountPercent": 20.00,
-  "status":"PUBLISHED"
-}
+[
+  {
+    "id": "92b26bfa-05b9-4ab4-b081-cf29a12952d2",
+    "title": "Weekend in Chefchaouen",
+    "description": "Explore the blue city and enjoy the mountain views.",
+    "startDate": "2027-08-02",
+    "endDate": "2027-08-03",
+    "basePrice": 1200.0,
+    "discountPercent": 20.0,
+    "status": "PUBLISHED"
+  },
+
+  {
+    "id": "67fb16b1-2dc5-4dcb-906d-4a4a09d2b3c7",
+    "city": "oujda",
+    "country": "Maroc",
+    "arrivalDate": "2027-07-15",
+    "departureDate": "2027-07-15",
+    "position": 1,
+    "activities": [],
+    "accommodations": []
+  },
+
+  {
+    "id": "e43b1984-7059-4408-98a7-3e745a48e786",
+    "type": "FLIGHT",
+    "origin": "Oujda",
+    "destination": "Fes",
+    "departureTime": "2027-07-15T08:30:00",
+    "arrivalTime": "2027-07-15T10:00:00",
+    "price": 500.0
+  }
+]
