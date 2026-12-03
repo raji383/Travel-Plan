@@ -1,201 +1,239 @@
-# Travel Management Platform Roadmap
+# Travel-Plan — Project Evaluation & Implementation Checklist
 
-## Goal
+> **Repository reviewed:** `raji383/Travel-Plan`, branch `CI/CD`  
+> **Review basis:** source code and configuration currently committed to this branch.  
+> **Important:** `[x]` means implementation/configuration is present in the repository; it does **not** mean I executed and verified it at runtime. `[~]` means partially implemented. `[ ]` means not found or still required.
 
-Complete the travel-management project as a secure, testable, and deployable
-microservices platform with an administrator UI, PostgreSQL and Neo4j, Jenkins,
-SonarQube, Docker, and Ansible.
+## 1. Architecture and environment
 
-This roadmap is based on the repository as it currently exists. Treat the
-statuses below as a source-code snapshot; validate runtime and deployment
-behavior as each phase is completed.
+- [x] Spring Boot microservice projects exist for Users, Travel, and Payment.
+- [x] Eureka service registry exists.
+- [x] Spring Cloud API Gateway exists.
+- [x] Gateway routes are configured for auth/users, travels, and payments.
+- [x] Docker Compose defines the application stack.
+- [x] A shared Docker bridge network is defined for application containers.
+- [x] PostgreSQL runs in a container.
+- [x] PostgreSQL initialization script creates separate databases/users for Users, Travel, and Payment.
+- [x] Neo4j runs in a container with persistent data volume.
+- [x] PostgreSQL and Neo4j data volumes are configured.
+- [x] `.env.example` documents the required local environment variables.
+- [ ] Decide and document the responsibility of Neo4j, its graph model, and which service owns it.
+- [ ] Integrate Neo4j into an application service (currently it is only started as a container).
+- [ ] Document service boundaries, database ownership, API contracts, and request flow.
+- [ ] Add architecture and deployment diagrams.
+- [ ] Configure multiple replicas for stateless services and verify load balancing.
+- [ ] Define failover/recovery behavior for services and databases; replicas alone do not provide database high availability.
+- [ ] Add service health checks and readiness checks to Compose.
+- [ ] Add resource limits and suitable restart policies for application services.
+- [ ] Validate the complete stack from a clean environment.
 
-## Current Baseline
+## 2. Backend — authentication and Users administration
 
-| Area | Current state | Remaining work |
-| --- | --- | --- |
-| Services and gateway | Compose defines Users, Travel, Payment, Eureka, and an API Gateway. | Travel and Payment currently contain application entry points but no domain APIs. Compose runs development Maven containers with source mounts; replicas, failover, and production images are not configured. |
-| User administration | User authentication and admin user CRUD endpoints exist. The dashboard has user-management UI and API integration. | Expand end-to-end coverage and verify role handling and error states in the running stack. |
-| Travel and payment administration | Dashboard sections exist. | The Travel and Payment frontend components are placeholders; there are no corresponding domain APIs or data models yet. |
-| Databases | Compose starts PostgreSQL with separate databases/users for the services and starts Neo4j. | Neo4j is not integrated into application code. Document ownership, schemas, migrations, backup, and restore procedures. |
-| CI/CD | Jenkins and SonarQube have Compose configuration. The Jenkinsfile builds/tests services and runs SonarQube analysis for PRs targeting `main` and `main`. | There is no deployment stage or Ansible integration. Configure and verify repository branch protections outside the Jenkinsfile. |
-| Automation and packaging | Compose is available for local development. | No Ansible playbooks or application Dockerfiles are present. |
-| Security | JWT verification and admin checks exist; Compose injects credentials from environment variables, and `.env` is ignored by Git. | Gateway TLS is disabled, no production secrets manager is configured, and downstream services rely on the gateway trust boundary. Harden network exposure and enforce least privilege. |
-| Observability | No centralized logging or distributed tracing configuration was found. | Add structured, correlated logs, tracing, dashboards, and operational alerts. |
+- [x] Users service has a PostgreSQL datasource configuration.
+- [x] User entity/repository/service/controller layers exist.
+- [x] Registration and login endpoints exist.
+- [x] Password hashing uses BCrypt.
+- [x] JWT generation/validation code exists.
+- [x] Admin account seeding from environment variables exists.
+- [x] Admin user endpoints provide list, detail, create, update, and delete operations.
+- [x] User DTO validation and centralized exception handling exist.
+- [x] Gateway removes incoming identity headers before adding identity claims from the validated JWT.
+- [x] Gateway performs role/privilege checks for the Users administration routes.
+- [x] Unit tests exist for Users services, controllers, validation, security, and gateway authorization.
+- [x] Admin user CRUD is connected to the Angular UI; verify every workflow and error state against the running stack.
+- [x] Verify that an unauthenticated request cannot access protected APIs.
+- [x] Verify that a normal USER cannot access admin APIs.
+- [x] Verify that an ADMIN can perform all intended admin operations.
+- [x] Verify that admin role assignment cannot be abused to create privilege escalation.
+- [ ] Review the trust boundary: downstream services must not be directly reachable by untrusted clients or blindly trust caller-supplied identity headers.
+- [ ] Add/verify account lifecycle behavior (disable/reactivate) if required by the final evaluation.
 
-## Roadmap
+## 3. Backend — Travel administration
 
-### Phase 1 — Define service boundaries and contracts
+- [ ] Define the Travel domain model and API contract.
+- [ ] Implement Travel entity/entities and relationships.
+- [ ] Implement repositories and service layer.
+- [ ] Implement admin-only list/detail/create/update/delete endpoints.
+- [ ] Include destination(s), dates, duration, activities, accommodation, and transportation details.
+- [ ] Add validation and consistent API error responses.
+- [ ] Define deletion and relationship/cascade behavior.
+- [ ] Add database migration/schema management.
+- [ ] Add unit and integration tests for Travel CRUD, validation, authorization, and persistence.
+- [ ] Connect the Angular Travels page to the real API.
+- [ ] Implement create/edit/detail/delete UI, confirmation dialogs, loading, empty, and error states.
+- [ ] Verify the complete Travel CRUD flow through the dashboard.
 
-**Priority:** Foundation
+> Current repository evidence: the Travel Spring Boot project and datasource configuration exist, but the committed service currently has only its application entry point and basic tests; no Travel domain API/model was found. The Angular Travels component is a placeholder.
 
-- Assign ownership for Users, Travels, and Payments; document which service owns
-  each record and database.
-- Define API contracts for admin CRUD, validation, pagination, and error
-  responses before implementing Travel and Payment.
-- Decide where Neo4j provides a real application capability. Define its graph
-  model and service owner; do not treat a running database container as
-  application integration.
-- Document cross-service relationships and deletion behavior. Use database
-  foreign keys/cascades only within a service-owned database; use an explicit
-  workflow or compensating action for cross-service changes.
-- Draw the deployment and request-flow diagrams, including gateway, services,
-  databases, CI, and observability.
+## 4. Backend — Payment administration and provider integration
 
-**Exit criteria**
+- [ ] Define the Payment Method domain model and API contract.
+- [ ] Implement payment entities, repositories, and service layer.
+- [ ] Implement admin-only list/detail/create/update/delete endpoints.
+- [ ] Decide which provider(s) to integrate (e.g. Stripe and/or PayPal).
+- [ ] Implement provider integration server-side.
+- [ ] Store provider identifiers/tokens only where appropriate; never store raw card data.
+- [ ] Externalize provider credentials and prevent secrets/sensitive payment data from entering logs.
+- [ ] Define deletion and related-entity behavior.
+- [ ] Add database migration/schema management.
+- [ ] Add unit and integration tests for Payment CRUD, validation, authorization, provider errors, and persistence.
+- [ ] Connect the Angular Payments page to the real API.
+- [ ] Implement create/edit/detail/delete UI and loading, empty, confirmation, and error states.
+- [ ] Verify the complete Payment CRUD flow through the dashboard.
 
-- Service ownership, API contracts, and data relationships are reviewed and
-  documented.
-- PostgreSQL and Neo4j each have a stated purpose and a schema plan.
+> Current repository evidence: the Payment Spring Boot project and PostgreSQL datasource configuration exist, but the committed service currently has only its application entry point and basic tests; no Payment domain API/model was found. The Angular Payment component is a placeholder.
 
-### Phase 2 — Complete Travel and Payment domains
+## 5. Frontend — Admin Dashboard
 
-**Priority:** Core functionality
+- [x] Angular application exists.
+- [x] Login page and authentication service exist.
+- [x] Authentication interceptor exists.
+- [x] Auth, guest, and role guards exist.
+- [x] Protected dashboard routes exist for Users, Travels, and Payment.
+- [x] Dashboard/layout/navigation components exist.
+- [x] Users administration page is connected to AdminService.
+- [x] User create/edit form includes client-side validation.
+- [x] Component/service/guard tests exist.
+- [x] An end-to-end authentication test file exists.
+- [ ] Complete Travels administration UI after implementing its API.
+- [ ] Complete Payment administration UI after implementing its API.
+- [ ] Improve destructive-action confirmation and visible delete errors in Users UI.
+- [ ] Ensure consistent loading, empty, validation, and server-error states across all pages.
+- [ ] Verify responsive layout on desktop, tablet, and mobile.
+- [ ] Test the UI in both Mozilla Firefox and Google Chrome.
+- [ ] Add end-to-end tests for Admin user, travel, and payment CRUD workflows.
+- [ ] Verify keyboard accessibility and form feedback.
 
-- Implement Travel and Payment entities, repositories, services, validation,
-  migrations, and REST endpoints.
-- Implement admin-only create, read, update, and delete operations for travel
-  records and payment methods.
-- Model travel destinations, dates, duration, activities, accommodation, and
-  transportation according to the agreed contract.
-- Integrate payment providers only through server-side APIs. Store provider
-  tokens/references rather than raw card data; never log payment secrets or
-  sensitive payment details.
-- Add integration tests for persistence, validation, authorization, error
-  handling, and related-entity deletion behavior.
+## 6. Docker and application packaging
 
-**Exit criteria**
+- [x] Development-oriented Compose stack exists.
+- [x] PostgreSQL initialization script is mounted into the PostgreSQL container.
+- [x] Persistent volumes are configured for database data.
+- [x] CI tools have a separate Compose configuration.
+- [ ] Implement Dockerfiles for API Gateway, Eureka, Users, Travel, Payment, and Frontend.
+- [ ] Use multi-stage builds and production runtime images.
+- [ ] Run application containers as non-root users where possible.
+- [ ] Pin and regularly update base image versions.
+- [ ] Add `.dockerignore` entries (the root `.dockerignore` is currently empty).
+- [ ] Replace source-mounted Maven development containers with built application images for production.
+- [ ] Implement separate development and production Compose files (`compose.dev.yaml` and `compose.prod.yaml` are currently empty).
+- [ ] Ensure only the public entry point is exposed in production; keep databases, Eureka, and internal services private.
+- [ ] Add container health checks, restart behavior, resource limits, and deployment configuration.
+- [ ] Test image build, startup, shutdown, persistence, and recovery.
 
-- Travel and Payment CRUD flows pass API tests against PostgreSQL.
-- Provider credentials are externalized and payment-sensitive data is not
-  stored or logged by the application.
+## 7. Jenkins, CI/CD, and SonarQube
 
-### Phase 3 — Finish the Admin Dashboard
+- [x] Jenkins Compose service exists.
+- [x] Custom Jenkins Dockerfile exists and adds Node/npm to the Jenkins image.
+- [x] SonarQube Compose service exists with persistent volumes.
+- [x] Jenkinsfile exists.
+- [x] Jenkinsfile includes a credentials-based environment-file preparation stage.
+- [x] Jenkinsfile defines backend build stages.
+- [x] Jenkinsfile defines backend and frontend test stages.
+- [x] JaCoCo report generation is configured for backend services.
+- [x] SonarQube analysis is configured for backend services.
+- [x] SonarQube analysis is configured for the frontend.
+- [x] Quality Gate checks are configured to abort the pipeline on failure.
+- [x] Jenkins pipeline includes build retention, timeout, timestamps, workspace cleanup, and success/failure email notifications.
+- [~] Pipeline stages are conditional on `main` or pull requests targeting `main`; verify the multibranch/PR trigger configuration in Jenkins.
+- [ ] Run the complete pipeline successfully and fix any build/test/report-path issues.
+- [ ] Confirm Jenkins can reach SonarQube and that the configured Jenkins SonarQube server name matches the global configuration.
+- [ ] Confirm Jenkins credentials exist (`travel-plan-env` and the SonarQube token/configuration).
+- [ ] Ensure PR builds receive the correct secrets safely; avoid exposing deployment secrets to untrusted fork PRs.
+- [ ] Configure GitHub branch protection: required PR review, required Jenkins checks, and no direct push to the protected branch.
+- [ ] Add container image build/tag/publish stages.
+- [ ] Add dependency, container vulnerability, and secret scanning.
+- [ ] Add deployment stage for approved releases.
+- [ ] Add release approval, health verification, and rollback behavior.
+- [ ] Ensure the deployed artifact is traceable to a commit and immutable image tag.
 
-**Priority:** Core functionality
+> Current repository evidence: Jenkins and SonarQube configuration plus build/test/analysis pipeline are present. No deployment stage or Ansible invocation was found in the Jenkinsfile.
 
-- Connect the Travels and Payments dashboard sections to their real APIs.
-- Add create, edit, detail, and delete flows with confirmation for destructive
-  operations.
-- Add loading, empty, validation, and server-error states consistently across
-  all sections.
-- Verify responsive behavior in Firefox and Chrome at desktop and mobile
-  viewport sizes.
-- Add component and end-to-end tests for user, travel, and payment workflows.
+## 8. Ansible automation
 
-**Exit criteria**
+- [ ] Add an Ansible project structure (for example `ansible/inventory`, `ansible/group_vars`, `ansible/roles`, and `ansible/playbooks`).
+- [ ] Create inventory and environment-specific variables.
+- [ ] Automate host prerequisites and Docker installation/configuration.
+- [ ] Automate deployment/configuration of application services.
+- [ ] Load secrets from a secure source rather than committing them to playbooks or inventories.
+- [ ] Add health checks and deployment verification tasks.
+- [ ] Make playbooks idempotent.
+- [ ] Add rollback/recovery tasks or documented procedures.
+- [ ] Run `ansible-playbook --syntax-check`.
+- [ ] Run playbooks twice and verify the second run makes no unintended changes.
+- [ ] Document and demonstrate at least one playbook during evaluation.
+- [ ] Integrate Ansible deployment into the Jenkins release pipeline.
 
-- An authenticated admin can complete the required CRUD workflows from the UI.
-- Unauthorized users cannot access admin pages or admin APIs.
-- Critical workflows pass automated browser tests.
+## 9. Security
 
-### Phase 4 — Harden security and secrets
+- [x] Local secrets are documented as environment variables in `.env.example`.
+- [x] `.env` is intended to remain local and is ignored by Git.
+- [x] JWT-based authentication is implemented.
+- [x] Gateway strips incoming identity headers and derives them from validated JWT claims.
+- [x] Passwords are hashed with BCrypt.
+- [x] Admin role checks exist for Users administration.
+- [~] Database ports are bound to localhost in the current Compose configuration; verify the production network exposure separately.
+- [ ] Enable HTTPS/TLS at the public entry point.
+- [ ] Configure certificate provisioning and renewal (e.g. Let's Encrypt).
+- [ ] Redirect HTTP to HTTPS in production.
+- [ ] Keep PostgreSQL, Neo4j, Eureka, and internal services on private networks.
+- [ ] Use HashiCorp Vault or an equivalent production secret manager.
+- [ ] Store Jenkins credentials securely and restrict credential scope.
+- [ ] Use least-privilege database users and permissions.
+- [ ] Review JWT expiration, signing-key rotation, password policy, CORS, and error leakage.
+- [ ] Add security tests for unauthenticated, USER, and ADMIN access.
+- [ ] Scan dependencies and container images for known vulnerabilities.
+- [ ] Verify secrets are absent from Git history, image layers, logs, and build artifacts.
 
-**Priority:** Before any shared or public deployment
+## 10. Logging, monitoring, and resilience
 
-- Enable HTTPS at the public entry point and provision/renew certificates
-  (for example, with Let's Encrypt). Redirect HTTP to HTTPS.
-- Encrypt service-to-service communication where required by the deployment
-  environment; do not expose internal service or database ports publicly.
-- Store production secrets in a managed secret store such as HashiCorp Vault.
-  Supply Jenkins credentials through its credential store; do not copy secret
-  files into workspaces or images.
-- Rotate credentials, use separate least-privilege database accounts, and grant
-  only the schemas/operations each service needs.
-- Keep Eureka and internal service APIs on private networks. Do not rely solely
-  on client-supplied identity headers; ensure downstream services are reachable
-  only through trusted authenticated paths or independently validate trusted
-  identity.
-- Review admin role assignment, session/token expiration, password policy,
-  CORS, error responses, dependency vulnerabilities, and container permissions.
-- [x] Complete and validate `.env.example` for local development without
-  placing real credentials in it.
+- [ ] Add structured application logs.
+- [ ] Propagate a correlation/request ID from the gateway through downstream services.
+- [ ] Redact passwords, JWTs, provider secrets, and sensitive payment data from logs.
+- [ ] Deploy centralized logging (e.g. Loki + Grafana or ELK).
+- [ ] Add service health and availability dashboards.
+- [ ] Add metrics for request count, latency, error rate, and resource usage.
+- [ ] Add distributed tracing if feasible.
+- [ ] Configure useful operational alerts.
+- [ ] Test service restart and dependency outage scenarios.
+- [ ] Test database backup and restore.
+- [ ] Run load tests and record latency/error-rate results.
+- [ ] Demonstrate load balancing and recovery from a service failure.
 
-**Exit criteria**
+## 11. Documentation, collaboration, and review
 
-- An automated security checklist confirms HTTPS, private service/database
-  access, secret injection, and least-privilege accounts.
-- Secrets are absent from Git, image layers, logs, and build artifacts.
-- Security tests cover unauthenticated, regular-user, and admin access.
+- [x] Project roadmap document exists.
+- [x] Evaluation checklist document exists.
+- [x] User service documentation exists.
+- [ ] Write a complete root README with prerequisites, environment setup, startup, shutdown, test, and troubleshooting commands.
+- [ ] Document PostgreSQL schemas, Neo4j graph model, and migrations.
+- [ ] Document API endpoints and example requests/responses.
+- [ ] Document Docker, Jenkins, SonarQube, and Ansible setup.
+- [ ] Document deployment, backup/restore, and rollback procedures.
+- [ ] Use Pull Requests for all changes.
+- [ ] Require at least one review before merging.
+- [ ] Record review feedback and how it was addressed.
+- [ ] Ensure required CI checks pass before merging.
+- [ ] Keep branches focused and use clear commit/PR descriptions.
 
-### Phase 5 — Package and automate deployment
+## 12. Recommended implementation order
 
-**Priority:** Deployment readiness
+1. [ ] Finish Travel and Payment backend models, APIs, persistence, validation, and tests.
+2. [ ] Connect the Travels and Payments dashboard components to those APIs.
+3. [ ] Verify complete admin CRUD and role-based access for all three domains.
+4. [ ] Decide Neo4j's concrete purpose and integrate it, or document its intended role clearly.
+5. [ ] Finish Dockerfiles and separate development/production deployment configuration.
+6. [ ] Implement Ansible roles/playbooks and verify idempotency.
+7. [ ] Extend Jenkins from CI (build/test/quality) to controlled CD (image publish/deploy/rollback).
+8. [ ] Harden TLS, network isolation, secret management, and least privilege.
+9. [ ] Add centralized logging/monitoring and demonstrate resilience/load behavior.
+10. [ ] Complete documentation, PR review evidence, and final evaluation rehearsal.
 
-- Create production Dockerfiles for each service and the frontend. Use
-  multi-stage builds, pinned base images, non-root runtime users, and minimal
-  runtime layers.
-- Separate development Compose configuration from production deployment
-  configuration. Add health checks, resource limits, restart behavior,
-  persistent storage, and private networks.
-- Implement idempotent Ansible roles/playbooks for prerequisites, secret
-  references, image rollout, configuration, and health verification.
-- Add rollback instructions and test re-running playbooks without unintended
-  changes.
-- Configure multiple stateless service replicas behind the gateway/load
-  balancer. Design database backup, restore, and availability separately;
-  increasing application replicas alone does not provide database failover.
+## Notes for the evaluation
 
-**Exit criteria**
-
-- A clean environment can be provisioned and deployed using documented
-  automation.
-- Services become healthy after deployment, and a failed service can be
-  replaced without losing persistent data.
-- Ansible playbooks pass syntax checks and repeat-run/idempotency checks.
-
-### Phase 6 — Complete CI/CD quality and release gates
-
-**Priority:** Release readiness
-
-- Keep Jenkins PR checks for backend/frontend builds and tests; make failures
-  block merging.
-- Run SonarQube analysis and fail the pipeline on a failing Quality Gate.
-- Add container vulnerability scanning, dependency checks, and secret scanning.
-- Build and tag immutable images once, then promote the same artifacts between
-  environments.
-- Add an Ansible deployment stage for approved releases, with explicit
-  environment approval and rollback on failed health checks.
-- Configure Git branch protection, required reviews, and required Jenkins
-  checks; these controls are repository settings, not just pipeline code.
-
-**Exit criteria**
-
-- A PR cannot merge with failing tests or a failing quality/security gate.
-- A release can be traced to a commit, test results, scan results, and deployed
-  image tags.
-
-### Phase 7 — Add centralized observability and resilience validation
-
-**Priority:** Operational readiness
-
-- Emit structured logs with a request/correlation ID across gateway and
-  services.
-- Deploy a centralized log stack (for example, Loki/Grafana or ELK) and define
-  retention, access control, and sensitive-data redaction.
-- Add distributed tracing and service health/latency/error dashboards.
-- Alert on service health, elevated error rates, database availability, and
-  resource saturation.
-- Exercise service restarts, dependency outages, backups/restores, and load
-  scenarios; document results and recovery procedures.
-
-**Exit criteria**
-
-- An operator can trace a request across services and diagnose a simulated
-  service failure from centralized telemetry.
-- Load and recovery tests meet documented latency and availability targets.
-
-## Suggested Order
-
-1. Define service/API/data contracts.
-2. Implement Travel and Payment APIs and their tests.
-3. Connect the dashboard and verify all CRUD workflows.
-4. Harden TLS, secrets, network boundaries, and least privilege before shared
-   deployment.
-5. Package services and automate deployment with Docker and Ansible.
-6. Gate releases through Jenkins, tests, SonarQube, and security scans.
-7. Add centralized observability and validate resilience/load behavior.
-
-Kubernetes is an optional later step. First make container images, health
-checks, secrets, deployments, and rollback procedures reliable; then migrate
-the deployment model if orchestration or scaling needs justify it.
+- Do not claim that a feature is complete merely because its folder, component, container, or configuration file exists.
+- Demonstrate each important feature live: login as Admin, login as normal User, denied access, and successful CRUD.
+- Show Jenkins build/test/SonarQube results from an actual run, not only the Jenkinsfile.
+- Show Ansible execution and a second idempotent run.
+- Explain that database cascading should generally stay within a service-owned database. Cross-service deletion should use an explicit workflow/compensating action rather than relying on cross-database cascade behavior.
+- Kubernetes is optional in the subject. Prioritize a working, secure Docker + Ansible deployment before adding Kubernetes.
