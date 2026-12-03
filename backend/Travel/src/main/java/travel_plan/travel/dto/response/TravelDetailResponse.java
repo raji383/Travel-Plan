@@ -20,7 +20,7 @@ public record TravelDetailResponse(
         BigDecimal finalPrice,
         String currency,
         TravelStatus status,
-        List<ImageResponse> images,
+        List<MediaResponse> images,
         List<DestinationResponse> destinations,
         List<TransportationResponse> transportations,
         String createdBy,

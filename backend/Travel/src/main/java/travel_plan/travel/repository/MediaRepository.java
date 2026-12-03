@@ -12,11 +12,11 @@ public interface MediaRepository extends JpaRepository<Media, UUID> {
     List<Media> findByTravelId(UUID travelId);
 
     Optional<Media> findByImageUrl(String imageUrl);
-    Optional<Media> findById(String imageId);
-
 
     void deleteByImageUrl(String imageUrl);
 
-    long countByTravelIdAndType(UUID travelId);
+    long countByTravelId(UUID travelId);
+
+    Optional<Media> findByPublicId(String publicId);
 
 }

@@ -2,13 +2,11 @@ package travel_plan.travel.service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Media;
 import travel_plan.travel.model.Travel;
@@ -31,15 +29,9 @@ public class MediaService {
     private final TravelRepository travelRepository;
 
     @Transactional
-    public List<String> create(
+    public List<MediaResponse> create(
             List<MultipartFile> files,
-            UUID travelId,
-            UUID userId) {
-        // Validation
-
-        if (userId == null) {
-            throw ApiException.notFound("User not found");
-        }
+            UUID travelId) {
 
         if (files == null || files.isEmpty()) {
             throw ApiException.badRequest("No media uploaded");
@@ -57,7 +49,7 @@ public class MediaService {
         Travel travel = travelRepository.findById(travelId)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
 
-        long existingImages = mediaRepository.countByTravelIdAndType(travelId);
+        long existingImages = mediaRepository.countByTravelId(travelId);
 
         if (existingImages + files.size() > MAX_PRODUCT_IMAGES) {
             long remaining = MAX_PRODUCT_IMAGES - existingImages;
@@ -68,37 +60,25 @@ public class MediaService {
                             Math.max(remaining, 0) +
                             " more image(s)");
         }
-        Optional<Media> oldAvatar = mediaRepository.findByTravelId(travelId)
-                .stream()
-                .findFirst();
-        // Upload Loop
 
         List<String> uploadedPublicIds = new ArrayList<>();
-        List<String> uploadedUrls = new ArrayList<>();
+        List<MediaResponse> uploadedMedia = new ArrayList<>();
 
         try {
             for (MultipartFile file : files) {
                 validateFile(file);
 
-                // Upload to Cloudinary
                 UploadResult result = mediaUploadService.uploadFile(file);
                 uploadedPublicIds.add(result.publicId());
 
-                uploadedUrls.add(result.url());
-                // Create Media entity
                 Media media = new Media();
                 media.setImageUrl(result.url());
                 media.setPublicId(result.publicId());
                 media.setTravel(travel);
 
-                // Save new media
                 Media savedMedia = mediaRepository.save(media);
-
+                uploadedMedia.add(toResponse(savedMedia));
             }
-
-            Media oldAvatarMedia = oldAvatar.get();
-            mediaRepository.delete(oldAvatarMedia);
-            deleteCloudinaryFileSafely(oldAvatarMedia);
 
         } catch (ApiException e) {
             cleanupUploadedFiles(uploadedPublicIds);
@@ -108,13 +88,11 @@ public class MediaService {
             throw ApiException.badRequest(
                     "Media upload failed. Post creation cancelled.");
         }
-        return uploadedUrls;
+        return uploadedMedia;
     }
 
-    // Get image
-
-    public Map<String, String> getImage(String id) {
-        if (id == null || id.isBlank()) {
+    public MediaResponse getImage(UUID id) {
+        if (id == null) {
             throw ApiException.badRequest("Media ID is required");
         }
 
@@ -122,40 +100,27 @@ public class MediaService {
                 .findById(id)
                 .orElseThrow(() -> ApiException.notFound("Media not found"));
 
-        return Map.of("image", media.getImageUrl());
+        return toResponse(media);
     }
-
 
     @Transactional
-    public Map<String, String> deleteImageByUrl(String imageUrl, String ownerId) {
-        if (imageUrl == null || imageUrl.isBlank()) {
-            throw ApiException.badRequest("Image URL is required");
+    public MediaResponse deleteImageByPublicId(String publicId) {
+        if (publicId == null || publicId.isBlank()) {
+            throw ApiException.badRequest("Public ID is required");
         }
 
-        if (ownerId == null || ownerId.isBlank()) {
-            throw ApiException.notFound("User not found");
-        }
-
-        // 1. Find by URL instead of ID
         Media media = mediaRepository
-                .findByImageUrl(imageUrl)
+                .findByPublicId(publicId)
                 .orElseThrow(() -> ApiException.notFound("Media not found"));
 
-        Travel productId = media.getTravel(); // Assuming your Media entity stores this
-
-        // 2. Delete Mongo record
+        mediaUploadService.deleteFile(media.getPublicId());
         mediaRepository.delete(media);
-
-        // 3. Delete Cloudinary file
-        deleteCloudinaryFileSafely(media);
-
-        // 4. Send event to Product Service via Kafka
-       
-
-        return Map.of("image", imageUrl);
+        return toResponse(media);
     }
 
-    // File validation
+    private MediaResponse toResponse(Media media) {
+        return new MediaResponse(media.getId(), media.getImageUrl(), media.getPublicId());
+    }
 
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
@@ -163,28 +128,6 @@ public class MediaService {
         }
     }
 
-    // Cloudinary cleanup
-
-    public void deleteCloudinaryFileSafely(Media media) {
-        if (media.getPublicId() == null || media.getPublicId().isBlank()) {
-            log.warn(
-                    "Cannot delete Cloudinary file because publicId is missing. mediaId={}",
-                    media.getId());
-            return;
-        }
-
-        try {
-            mediaUploadService.deleteFile(media.getPublicId());
-        } catch (Exception e) {
-            log.error(
-                    "Failed to delete Cloudinary file. publicId={}, mediaId={}",
-                    media.getPublicId(),
-                    media.getId(),
-                    e);
-        }
-    }
-
-    // Cleanup newly uploaded files
 
     private void cleanupUploadedFiles(List<String> uploadedPublicIds) {
         if (uploadedPublicIds.isEmpty()) {
@@ -199,5 +142,15 @@ public class MediaService {
                     uploadedPublicIds,
                     e);
         }
+    }
+
+    public List<MediaResponse> getImages(UUID travelId) {
+        if (travelId == null) {
+            throw ApiException.badRequest("Travel ID is required");
+        }
+
+        return mediaRepository.findByTravelId(travelId).stream()
+                .map(this::toResponse)
+                .toList();
     }
 }

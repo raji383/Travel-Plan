@@ -11,7 +11,7 @@ import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.AccommodationResponse;
 import travel_plan.travel.dto.response.ActivityResponse;
 import travel_plan.travel.dto.response.DestinationResponse;
-import travel_plan.travel.dto.response.ImageResponse;
+import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.dto.response.TransportationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
@@ -68,9 +68,9 @@ public class TravelMapper {
         // i.getAltText(), i.getPosition(), i.isCover()))
         // .toList();
 
-        List<ImageResponse> images = new ArrayList<>();
-        // String cover = images.stream().filter(ImageResponse::cover)
-        // .map(ImageResponse::url).findFirst()
+        List<MediaResponse> images = new ArrayList<>();
+        // String cover = images.stream().filter(MediaResponse::cover)
+        // .map(MediaResponse::url).findFirst()
         // .orElse(images.isEmpty() ? null : images.get(0).url());
 
         return new TravelDetailResponse(

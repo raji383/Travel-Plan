@@ -1,59 +1,53 @@
 package travel_plan.travel.controller;
 
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.security.Principal;
 import java.util.List;
-import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-
-
 import lombok.RequiredArgsConstructor;
+import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.service.MediaService;
 
 @RestController
-@RequestMapping("api/media/images")
+@RequestMapping("api/media")
 @RequiredArgsConstructor
 public class MediaController {
     private final MediaService mediaService;
 
     @PostMapping()
-    public ResponseEntity<List<String>> create(
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<MediaResponse>> create(
             @RequestPart("media") List<MultipartFile> media,
-            @RequestParam(required = false) String travelId,
-        
-            @RequestHeader("X-Authenticated-UserID") String userId
-          ) {
-        List<String> response = mediaService.create(media, travelId, userId);
+            @RequestParam UUID travelId) {
+        List<MediaResponse> response = mediaService.create(media, travelId);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, String>> getImage(@PathVariable String id) {
-        Map<String, String> response = mediaService.getImage(id);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<MediaResponse> getImage(@PathVariable UUID id) {
+        return ResponseEntity.ok(mediaService.getImage(id));
+    }
+
+    @GetMapping("/{travelId}/images")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<MediaResponse>> getImages(@PathVariable UUID travelId) {
+        return ResponseEntity.ok(mediaService.getImages(travelId));
     }
 
     @DeleteMapping
-    public ResponseEntity<?> deleteMedia(
-            @RequestParam("url") String url,
-            Principal principal) {
-
-        String decodedUrl = URLDecoder.decode(url, StandardCharsets.UTF_8);
-
-        return ResponseEntity.ok(mediaService.deleteImageByUrl(decodedUrl, principal.getName()));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<MediaResponse> deleteMedia(@RequestParam String publicId) {
+        return ResponseEntity.ok(mediaService.deleteImageByPublicId(publicId));
     }
-
 }

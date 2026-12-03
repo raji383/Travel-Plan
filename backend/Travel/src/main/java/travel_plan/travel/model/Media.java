@@ -21,8 +21,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "travel_image", indexes = {
-        @Index(name = "idx_travel_image_travel_id", columnList = "travel_id")
+@Table(name = "media", indexes = {
+        @Index(name = "idx_media_travel_id", columnList = "travel_id")
 })
 @Getter
 @Setter
