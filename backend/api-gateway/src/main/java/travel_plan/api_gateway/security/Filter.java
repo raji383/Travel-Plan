@@ -87,8 +87,8 @@ public class Filter implements GlobalFilter, Ordered {
             String path = sanitizedExchange.getRequest().getPath().value();
             HttpMethod method = sanitizedExchange.getRequest().getMethod();
 
-            // Centralized authorization for Administration endpoints
-            if (authorizationPolicy.isUsersAdminPath(path)) {
+            // Centralized authorization for administration endpoints
+            if (authorizationPolicy.isProtectedAdministrationPath(path)) {
 
                 var requiredPrivilege =
                     authorizationPolicy.requiredPrivilege(method, path);

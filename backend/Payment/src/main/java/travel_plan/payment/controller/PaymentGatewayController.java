@@ -24,7 +24,7 @@ import org.springframework.http.HttpStatus;
 @RestController
 @RequestMapping("/api/payment-gateway")
 public class PaymentGatewayController {
-    final PaymentGatewayService service;
+    private final PaymentGatewayService service;
 
     public PaymentGatewayController(PaymentGatewayService service) {
         this.service = service;
@@ -33,7 +33,7 @@ public class PaymentGatewayController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentGatewayResponse createPaymentGateway(@RequestBody @Valid CreatePaymentGatewayRequest request) {
-       return service.create(request);
+        return service.create(request);
     }
 
     @GetMapping
@@ -47,11 +47,13 @@ public class PaymentGatewayController {
     }
 
     @PutMapping("/{id}")
-    public PaymentGatewayResponse updatePaymentGateway(@PathVariable UUID id, @RequestBody @Valid UpdatePaymentGatewayRequest request) {
+    public PaymentGatewayResponse updatePaymentGateway(@PathVariable UUID id,
+            @RequestBody @Valid UpdatePaymentGatewayRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePaymentGateway(@PathVariable UUID id) {
         service.delete(id);
     }

@@ -161,6 +161,45 @@ class FilterTest {
 	}
 
 	@Test
+	void enforcesPaymentGatewayPrivileges() {
+		Claims userClaims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "USER")
+				.build();
+		MockServerWebExchange denied = exchange(
+				"/api/payment-gateway", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean downstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(userClaims))
+				.filter(denied, chain -> {
+					downstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, denied.getResponse().getStatusCode());
+		assertFalse(downstreamCalled.get());
+
+		Claims adminClaims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange allowed = exchange(
+				"/api/payment-gateway/123", HttpMethod.DELETE, "Bearer valid");
+		AtomicBoolean adminDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(adminClaims))
+				.filter(allowed, chain -> {
+					adminDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(allowed.getResponse().getStatusCode());
+		assertTrue(adminDownstreamCalled.get());
+	}
+
+	@Test
 	void rejectsAdministrationMethodsWithoutAMappedPrivilege() {
 		Claims claims = Jwts.claims()
 				.subject("admin-123")

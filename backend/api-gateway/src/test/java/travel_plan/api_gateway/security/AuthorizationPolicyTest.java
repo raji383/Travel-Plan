@@ -16,12 +16,16 @@ class AuthorizationPolicyTest {
     private final AuthorizationPolicy policy = new AuthorizationPolicy();
 
     @Test
-    void recognizesTheUsersAdministrationPath() {
-        assertTrue(policy.isUsersAdminPath("/api/users"));
-        assertTrue(policy.isUsersAdminPath("/api/users/123"));
-        assertTrue(policy.isUsersAdminPath("/api/users/123/roles"));
-        assertFalse(policy.isUsersAdminPath("/api/users-extra"));
-        assertFalse(policy.isUsersAdminPath("/api/trips"));
+    void recognizesProtectedAdministrationPaths() {
+        assertTrue(policy.isProtectedAdministrationPath("/api/users"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/users/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/users/123/roles"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123/unknown"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
     @Test
@@ -57,6 +61,38 @@ class AuthorizationPolicyTest {
     }
 
     @Test
+    void mapsPaymentGatewayCollectionReadAndCreatePrivileges() {
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_GATEWAY_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payment-gateway"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_GATEWAY_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payment-gateway"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.PUT, "/api/payment-gateway"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/payment-gateway"));
+    }
+
+    @Test
+    void mapsPaymentGatewayResourcePrivileges() {
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_GATEWAY_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payment-gateway/123"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payment-gateway/123"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_GATEWAY_UPDATE),
+                policy.requiredPrivilege(HttpMethod.PUT, "/api/payment-gateway/123"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_GATEWAY_DELETE),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/payment-gateway/123"));
+    }
+
+    @Test
     void deniesUnmappedMethodsAndPaths() {
         assertEquals(
                 Optional.empty(),
@@ -67,5 +103,11 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.empty(),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/users-extra"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.PATCH, "/api/payment-gateway/123"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payment-gateway/123/unknown"));
     }
 }

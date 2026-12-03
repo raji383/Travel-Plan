@@ -44,7 +44,11 @@ spring:
               uri: lb://payment
               predicates:
                 - Path=/api/payments/**
-            
+                
+            - id: payment-gateway-admin
+              uri: lb://payment
+              predicates:
+                - Path=/api/payment-gateway/**
 
 server:
   port: ${API_GATEWAY_PORT}
