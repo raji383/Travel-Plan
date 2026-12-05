@@ -1,0 +1,9 @@
+
+---
+- name: Deploy Travel Plan Production
+  hosts: local
+  become: false
+  gather_facts: true
+
+  roles:
+    - deployment
