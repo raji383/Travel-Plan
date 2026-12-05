@@ -247,7 +247,7 @@
       @for (t of travels(); track t.id) {
         <article class="card" [class.muted-card]="t.status === 'CANCELLED' || t.status === 'ARCHIVED'">
           <!-- Cover -->
-          <button type="button" class="cover" [style.background]="cover(t)" (click)="openTravel.emit(t)"
+          <button type="button" class="cover" [style.background]="cover(t)" (click)="openTravelDetails(t)"
                   [attr.aria-label]="'Open ' + t.title">
             @if (t.mediaUrl) {
               <img [src]="t.mediaUrl" [alt]="t.title" loading="lazy" />
@@ -276,7 +276,7 @@
           <!-- Body -->
           <div class="body">
             <h3 class="title">
-              <button type="button" (click)="openTravel.emit(t)">{{ t.title }}</button>
+              <button type="button" (click)="openTravelDetails(t)">{{ t.title }}</button>
             </h3>
 
             <!-- Boarding-pass style trip strip -->
@@ -316,7 +316,7 @@
               </div>
 
               <div class="actions">
-                <button type="button" class="btn-outline" (click)="editTravel.emit(t)">
+                <button type="button" class="btn-outline" (click)="openTravelDetails(t)">
                   <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#icon-pencil"></use></svg>
                   Edit
                 </button>

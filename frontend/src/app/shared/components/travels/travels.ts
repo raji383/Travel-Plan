@@ -6,6 +6,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { TravelService } from '../../../core/services/travel-service';
 import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { Router } from '@angular/router';
 type LayoutMode = 'grid' | 'list';
 
 interface StatusOption {
@@ -41,6 +42,7 @@ const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
 export class Travels {
 
    private readonly travelService = inject(TravelService);
+   private readonly router = inject(Router);
 
   /** ISO currency code used to format prices (summary DTO has no currency). */
   readonly currency = input('MAD');
@@ -197,6 +199,11 @@ export class Travels {
   }
 
   /* ----------------------------- actions ----------------------------- */
+  protected openTravelDetails(travel: TravelSummaryDto): void {
+    this.openTravel.emit(travel);
+    void this.router.navigate(['/dashboard/travels', travel.id]);
+  }
+
   protected openCreatePopup(): void {
     this.createForm.reset({
       title: '',
