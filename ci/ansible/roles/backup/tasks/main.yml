@@ -32,7 +32,6 @@
 
 - name: Dump Neo4j database while offline
   block:
-
     - name: Stop Neo4j service temporarily
       ansible.builtin.command:
         argv:
@@ -48,9 +47,7 @@
     - name: Allow Neo4j container user to write backup
       ansible.builtin.file:
         path: "{{ backup_dir }}/neo4j"
-        owner: "7474"
-        group: "7474"
-        mode: "0700"
+        mode: "0777"
 
     - name: Create Neo4j database dump
       ansible.builtin.command:
@@ -65,22 +62,15 @@
           - --mount
           - "type=bind,source={{ backup_dir }}/neo4j,target=/backups"
           - --entrypoint
-          - neo4j-admin
+          - /bin/sh
           - neo4j:5.26.33-community
-          - database
-          - dump
-          - neo4j
-          - --to-path=/backups
-
+          - -c
+          - "umask 000; exec neo4j-admin database dump neo4j --to-path=/backups"
   always:
-
-    - name: Restore backup directory ownership
+    - name: Restore backup directory permissions
       ansible.builtin.file:
         path: "{{ backup_dir }}/neo4j"
-        owner: "{{ neo4j_backup_dir_stat.stat.uid }}"
-        group: "{{ neo4j_backup_dir_stat.stat.gid }}"
         mode: "0700"
-
     - name: Start Neo4j service
       ansible.builtin.command:
         argv:
