@@ -1,14 +1,17 @@
 package travel_plan.api_gateway.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -30,7 +33,6 @@ class FilterTest {
 	void permitsPublicGetAndPostEndpoints() {
 		String[] publicPaths = {
 				"/api/auth/login",
-				"/api/auth/register",
 				"/api/auth/2fa/verify",
 				"/api/auth/2fa/email/verify",
 				"/actuator/health",
@@ -42,7 +44,7 @@ class FilterTest {
 			MockServerWebExchange exchange = MockServerWebExchange.from(
 					MockServerHttpRequest.method(method, path));
 
-			Filter filter = new Filter(new StubJwtUtil((Claims) null));
+			Filter filter = filter(new StubJwtUtil((Claims) null));
 			Mono<Void> result = filter.filter(exchange, sanitized -> Mono.empty());
 
 			assertEquals(Mono.empty().blockOptional().orElse(null),
@@ -51,20 +53,31 @@ class FilterTest {
 
 		MockServerWebExchange options = MockServerWebExchange.from(
 				MockServerHttpRequest.options("/anything"));
-		Mono<Void> result = new Filter(new StubJwtUtil((Claims) null))
+		Mono<Void> result = filter(new StubJwtUtil((Claims) null))
 				.filter(options, sanitized -> Mono.empty());
 		result.block();
 		assertNull(options.getResponse().getStatusCode());
 	}
 
 	@Test
+	void rejectsRegistrationWithoutAuthentication() {
+		MockServerWebExchange exchange = exchange("/api/auth/register", HttpMethod.POST, null);
+
+		filter(new StubJwtUtil((Claims) null))
+				.filter(exchange, chain -> Mono.empty())
+				.block();
+
+		assertUnauthorized(exchange);
+	}
+
+	@Test
 	void rejectsMissingAndMalformedAuthorizationHeaders() {
 		MockServerWebExchange missing = exchange("/api/trips", HttpMethod.GET, null);
-		new Filter(new StubJwtUtil((Claims) null)).filter(missing, chain -> Mono.empty()).block();
+		filter(new StubJwtUtil((Claims) null)).filter(missing, chain -> Mono.empty()).block();
 		assertUnauthorized(missing);
 
 		MockServerWebExchange malformed = exchange("/api/trips", HttpMethod.GET, "Basic credentials");
-		new Filter(new StubJwtUtil((Claims) null)).filter(malformed, chain -> Mono.empty()).block();
+		filter(new StubJwtUtil((Claims) null)).filter(malformed, chain -> Mono.empty()).block();
 		assertUnauthorized(malformed);
 	}
 
@@ -74,7 +87,7 @@ class FilterTest {
 				.add("role", "USER")
 				.build();
 		MockServerWebExchange missing = exchange("/api/trips", HttpMethod.GET, "Bearer token");
-		new Filter(new StubJwtUtil(missingSubject))
+		filter(new StubJwtUtil(missingSubject))
 				.filter(missing, chain -> Mono.empty())
 				.block();
 		assertUnauthorized(missing);
@@ -83,26 +96,143 @@ class FilterTest {
 		Claims blankSubject = Jwts.claims()
 				.subject(" ")
 				.build();
-		new Filter(new StubJwtUtil(blankSubject))
+		filter(new StubJwtUtil(blankSubject))
 				.filter(blank, chain -> Mono.empty())
 				.block();
 		assertUnauthorized(blank);
 
+		Claims emptySubject = Jwts.claims()
+				.subject("")
+				.build();
+		MockServerWebExchange empty = exchange("/api/trips", HttpMethod.GET, "Bearer token");
+		filter(new StubJwtUtil(emptySubject))
+				.filter(empty, chain -> Mono.empty())
+				.block();
+		assertUnauthorized(empty);
+
 		MockServerWebExchange invalid = exchange("/api/trips", HttpMethod.GET, "Bearer bad");
-		new Filter(StubJwtUtil.failing(new SignatureException("invalid"))).filter(invalid, chain -> Mono.empty()).block();
+		filter(StubJwtUtil.failing(new SignatureException("invalid")))
+				.filter(invalid, chain -> Mono.empty())
+				.block();
 		assertUnauthorized(invalid);
+	}
+
+	@Test
+	void rejectsUserRoleFromAdministrationEndpoints() {
+		Claims claims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "USER")
+				.build();
+		MockServerWebExchange exchange = exchange("/api/users", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean downstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(claims))
+				.filter(exchange, chain -> {
+					downstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+		assertTrue(exchange.getResponse().getHeaders().getContentType().toString()
+				.startsWith("application/json"));
+		assertFalse(downstreamCalled.get());
+	}
+
+	@Test
+	void permitsAdminRoleOnAdministrationEndpoints() {
+		Claims claims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange exchange = exchange("/api/users", HttpMethod.GET, "Bearer valid");
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter(new StubJwtUtil(claims))
+				.filter(exchange, sanitized -> {
+					forwarded.set(sanitized);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(exchange.getResponse().getStatusCode());
+		assertEquals("ADMIN",
+				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
+	}
+
+	@Test
+	void enforcesPaymentGatewayPrivileges() {
+		Claims userClaims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "USER")
+				.build();
+		MockServerWebExchange denied = exchange(
+				"/api/payment-gateway", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean downstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(userClaims))
+				.filter(denied, chain -> {
+					downstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, denied.getResponse().getStatusCode());
+		assertFalse(downstreamCalled.get());
+
+		Claims adminClaims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange allowed = exchange(
+				"/api/payment-gateway/123", HttpMethod.DELETE, "Bearer valid");
+		AtomicBoolean adminDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(adminClaims))
+				.filter(allowed, chain -> {
+					adminDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(allowed.getResponse().getStatusCode());
+		assertTrue(adminDownstreamCalled.get());
+	}
+
+	@Test
+	void rejectsAdministrationMethodsWithoutAMappedPrivilege() {
+		Claims claims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange exchange = exchange("/api/users/123", HttpMethod.PATCH, "Bearer valid");
+		AtomicBoolean downstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(claims))
+				.filter(exchange, chain -> {
+					downstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+		assertFalse(downstreamCalled.get());
 	}
 
 	@Test
 	void addsAuthenticatedHeadersAndSupportsMissingRole() {
 		Claims claims = Jwts.claims()
 				.subject("user-123")
-				.add("role", "ADMIN")
+				.add("role", "USER")
 				.build();
 
 		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
-		MockServerWebExchange exchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
-		new Filter(new StubJwtUtil(claims))
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/trips")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+						.header("X-Authenticated-User-Id", "client-user")
+						.header("X-Authenticated-Role", "ADMIN"));
+		filter(new StubJwtUtil(claims))
 				.filter(exchange, sanitized -> {
 					forwarded.set(sanitized);
 					return Mono.empty();
@@ -111,20 +241,25 @@ class FilterTest {
 
 		assertEquals("user-123",
 				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
-		assertEquals("ADMIN",
+		assertEquals("USER",
 				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
-		assertNull(exchange.getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
+		assertEquals("client-user", exchange.getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
 
 		Claims noRole = Jwts.claims()
 				.subject("user-456")
 				.build();
 		MockServerWebExchange noRoleExchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
-		new Filter(new StubJwtUtil(noRole))
+		filter(new StubJwtUtil(noRole))
 				.filter(noRoleExchange, sanitized -> {
 					assertEquals("", sanitized.getRequest().getHeaders().getFirst("X-Authenticated-Role"));
 					return Mono.empty();
 				})
 				.block();
+	}
+
+	@Test
+	void runsAtHighestPrecedence() {
+		assertEquals(Ordered.HIGHEST_PRECEDENCE, filter(new StubJwtUtil((Claims) null)).getOrder());
 	}
 
 	private MockServerWebExchange exchange(String path, HttpMethod method, String authorization) {
@@ -139,6 +274,10 @@ class FilterTest {
 		assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
 		assertTrue(exchange.getResponse().getHeaders().getContentType().toString()
 				.startsWith("application/json"));
+	}
+
+	private Filter filter(jwtUtil jwtUtil) {
+		return new Filter(jwtUtil, new AuthorizationPolicy(), new RolePrivilegeMapper());
 	}
 
 	private static class StubJwtUtil extends jwtUtil {

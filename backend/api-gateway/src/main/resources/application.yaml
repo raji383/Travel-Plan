@@ -11,7 +11,7 @@ spring:
             add-to-simple-url-handler-mapping: true
             cors-configurations:
               "[/**]":
-                allowed-origins: ${CORS_ALLOWED_ORIGINS:https://localhost:8444,https://localhost:4200, http://localhost:4200}
+                allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
                 allowed-methods:
                   - GET
                   - POST
@@ -26,14 +26,29 @@ spring:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
           routes:
             - id: user-auth
-              uri: lb://user-service
+              uri: lb://users
               predicates:
                 - Path=/api/auth/**
+
             - id: user-profile
-              uri: lb://user-service
+              uri: lb://users
               predicates:
                 - Path=/api/users/**
-            
+
+            - id: travel-service
+              uri: lb://travel
+              predicates:
+                - Path=/api/travels/**
+
+            - id: payment-service
+              uri: lb://payment
+              predicates:
+                - Path=/api/payments/**
+                
+            - id: payment-gateway-admin
+              uri: lb://payment
+              predicates:
+                - Path=/api/payment-gateway/**
 
 server:
   port: ${API_GATEWAY_PORT}

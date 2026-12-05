@@ -1,10 +1,24 @@
+
 spring:
   application:
-    name: Payment
+    name: payment
+
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/travel_plan}
-    username: ${SPRING_DATASOURCE_USERNAME:travel_plan}
-    password: ${SPRING_DATASOURCE_PASSWORD:travel_plan_dev}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/payment_db}
+    username: ${SPRING_DATASOURCE_USERNAME:payment_user}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+server:
+  port: ${SERVER_PORT:8083}
 
 eureka:
   client:

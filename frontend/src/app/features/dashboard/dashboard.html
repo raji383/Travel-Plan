@@ -1,0 +1,24 @@
+<main class="dashboard-page">
+  <div class="dashboard-header">
+    <div>
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>Dashboard</h1>
+    </div>
+  </div>
+
+  <div class="section-tabs" role="tablist" aria-label="Dashboard sections">
+    <a routerLink="users" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">group</span>
+      Users
+    </a>
+    <a routerLink="travels" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
+      Travels
+    </a>
+    <a routerLink="payment" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+      Payments
+    </a>
+  </div>
+  <router-outlet />
+</main>

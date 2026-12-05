@@ -1,0 +1,217 @@
+<section class="payment-management" aria-labelledby="payments-heading">
+
+  <header class="payment-toolbar">
+    <div>
+      <h2 id="payments-heading">Payment Gateways</h2>
+      <p>Configure and manage your payment providers.</p>
+    </div>
+
+    <button type="button" class="create-button" (click)="openCreateForm()">
+      <span class="material-symbols-outlined" aria-hidden="true">
+        add
+      </span>
+      Add gateway
+    </button>
+  </header>
+
+  @if (showForm()) {
+  <div class="dialog-backdrop">
+    <section class="gateway-dialog" role="dialog" aria-modal="true" aria-labelledby="gateway-dialog-title">
+      <header class="dialog-header">
+        <div>
+          <p class="eyebrow">PAYMENT MANAGEMENT</p>
+          <h2 id="gateway-dialog-title">
+            {{ editingGatewayId() === null ? 'Add payment gateway' : 'Edit payment gateway' }}
+          </h2>
+        </div>
+
+        <button type="button" class="close-button" aria-label="Close form" [disabled]="isSaving()"
+          (click)="closeForm()">
+          <span class="material-symbols-outlined" aria-hidden="true">
+            close
+          </span>
+        </button>
+      </header>
+
+      <form [formGroup]="gatewayForm" (ngSubmit)="submitForm()" novalidate>
+
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="gateway-provider">
+              Provider <span aria-hidden="true">*</span>
+            </label>
+
+            <select id="gateway-provider" formControlName="provider">
+              @for (provider of providers; track provider) {
+              <option [value]="provider">{{ provider }}</option>
+              }
+            </select>
+
+            @if (gatewayForm.controls.provider.touched && gatewayForm.controls.provider.invalid) {
+            <p class="field-error">Please select a provider.</p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="gateway-name">
+              Display name <span aria-hidden="true">*</span>
+            </label>
+
+            <input id="gateway-name" type="text" formControlName="displayName" placeholder="e.g. Stripe Main Account"
+              maxlength="100" />
+
+            @if (gatewayForm.controls.displayName.touched && gatewayForm.controls.displayName.invalid) {
+            <p class="field-error">
+              @if (gatewayForm.controls.displayName.hasError('required')) {
+              Display name is required.
+              } @else {
+              Maximum length is 100 characters.
+              }
+            </p>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="gateway-environment">
+              Environment <span aria-hidden="true">*</span>
+            </label>
+
+            <select id="gateway-environment" formControlName="environment">
+              @for (environment of environments; track environment) {
+              <option [value]="environment">{{ environment }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field status-field">
+            <label for="gateway-enabled">Gateway status</label>
+
+            <label class="toggle-control">
+              <input id="gateway-enabled" type="checkbox" formControlName="enabled" />
+              <span>
+                {{ gatewayForm.controls.enabled.value ? 'Enabled' : 'Disabled' }}
+              </span>
+            </label>
+
+            <p class="field-hint">
+              Disabled gateways are not active.
+            </p>
+          </div>
+
+        </div>
+
+        @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+        }
+
+        <footer class="dialog-actions">
+          <button type="button" class="cancel-button" [disabled]="isSaving()" (click)="closeForm()">
+            Cancel
+          </button>
+
+          <button type="submit" class="submit-button" [disabled]="isSaving()">
+            {{
+            isSaving()
+            ? 'Saving...'
+            : (editingGatewayId() === null ? 'Create gateway' : 'Save changes')
+            }}
+          </button>
+        </footer>
+
+      </form>
+    </section>
+  </div>
+  }
+
+  @if (isLoading()) {
+  <p class="status-message" role="status">
+    Loading payment gateways...
+  </p>
+  } @else if (loadError()) {
+  <div class="status-message error-message" role="alert">
+    <span>{{ loadError() }}</span>
+    <button type="button" (click)="fetchGateways()">Try again</button>
+  </div>
+  } @else if (gateways().length === 0) {
+  <section class="empty-state">
+    <span class="material-symbols-outlined" aria-hidden="true">
+      payments
+    </span>
+    <h3>No payment gateways yet</h3>
+    <p>Add your first payment gateway to get started.</p>
+    <button type="button" class="create-button" (click)="openCreateForm()">
+      Add gateway
+    </button>
+  </section>
+  } @else {
+
+  <div class="gateway-summary">
+    <span>{{ gateways().length }} configured gateway(s)</span>
+    <span>{{ activeGatewayCount }} active</span>
+  </div>
+
+  <div class="table-container">
+    <table class="gateway-table">
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>Display name</th>
+          <th>Environment</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (gateway of gateways(); track gateway.id) {
+        <tr>
+          <td>
+            <span class="provider-name">
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ gateway.provider === 'STRIPE' ? 'credit_card' : 'account_balance_wallet' }}
+              </span>
+              {{ gateway.provider }}
+            </span>
+          </td>
+
+          <td class="gateway-name">{{ gateway.displayName }}</td>
+
+          <td>
+            <span class="environment-badge" [class.production]="gateway.environment === 'PRODUCTION'">
+              {{ gateway.environment }}
+            </span>
+          </td>
+
+          <td>
+            <span class="status-badge" [class.enabled]="gateway.enabled" [class.disabled]="!gateway.enabled">
+              {{ gateway.enabled ? 'Enabled' : 'Disabled' }}
+            </span>
+          </td>
+
+          <td class="date-cell">
+            {{ gateway.createdAt | date:'mediumDate' }}
+          </td>
+
+          <td>
+            <div class="table-actions">
+              <button type="button" class="action-button" [attr.aria-label]="'Edit ' + gateway.displayName"
+                (click)="editGateway(gateway)">
+                Edit
+              </button>
+
+              <button type="button" class="action-button delete-button"
+                [attr.aria-label]="'Delete ' + gateway.displayName" (click)="deleteGateway(gateway)">
+                Delete
+              </button>
+            </div>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+
+</section>
