@@ -1,0 +1,49 @@
+---
+- name: Check supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == "Ubuntu"
+    fail_msg: "This Docker role currently supports Ubuntu only."
+
+- name: Check Docker CLI
+  ansible.builtin.command: docker --version
+  register: docker_cli
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Docker CLI is installed
+  ansible.builtin.assert:
+    that:
+      - docker_cli.rc == 0
+    fail_msg: "Docker CLI is not installed on this machine."
+
+- name: Check Docker Compose Plugin
+  ansible.builtin.command: docker compose version
+  register: compose_cli
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Docker Compose is installed
+  ansible.builtin.assert:
+    that:
+      - compose_cli.rc == 0
+    fail_msg: "Docker Compose Plugin is not installed."
+
+- name: Check Docker Engine connectivity
+  ansible.builtin.command: docker info
+  register: docker_engine
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Docker Engine is accessible
+  ansible.builtin.assert:
+    that:
+      - docker_engine.rc == 0
+    fail_msg: "Cannot connect to Docker Engine."
+
+- name: Display Docker environment
+  ansible.builtin.debug:
+    msg:
+      - "{{ docker_cli.stdout }}"
+      - "{{ compose_cli.stdout }}"
+      - "Docker Engine is accessible."
