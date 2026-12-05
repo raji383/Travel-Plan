@@ -70,14 +70,28 @@
         </ul>
       </div>
       @if (canEdit()) {
-        <button type="button" class="btn-primary" (click)="edit.emit(t)">
-          <app-icon name="pencil" [size]="16" />
-          Edit travel
-        </button>
+        <div class="admin-actions">
+          <button type="button" class="btn-secondary" (click)="openStatusEditor()">
+            <app-icon name="check" [size]="16" /> Status
+          </button>
+          <button type="button" class="btn-secondary" (click)="openDiscountEditor()">
+            <app-icon name="tag" [size]="16" /> Discount
+          </button>
+          <button type="button" class="btn-primary" (click)="openTravelEditor()">
+            <app-icon name="pencil" [size]="16" /> Edit travel
+          </button>
+        </div>
       }
     </header>
 
     <!-- ───────────────────────── Gallery ───────────────────────── -->
+    @if (canEdit()) {
+      <div class="admin-gallery-actions">
+        <button type="button" class="btn-secondary" (click)="openMediaEditor()">
+          <app-icon name="image" [size]="16" /> Add photos
+        </button>
+      </div>
+    }
     <div class="gallery" [attr.data-count]="mosaic().length">
       @if (mosaic().length === 0) {
         <div class="gallery-empty" [style.background]="cover(t.id)">
@@ -97,6 +111,17 @@
               <span class="more">
                 <app-icon name="images" [size]="20" />
                 +{{ extraImages() }}
+              </span>
+            }
+            @if (canEdit()) {
+              <span
+                role="button"
+                tabindex="0"
+                class="media-delete"
+                aria-label="Delete photo"
+                (click)="$event.stopPropagation(); deleteEntity('media', img.publicId)"
+              >
+                <app-icon name="trash" [size]="15" />
               </span>
             }
           </button>
@@ -126,6 +151,11 @@
             <span class="ico"><app-icon name="map" [size]="18" /></span>
             Journey
             <span class="count">{{ destinations().length }}</span>
+            @if (canEdit()) {
+              <button type="button" class="section-add" (click)="openDestinationEditor()">
+                <app-icon name="pin" [size]="15" /> Add destination
+              </button>
+            }
           </h2>
 
           @if (destinations().length === 0) {
@@ -204,11 +234,29 @@
                       </span>
                     </button>
 
+                    @if (canEdit()) {
+                      <div class="item-actions destination-actions">
+                        <button type="button" (click)="openDestinationEditor(d)">
+                          <app-icon name="pencil" [size]="14" /> Edit destination
+                        </button>
+                        <button type="button" class="danger-action" (click)="deleteEntity('destination', d.id)">
+                          <app-icon name="trash" [size]="14" /> Delete
+                        </button>
+                      </div>
+                    }
+
                     @if (isOpen(d.id)) {
                       <div class="stop-body">
                         <!-- Stays -->
                         <div class="col">
-                          <h4><app-icon name="bed" [size]="16" /> Where you stay</h4>
+                          <h4>
+                            <app-icon name="bed" [size]="16" /> Where you stay
+                            @if (canEdit()) {
+                              <button type="button" class="col-add" (click)="openAccommodationEditor(d.id)">
+                                <app-icon name="pencil" [size]="13" /> Add
+                              </button>
+                            }
+                          </h4>
                           @for (s of sortedStays(d); track s.id) {
                             <div class="row">
                               <div class="row-main">
@@ -230,6 +278,16 @@
                               <span class="row-price">
                                 {{ s.price | currency: t.currency : 'symbol' : '1.0-0' }}
                               </span>
+                              @if (canEdit()) {
+                                <div class="row-actions">
+                                  <button type="button" aria-label="Edit accommodation" (click)="openAccommodationEditor(d.id, s)">
+                                    <app-icon name="pencil" [size]="13" />
+                                  </button>
+                                  <button type="button" class="danger-action" aria-label="Delete accommodation" (click)="deleteEntity('accommodation', s.id)">
+                                    <app-icon name="trash" [size]="13" />
+                                  </button>
+                                </div>
+                              }
                             </div>
                           } @empty {
                             <p class="empty-note">No accommodation added.</p>
@@ -238,7 +296,14 @@
 
                         <!-- Activities -->
                         <div class="col">
-                          <h4><app-icon name="sparkles" [size]="16" /> What you do</h4>
+                          <h4>
+                            <app-icon name="sparkles" [size]="16" /> What you do
+                            @if (canEdit()) {
+                              <button type="button" class="col-add" (click)="openActivityEditor(d.id)">
+                                <app-icon name="pencil" [size]="13" /> Add
+                              </button>
+                            }
+                          </h4>
                           @for (a of sortedActivities(d); track a.id) {
                             <div class="row">
                               <div class="row-main">
@@ -267,6 +332,16 @@
                                   Free
                                 }
                               </span>
+                              @if (canEdit()) {
+                                <div class="row-actions">
+                                  <button type="button" aria-label="Edit activity" (click)="openActivityEditor(d.id, a)">
+                                    <app-icon name="pencil" [size]="13" />
+                                  </button>
+                                  <button type="button" class="danger-action" aria-label="Delete activity" (click)="deleteEntity('activity', a.id)">
+                                    <app-icon name="trash" [size]="13" />
+                                  </button>
+                                </div>
+                              }
                             </div>
                           } @empty {
                             <p class="empty-note">No activities added.</p>
@@ -287,6 +362,11 @@
             <span class="ico"><app-icon name="route" [size]="18" /></span>
             Getting around
             <span class="count">{{ transportations().length }}</span>
+            @if (canEdit()) {
+              <button type="button" class="section-add" (click)="openTransportationEditor()">
+                <app-icon name="route" [size]="15" /> Add transportation
+              </button>
+            }
           </h2>
 
           @if (transportations().length === 0) {
@@ -340,6 +420,16 @@
                     <small>Fare</small>
                     <strong>{{ x.price | currency: t.currency : 'symbol' : '1.0-0' }}</strong>
                   </div>
+                  @if (canEdit()) {
+                    <div class="row-actions pass-actions">
+                      <button type="button" aria-label="Edit transportation" (click)="openTransportationEditor(x)">
+                        <app-icon name="pencil" [size]="13" />
+                      </button>
+                      <button type="button" class="danger-action" aria-label="Delete transportation" (click)="deleteEntity('transportation', x.id)">
+                        <app-icon name="trash" [size]="13" />
+                      </button>
+                    </div>
+                  }
                 </li>
               }
             </ul>
@@ -479,6 +569,114 @@
         </div>
       </aside>
     </div>
+
+    @if (editor(); as kind) {
+      <div class="editor-backdrop" role="presentation" (click)="closeEditor()">
+        <section class="editor-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <header class="editor-head">
+            <div>
+              <h2>
+                @switch (kind) {
+                  @case ('travel') { Edit travel }
+                  @case ('discount') { Change discount }
+                  @case ('status') { Change status }
+                  @case ('destination') { {{ editorMode() === 'edit' ? 'Edit' : 'Add' }} destination }
+                  @case ('transportation') { {{ editorMode() === 'edit' ? 'Edit' : 'Add' }} transportation }
+                  @case ('accommodation') { {{ editorMode() === 'edit' ? 'Edit' : 'Add' }} accommodation }
+                  @case ('activity') { {{ editorMode() === 'edit' ? 'Edit' : 'Add' }} activity }
+                  @case ('media') { Add photos }
+                }
+              </h2>
+            </div>
+            <button type="button" class="modal-close" aria-label="Close" (click)="closeEditor()">
+              <app-icon name="x" [size]="18" />
+            </button>
+          </header>
+
+          <form class="editor-form" (submit)="submitEditor($event)">
+            @if (kind === 'travel') {
+              <ng-container [formGroup]="travelForm">
+                <label class="editor-field wide"><span>Title</span><input formControlName="title" /></label>
+                <label class="editor-field wide"><span>Description</span><textarea formControlName="description" rows="4"></textarea></label>
+                <label class="editor-field"><span>Start date</span><input type="date" formControlName="startDate" /></label>
+                <label class="editor-field"><span>End date</span><input type="date" formControlName="endDate" /></label>
+                <label class="editor-field wide"><span>Base price</span><input type="number" min="0" step="0.01" formControlName="basePrice" /></label>
+              </ng-container>
+            } @else if (kind === 'discount') {
+              <ng-container [formGroup]="discountForm">
+                <label class="editor-field wide"><span>Discount (%)</span><input type="number" min="0" max="100" formControlName="discountPercent" /></label>
+              </ng-container>
+            } @else if (kind === 'status') {
+              <ng-container [formGroup]="statusForm">
+                <label class="editor-field wide">
+                  <span>Status</span>
+                  <select formControlName="status">
+                    @for (status of travelStatuses; track status) {
+                      <option [value]="status">{{ status }}</option>
+                    }
+                  </select>
+                </label>
+              </ng-container>
+            } @else if (kind === 'destination') {
+              <ng-container [formGroup]="destinationForm">
+                <label class="editor-field"><span>City</span><input formControlName="city" /></label>
+                <label class="editor-field"><span>Country</span><input formControlName="country" /></label>
+                <label class="editor-field"><span>Arrival date</span><input type="date" formControlName="arrivalDate" /></label>
+                <label class="editor-field"><span>Departure date</span><input type="date" formControlName="departureDate" /></label>
+                <label class="editor-field wide"><span>Position</span><input type="number" min="1" formControlName="position" /></label>
+              </ng-container>
+            } @else if (kind === 'transportation') {
+              <ng-container [formGroup]="transportationForm">
+                <label class="editor-field">
+                  <span>Type</span>
+                  <select formControlName="type">
+                    @for (type of transportTypes; track type) {
+                      <option [value]="type">{{ type }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="editor-field"><span>Price</span><input type="number" min="0" step="0.01" formControlName="price" /></label>
+                <label class="editor-field"><span>Origin</span><input formControlName="origin" /></label>
+                <label class="editor-field"><span>Destination</span><input formControlName="destination" /></label>
+                <label class="editor-field"><span>Departure</span><input type="datetime-local" formControlName="departureTime" /></label>
+                <label class="editor-field"><span>Arrival</span><input type="datetime-local" formControlName="arrivalTime" /></label>
+              </ng-container>
+            } @else if (kind === 'accommodation') {
+              <ng-container [formGroup]="accommodationForm">
+                <label class="editor-field wide"><span>Name</span><input formControlName="name" /></label>
+                <label class="editor-field wide"><span>Address</span><input formControlName="address" /></label>
+                <label class="editor-field"><span>Check in</span><input type="date" formControlName="checkIn" /></label>
+                <label class="editor-field"><span>Check out</span><input type="date" formControlName="checkOut" /></label>
+                <label class="editor-field wide"><span>Price</span><input type="number" min="0" step="0.01" formControlName="price" /></label>
+              </ng-container>
+            } @else if (kind === 'activity') {
+              <ng-container [formGroup]="activityForm">
+                <label class="editor-field wide"><span>Name</span><input formControlName="name" /></label>
+                <label class="editor-field wide"><span>Description</span><textarea formControlName="description" rows="3"></textarea></label>
+                <label class="editor-field"><span>Date</span><input type="date" formControlName="activityDate" /></label>
+                <label class="editor-field"><span>Price</span><input type="number" min="0" step="0.01" formControlName="price" /></label>
+                <label class="editor-field wide checkbox-field"><input type="checkbox" formControlName="optional" /><span>Optional activity</span></label>
+              </ng-container>
+            } @else if (kind === 'media') {
+              <label class="editor-field wide media-upload">
+                <span>Photos</span>
+                <input type="file" accept="image/*" multiple (change)="onMediaFiles($event)" />
+              </label>
+            }
+
+            @if (editorError()) {
+              <p class="editor-error wide" role="alert">{{ editorError() }}</p>
+            }
+            <footer class="editor-actions wide">
+              <button type="button" class="btn-secondary" [disabled]="editorSaving()" (click)="closeEditor()">Cancel</button>
+              <button type="submit" class="btn-primary" [disabled]="editorSaving()">
+                {{ editorSaving() ? 'Saving…' : 'Save' }}
+              </button>
+            </footer>
+          </form>
+        </section>
+      </div>
+    }
 
     <!-- ───────────────────────── Lightbox ───────────────────────── -->
     @if (lightbox() !== null) {

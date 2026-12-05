@@ -1,6 +1,6 @@
 :host {
       position: fixed;
-      z-index: 1000;
+      z-index: 1000000000000;
       right: 1.5rem;
       bottom: 1.5rem;
       width: min(26rem, calc(100vw - 2rem));
@@ -20,6 +20,7 @@
       font: 500 0.9375rem/1.45 system-ui, sans-serif;
       pointer-events: auto;
       animation: slide-in 180ms ease-out;
+      z-index: 10000000000000;
     }
 
     .icon {
@@ -91,4 +92,3 @@
         animation: none;
       }
     }
- 

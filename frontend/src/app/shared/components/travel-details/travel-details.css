@@ -481,6 +481,9 @@ ul, ol {
   border-top: 1px dashed var(--line);
   padding-top: 16px;
 }
+.col {
+  min-width: 0;
+}
 .col h4 {
   display: flex;
   align-items: center;
@@ -494,10 +497,12 @@ ul, ol {
   color: var(--primary);
 }
 .row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 12px;
+  row-gap: 8px;
+  min-width: 0;
   padding: 10px 12px;
   margin-bottom: 8px;
   border-radius: 10px;
@@ -514,11 +519,14 @@ ul, ol {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .sub {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   color: var(--muted);
   font-size: 12px;
@@ -528,7 +536,8 @@ ul, ol {
   line-height: 1.5;
 }
 .row-price {
-  flex: none;
+  align-self: start;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 700;
   color: var(--primary-ink);
@@ -918,6 +927,227 @@ ul, ol {
   color: var(--primary-ink);
 }
 
+/* ----------------------------- admin controls ----------------------- */
+.top {
+  gap: 20px;
+}
+.admin-actions,
+.admin-gallery-actions,
+.item-actions,
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-actions {
+  justify-content: flex-end;
+}
+.admin-gallery-actions {
+  justify-content: flex-end;
+  margin-top: -8px;
+}
+.section-add,
+.col-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.section-add:hover,
+.col-add:hover {
+  background: var(--primary-soft);
+  border-color: #c7d4f5;
+}
+.destination-actions {
+  justify-content: flex-end;
+  padding: 0 14px 12px;
+}
+.destination-actions button,
+.row-actions button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.destination-actions button {
+  display: inline-flex;
+  gap: 5px;
+}
+.row-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.row-actions button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.danger-action {
+  color: var(--danger) !important;
+  border-color: #fecaca !important;
+}
+.col h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.col h4 .col-add {
+  margin-left: auto;
+}
+.media-delete {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.92);
+  color: #fff;
+  cursor: pointer;
+}
+.shot {
+  position: relative;
+}
+
+/* ----------------------------- editor modal ------------------------- */
+.editor-backdrop {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+}
+.editor-modal {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+}
+.editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.editor-head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.modal-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--page);
+  color: var(--muted);
+}
+.editor-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 20px;
+}
+.editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.editor-field.wide,
+.editor-error.wide,
+.editor-actions.wide {
+  grid-column: 1 / -1;
+}
+.editor-field input,
+.editor-field textarea,
+.editor-field select {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+}
+.editor-field input,
+.editor-field select {
+  height: 42px;
+  padding: 0 11px;
+}
+.editor-field textarea {
+  resize: vertical;
+  min-height: 82px;
+  padding: 10px 11px;
+}
+.editor-field input:focus,
+.editor-field textarea:focus,
+.editor-field select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.checkbox-field {
+  flex-direction: row;
+  align-items: center;
+  font-weight: 600;
+}
+.checkbox-field input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.media-upload input {
+  height: auto;
+  padding: 10px;
+}
+.editor-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+}
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
 /* ----------------------------- lightbox ----------------------------- */
 .lightbox {
   position: fixed;
@@ -1029,7 +1259,40 @@ ul, ol {
     order: -1;
   }
 }
+@media (max-width: 760px) {
+  .stop-body {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 720px) {
+  .top {
+    align-items: stretch;
+  }
+  .admin-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .admin-actions button {
+    flex: 1 1 auto;
+  }
+  .section-add {
+    margin-left: 0;
+  }
+  .editor-form {
+    grid-template-columns: 1fr;
+  }
+  .editor-field,
+  .editor-field.wide,
+  .editor-error.wide,
+  .editor-actions.wide {
+    grid-column: 1;
+  }
+  .editor-actions {
+    flex-direction: column-reverse;
+  }
+  .editor-actions button {
+    width: 100%;
+  }
   .gallery {
     height: 260px;
     grid-template-columns: repeat(2, 1fr);

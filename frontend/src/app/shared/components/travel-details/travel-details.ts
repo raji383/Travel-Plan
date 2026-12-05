@@ -1,18 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TransportationResponse, TransportType } from '../../models/transportation';
-import { TravelDetailResponse, TravelStatus } from '../../models/travel';
+import { CreateTravelRequest, TravelDetailResponse, TravelStatus, UpdateTravelRequest } from '../../models/travel';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { IconComponent, IconName } from './icons';
-import { DestinationResponse } from '../../models/destination';
-import { AccommodationResponse } from '../../models/accommodation';
-import { ActivityResponse } from '../../models/activity';
+import { CreateDestinationRequest, DestinationResponse } from '../../models/destination';
+import { AccommodationResponse, CreateAccommodationRequest } from '../../models/accommodation';
+import { ActivityResponse, CreateActivityRequest } from '../../models/activity';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, of, switchMap, tap } from 'rxjs';
+import { catchError, Observable, of, switchMap, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TravelService } from '../../../core/services/travel-service';
+import { DestinationService } from '../../../core/services/destination-service';
+import { TransportationService } from '../../../core/services/transportation-service';
+import { AccommodationService } from '../../../core/services/accommodation-service';
+import { ActivityService } from '../../../core/services/activity-service';
+import { MediaService } from '../../../core/services/media-service';
 import { Router } from '@angular/router';
+import { CreateTransportationRequest } from '../../models/transportation';
 
 type LoadError = 'none' | 'notfound' | 'failed';
+type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
 
 interface CostPart {
   key: string;
@@ -47,7 +55,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -58,6 +66,11 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
 })
 export class TravelDetails {
   private readonly travelService = inject(TravelService);
+  private readonly destinationService = inject(DestinationService);
+  private readonly transportationService = inject(TransportationService);
+  private readonly accommodationService = inject(AccommodationService);
+  private readonly activityService = inject(ActivityService);
+  private readonly mediaService = inject(MediaService);
   private readonly router = inject(Router);
 
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
@@ -78,6 +91,61 @@ export class TravelDetails {
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
   protected readonly lightbox = signal<number | null>(null);
   protected readonly skeletons = [0, 1, 2];
+  protected readonly editor = signal<EditorKind | null>(null);
+  protected readonly editorMode = signal<'create' | 'edit'>('create');
+  protected readonly editorId = signal<string | null>(null);
+  protected readonly editorDestinationId = signal<string | null>(null);
+  protected readonly editorSaving = signal(false);
+  protected readonly editorError = signal('');
+  protected readonly mediaFiles = signal<File[]>([]);
+  protected readonly transportTypes = Object.values(TransportType);
+  protected readonly travelStatuses = Object.values(TravelStatus);
+
+  protected readonly travelForm = new FormGroup({
+    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    description: new FormControl('', { nonNullable: true }),
+    startDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    endDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    basePrice: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+  });
+  protected readonly discountForm = new FormGroup({
+    discountPercent: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(100)],
+    }),
+  });
+  protected readonly statusForm = new FormGroup({
+    status: new FormControl<TravelStatus>(TravelStatus.DRAFT, { nonNullable: true }),
+  });
+  protected readonly destinationForm = new FormGroup({
+    city: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    country: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    arrivalDate: new FormControl('', { nonNullable: true }),
+    departureDate: new FormControl('', { nonNullable: true }),
+    position: new FormControl<number | null>(null),
+  });
+  protected readonly transportationForm = new FormGroup({
+    type: new FormControl<TransportType>(TransportType.FLIGHT, { nonNullable: true }),
+    origin: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    destination: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    departureTime: new FormControl('', { nonNullable: true }),
+    arrivalTime: new FormControl('', { nonNullable: true }),
+    price: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+  });
+  protected readonly accommodationForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    address: new FormControl('', { nonNullable: true }),
+    checkIn: new FormControl('', { nonNullable: true }),
+    checkOut: new FormControl('', { nonNullable: true }),
+    price: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+  });
+  protected readonly activityForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    description: new FormControl('', { nonNullable: true }),
+    activityDate: new FormControl('', { nonNullable: true }),
+    price: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] }),
+    optional: new FormControl(false, { nonNullable: true }),
+  });
 
   /* ----------------------------- derived ----------------------------- */
   protected readonly images = computed(() => this.travel()?.images ?? []);
@@ -156,6 +224,249 @@ export class TravelDetails {
   }
 
   /* ----------------------------- actions ----------------------------- */
+  protected openTravelEditor(): void {
+    const t = this.travel();
+    if (!t || !this.canEdit()) return;
+    this.travelForm.reset({
+      title: t.title,
+      description: t.description,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      basePrice: t.basePrice,
+    });
+    this.openEditor('travel', 'edit', t.id);
+  }
+
+  protected openDiscountEditor(): void {
+    const t = this.travel();
+    if (!t || !this.canEdit()) return;
+    this.discountForm.reset({ discountPercent: t.discountPercent });
+    this.openEditor('discount', 'edit', t.id);
+  }
+
+  protected openStatusEditor(): void {
+    const t = this.travel();
+    if (!t || !this.canEdit()) return;
+    this.statusForm.reset({ status: t.status });
+    this.openEditor('status', 'edit', t.id);
+  }
+
+  protected openDestinationEditor(destination?: DestinationResponse): void {
+    this.destinationForm.reset(destination
+      ? {
+          city: destination.city,
+          country: destination.country,
+          arrivalDate: destination.arrivalDate ?? '',
+          departureDate: destination.departureDate ?? '',
+          position: destination.position,
+        }
+      : { city: '', country: '', arrivalDate: '', departureDate: '', position: null });
+    this.openEditor('destination', destination ? 'edit' : 'create', destination?.id ?? null);
+  }
+
+  protected openTransportationEditor(transportation?: TransportationResponse): void {
+    this.transportationForm.reset(transportation
+      ? {
+          type: transportation.type,
+          origin: transportation.origin,
+          destination: transportation.destination,
+          departureTime: transportation.departureTime ? transportation.departureTime.slice(0, 16) : '',
+          arrivalTime: transportation.arrivalTime ? transportation.arrivalTime.slice(0, 16) : '',
+          price: transportation.price,
+        }
+      : {
+          type: TransportType.FLIGHT,
+          origin: '',
+          destination: '',
+          departureTime: '',
+          arrivalTime: '',
+          price: 0,
+        });
+    this.openEditor('transportation', transportation ? 'edit' : 'create', transportation?.id ?? null);
+  }
+
+  protected openAccommodationEditor(destinationId: string, accommodation?: AccommodationResponse): void {
+    this.accommodationForm.reset(accommodation
+      ? {
+          name: accommodation.name,
+          address: accommodation.address ?? '',
+          checkIn: accommodation.checkIn ?? '',
+          checkOut: accommodation.checkOut ?? '',
+          price: accommodation.price,
+        }
+      : { name: '', address: '', checkIn: '', checkOut: '', price: 0 });
+    this.openEditor('accommodation', accommodation ? 'edit' : 'create', accommodation?.id ?? null);
+    this.editorDestinationId.set(destinationId);
+  }
+
+  protected openActivityEditor(destinationId: string, activity?: ActivityResponse): void {
+    this.activityForm.reset(activity
+      ? {
+          name: activity.name,
+          description: activity.description ?? '',
+          activityDate: activity.activityDate ?? '',
+          price: activity.price,
+          optional: activity.optional,
+        }
+      : { name: '', description: '', activityDate: '', price: 0, optional: false });
+    this.openEditor('activity', activity ? 'edit' : 'create', activity?.id ?? null);
+    this.editorDestinationId.set(destinationId);
+  }
+
+  protected openMediaEditor(): void {
+    this.mediaFiles.set([]);
+    this.openEditor('media', 'create');
+  }
+
+  protected closeEditor(): void {
+    if (this.editorSaving()) return;
+    this.editor.set(null);
+    this.editorError.set('');
+  }
+
+  protected onMediaFiles(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.mediaFiles.set(Array.from(input.files ?? []));
+  }
+
+  protected submitEditor(event: SubmitEvent): void {
+    event.preventDefault();
+
+    const kind = this.editor();
+    if (!kind) return;
+
+    this.editorError.set('');
+    let valid = true;
+    if (kind === 'travel') valid = this.travelForm.valid;
+    if (kind === 'discount') valid = this.discountForm.valid;
+    if (kind === 'status') valid = this.statusForm.valid;
+    if (kind === 'destination') valid = this.destinationForm.valid;
+    if (kind === 'transportation') valid = this.transportationForm.valid;
+    if (kind === 'accommodation') valid = this.accommodationForm.valid;
+    if (kind === 'activity') valid = this.activityForm.valid;
+    if (kind === 'media') valid = this.mediaFiles().length > 0;
+
+    if (!valid) {
+      this.editorError.set('Please complete all required fields with valid values.');
+      return;
+    }
+
+    const t = this.travel();
+    if (!t) return;
+    this.editorSaving.set(true);
+
+    let operation: Observable<unknown>;
+    if (kind === 'travel') {
+      const v = this.travelForm.getRawValue();
+      if (v.endDate < v.startDate) {
+        this.editorSaving.set(false);
+        this.editorError.set('End date must be on or after the start date.');
+        return;
+      }
+      const request: UpdateTravelRequest = {
+        title: v.title.trim(),
+        description: v.description.trim(),
+        startDate: v.startDate,
+        endDate: v.endDate,
+        basePrice: v.basePrice,
+      };
+      operation = this.travelService.update(t.id, request);
+    } else if (kind === 'discount') {
+      operation = this.travelService.discountTravel(t.id, this.discountForm.getRawValue());
+    } else if (kind === 'status') {
+      operation = this.travelService.changeStatus(t.id, this.statusForm.getRawValue());
+    } else if (kind === 'destination') {
+      const v = this.destinationForm.getRawValue();
+      const request: CreateDestinationRequest = {
+        city: v.city.trim(),
+        country: v.country.trim(),
+        arrivalDate: v.arrivalDate || undefined,
+        departureDate: v.departureDate || undefined,
+        position: v.position,
+      };
+      operation = this.editorMode() === 'edit'
+        ? this.destinationService.update(request, this.editorId()!)
+        : this.destinationService.create(request, t.id);
+    } else if (kind === 'transportation') {
+      const v = this.transportationForm.getRawValue();
+      const request: CreateTransportationRequest = {
+        type: v.type,
+        origin: v.origin.trim(),
+        destination: v.destination.trim(),
+        departureTime: v.departureTime ? new Date(v.departureTime).toISOString() : undefined,
+        arrivalTime: v.arrivalTime ? new Date(v.arrivalTime).toISOString() : undefined,
+        price: v.price,
+      };
+      operation = this.editorMode() === 'edit'
+        ? this.transportationService.update(request, this.editorId()!)
+        : this.transportationService.create(request, t.id);
+    } else if (kind === 'accommodation') {
+      const v = this.accommodationForm.getRawValue();
+      const request: CreateAccommodationRequest = {
+        name: v.name.trim(),
+        address: v.address.trim() || undefined,
+        checkIn: v.checkIn || undefined,
+        checkOut: v.checkOut || undefined,
+        price: v.price,
+      };
+      operation = this.editorMode() === 'edit'
+        ? this.accommodationService.update(request, this.editorId()!)
+        : this.accommodationService.create(request, this.editorDestinationId()!);
+    } else if (kind === 'activity') {
+      const v = this.activityForm.getRawValue();
+      const request: CreateActivityRequest = {
+        name: v.name.trim(),
+        description: v.description.trim() || undefined,
+        activityDate: v.activityDate || undefined,
+        price: v.price,
+        optional: v.optional,
+      };
+      operation = this.editorMode() === 'edit'
+        ? this.activityService.update(request, this.editorId()!)
+        : this.activityService.create(request, this.editorDestinationId()!);
+    } else {
+      operation = this.mediaService.create({ travelId: t.id, media: this.mediaFiles() });
+    }
+
+    operation.subscribe({
+      next: () => {
+        this.editorSaving.set(false);
+        this.editor.set(null);
+        this.refresh();
+      },
+      error: () => {
+        this.editorSaving.set(false);
+        this.editorError.set('The change could not be saved. Please try again.');
+      },
+    });
+  }
+
+  protected deleteEntity(kind: 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media', id: string): void {
+    if (!this.canEdit()) return;
+    const label = kind === 'media' ? 'this photo' : `this ${kind}`;
+    if (!window.confirm(`Delete ${label}? This action cannot be undone.`)) return;
+
+    let operation: Observable<unknown> | undefined;
+    if (kind === 'destination') operation = this.destinationService.delete(id);
+    if (kind === 'transportation') operation = this.transportationService.delete(id);
+    if (kind === 'accommodation') operation = this.accommodationService.delete(id);
+    if (kind === 'activity') operation = this.activityService.delete(id);
+    if (kind === 'media') operation = this.mediaService.delete(id);
+
+    operation?.subscribe({
+      next: () => this.refresh(),
+      error: () => this.editorError.set('The item could not be deleted. Please try again.'),
+    });
+  }
+
+  private openEditor(kind: EditorKind, mode: 'create' | 'edit', id: string | null = null): void {
+    this.editorMode.set(mode);
+    this.editorId.set(id);
+    this.editorDestinationId.set(null);
+    this.editorError.set('');
+    this.editor.set(kind);
+  }
+
   protected goBack(): void {
     this.back.emit();
     const backUrl = this.backUrl();
