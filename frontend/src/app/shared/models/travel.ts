@@ -1,6 +1,6 @@
 import { DestinationResponse } from "./destination";
 import { MediaResponse } from "./media";
-import { TransportationResponse } from "./transportation";
+import { TransportationResponse, TransportType } from "./transportation";
 
 export interface ChangeTravelStatusRequest {
   status: TravelStatus
@@ -87,4 +87,17 @@ export interface TravelSummaryDto {
   status: TravelStatus;
   destinationCount: number;
   mediaUrl: string | null;
+}
+
+
+
+export interface travelSearchParams {
+  q?: string;
+  status?: TravelStatus
+  startDate?: string,
+  endDate?: string,
+  transportType?: TransportType
+  page?: number;
+  size?: number;
+
 }

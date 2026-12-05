@@ -3,3 +3,10 @@ export interface MediaResponse {
   url: string;
   publicId: string;
 }
+
+
+export interface CreateMedia {
+
+  travelId: string;
+  media: File[];
+}
