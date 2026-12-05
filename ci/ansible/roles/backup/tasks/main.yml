@@ -1,3 +1,63 @@
+---
+# ==========================================================
+# 1. PostgreSQL Backup
+# ==========================================================
+
+- name: Create PostgreSQL backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Check PostgreSQL availability
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - exec
+      - -T
+      - postgres
+      - pg_isready
+  args:
+    chdir: "{{ project_root }}"
+  changed_when: false
+
+- name: Dump complete PostgreSQL cluster
+  ansible.builtin.shell: |
+    umask 077
+    docker compose -f compose.prod.yaml exec -T postgres \
+      sh -c 'pg_dumpall -U "$POSTGRES_USER"' \
+      > "{{ backup_dir }}/postgres-all.sql"
+  args:
+    executable: /bin/bash
+    chdir: "{{ project_root }}"
+
+- name: Verify PostgreSQL backup
+  ansible.builtin.stat:
+    path: "{{ backup_dir }}/postgres-all.sql"
+  register: postgres_backup
+
+- name: Validate PostgreSQL backup
+  ansible.builtin.assert:
+    that:
+      - postgres_backup.stat.exists
+      - postgres_backup.stat.size > 0
+    fail_msg: "PostgreSQL backup is missing or empty."
+
+- name: Generate PostgreSQL backup checksum
+  ansible.builtin.command:
+    argv:
+      - sha256sum
+      - "{{ backup_dir }}/postgres-all.sql"
+  register: postgres_checksum
+  changed_when: false
+
+# ==========================================================
+# 2. Neo4j Backup
+# ==========================================================
+
 - name: Get Neo4j container ID
   ansible.builtin.command:
     argv:
@@ -24,11 +84,6 @@
     path: "{{ backup_dir }}/neo4j"
     state: directory
     mode: "0700"
-
-- name: Get original backup directory ownership
-  ansible.builtin.stat:
-    path: "{{ backup_dir }}/neo4j"
-  register: neo4j_backup_dir_stat
 
 - name: Dump Neo4j database while offline
   block:
@@ -66,11 +121,13 @@
           - neo4j:5.26.33-community
           - -c
           - "umask 000; exec neo4j-admin database dump neo4j --to-path=/backups"
+
   always:
     - name: Restore backup directory permissions
       ansible.builtin.file:
         path: "{{ backup_dir }}/neo4j"
         mode: "0700"
+
     - name: Start Neo4j service
       ansible.builtin.command:
         argv:
@@ -87,6 +144,21 @@
   ansible.builtin.stat:
     path: "{{ backup_dir }}/neo4j/neo4j.dump"
   register: neo4j_backup
+  
+- name: Copy Neo4j dump to a file owned by the controller user
+  ansible.builtin.copy:
+    src: "{{ backup_dir }}/neo4j/neo4j.dump"
+    dest: "{{ backup_dir }}/neo4j/neo4j.dump.secure"
+    remote_src: true
+    mode: "0600"
+
+- name: Replace original Neo4j dump with secured copy
+  ansible.builtin.command:
+    argv:
+      - mv
+      - -f
+      - "{{ backup_dir }}/neo4j/neo4j.dump.secure"
+      - "{{ backup_dir }}/neo4j/neo4j.dump"
 
 - name: Validate Neo4j backup
   ansible.builtin.assert:
@@ -103,9 +175,15 @@
   register: neo4j_checksum
   changed_when: false
 
-- name: Display Neo4j backup information
+# ==========================================================
+# 3. Backup Summary
+# ==========================================================
+
+- name: Display backup information
   ansible.builtin.debug:
     msg:
-      - "Neo4j backup completed."
-      - "Location: {{ backup_dir }}/neo4j/neo4j.dump"
+      - "Travel-Plan database backups completed successfully."
+      - "PostgreSQL: {{ backup_dir }}/postgres-all.sql"
+      - "{{ postgres_checksum.stdout }}"
+      - "Neo4j: {{ backup_dir }}/neo4j/neo4j.dump"
       - "{{ neo4j_checksum.stdout }}"
