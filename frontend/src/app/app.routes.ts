@@ -12,13 +12,13 @@ import { Payment } from './shared/components/payment/payment';
 
 export const routes: Routes = [
     { path: 'login', component: Auth, canActivate: [guestGuard] },
-    { path: '', redirectTo: 'home', pathMatch: 'full' },
+    { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     {
         path: '',
         component: Layout,
         canActivate: [authGuard],
         children: [
-            { path: 'home', component: Home, canActivate: [authGuard] },
+            // { path: 'home', component: Home, canActivate: [authGuard] },
             {
                 path: 'dashboard',
                 component: Dashboard,
@@ -32,5 +32,5 @@ export const routes: Routes = [
             },
         ]
     },
-    { path: '**', redirectTo: 'login' }
+    { path: '**', redirectTo: 'dashboard' }
 ];
