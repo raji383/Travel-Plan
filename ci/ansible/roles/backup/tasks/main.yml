@@ -1,0 +1,121 @@
+- name: Get Neo4j container ID
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - ps
+      - -q
+      - neo4j
+  args:
+    chdir: "{{ project_root }}"
+  register: neo4j_container
+  changed_when: false
+
+- name: Verify Neo4j container exists
+  ansible.builtin.assert:
+    that:
+      - neo4j_container.stdout | trim | length > 0
+    fail_msg: "Neo4j container is not running."
+
+- name: Create Neo4j backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir }}/neo4j"
+    state: directory
+    mode: "0700"
+
+- name: Get original backup directory ownership
+  ansible.builtin.stat:
+    path: "{{ backup_dir }}/neo4j"
+  register: neo4j_backup_dir_stat
+
+- name: Dump Neo4j database while offline
+  block:
+
+    - name: Stop Neo4j service temporarily
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.prod.yaml
+          - stop
+          - neo4j
+      args:
+        chdir: "{{ project_root }}"
+
+    - name: Allow Neo4j container user to write backup
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/neo4j"
+        owner: "7474"
+        group: "7474"
+        mode: "0700"
+
+    - name: Create Neo4j database dump
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --user
+          - "7474:7474"
+          - --volumes-from
+          - "{{ neo4j_container.stdout | trim }}"
+          - --mount
+          - "type=bind,source={{ backup_dir }}/neo4j,target=/backups"
+          - --entrypoint
+          - neo4j-admin
+          - neo4j:5.26.33-community
+          - database
+          - dump
+          - neo4j
+          - --to-path=/backups
+
+  always:
+
+    - name: Restore backup directory ownership
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/neo4j"
+        owner: "{{ neo4j_backup_dir_stat.stat.uid }}"
+        group: "{{ neo4j_backup_dir_stat.stat.gid }}"
+        mode: "0700"
+
+    - name: Start Neo4j service
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.prod.yaml
+          - start
+          - neo4j
+      args:
+        chdir: "{{ project_root }}"
+
+- name: Verify Neo4j dump
+  ansible.builtin.stat:
+    path: "{{ backup_dir }}/neo4j/neo4j.dump"
+  register: neo4j_backup
+
+- name: Validate Neo4j backup
+  ansible.builtin.assert:
+    that:
+      - neo4j_backup.stat.exists
+      - neo4j_backup.stat.size > 0
+    fail_msg: "Neo4j backup is missing or empty."
+
+- name: Generate Neo4j backup checksum
+  ansible.builtin.command:
+    argv:
+      - sha256sum
+      - "{{ backup_dir }}/neo4j/neo4j.dump"
+  register: neo4j_checksum
+  changed_when: false
+
+- name: Display Neo4j backup information
+  ansible.builtin.debug:
+    msg:
+      - "Neo4j backup completed."
+      - "Location: {{ backup_dir }}/neo4j/neo4j.dump"
+      - "{{ neo4j_checksum.stdout }}"
