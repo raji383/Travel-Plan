@@ -28,3 +28,7 @@ cloudinary:
   api-key: ${CLOUDINARY_API_KEY}
   api-secret: ${CLOUDINARY_API_SECRET}
   upload-prefix: ${CLOUDINARY_UPLOAD_PREFIX:https://api.cloudinary.com}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
