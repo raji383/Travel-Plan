@@ -1,9 +1,336 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { TransportType } from '../../models/transportation';
+import { CreateTravelRequest, travelSearchParams, TravelStatus, TravelSummaryDto } from '../../models/travel';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { TravelService } from '../../../core/services/travel-service';
+import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+type LayoutMode = 'grid' | 'list';
 
+interface StatusOption {
+  value: TravelStatus | null;
+  label: string;
+  icon: string;
+}
+
+interface TransportOption {
+  value: TransportType | null;
+  label: string;
+  icon: string;
+}
+
+/** Soft, travel-flavoured gradients used when a travel has no cover image. */
+const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
+  ['#2563eb', '#7c3aed'], // dusk
+  ['#0ea5e9', '#2563eb'], // open sea
+  ['#14b8a6', '#2563eb'], // lagoon
+  ['#f59e0b', '#ef4444'], // sunset
+  ['#6366f1', '#ec4899'], // twilight
+  ['#10b981', '#0ea5e9'], // tropics
+];
 @Component({
-  imports: [],
+  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe],
+
   selector: 'app-travels',
   styleUrl: './travels.css',
   templateUrl: './travels.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+
 })
-export class Travels {}
+export class Travels {
+
+   private readonly travelService = inject(TravelService);
+
+  /** ISO currency code used to format prices (summary DTO has no currency). */
+  readonly currency = input('MAD');
+
+  /** Events for the parent (dialogs, routing, confirmations…). */
+  readonly createTravel = output<void>();
+  readonly openTravel = output<TravelSummaryDto>();
+  readonly editTravel = output<TravelSummaryDto>();
+  readonly deleteTravel = output<TravelSummaryDto>();
+
+  /* ------------------------------ icons ------------------------------ */
+
+  /* ---------------------------- filter data -------------------------- */
+  protected readonly statusOptions: StatusOption[] = [
+    { value: null, label: 'All', icon: 'compass' },
+    { value: TravelStatus.PUBLISHED, label: 'Published', icon: 'rocket' },
+    { value: TravelStatus.DRAFT, label: 'Draft', icon: 'circle-dashed' },
+    { value: TravelStatus.ARCHIVED, label: 'Archived', icon: 'archive' },
+    { value: TravelStatus.CANCELLED, label: 'Cancelled', icon: 'ban' },
+  ];
+
+  protected readonly transportOptions: TransportOption[] = [
+    { value: null, label: 'Any transport', icon: 'compass' },
+    { value: TransportType.FLIGHT, label: 'Flight', icon: 'plane' },
+    { value: TransportType.TRAIN, label: 'Train', icon: 'train' },
+    { value: TransportType.BUS, label: 'Bus', icon: 'bus' },
+    { value: TransportType.BOAT, label: 'Boat', icon: 'ship' },
+    { value: TransportType.CAR, label: 'Car', icon: 'car' },
+    { value: TransportType.OTHER, label: 'Other', icon: 'navigation' },
+  ];
+
+  protected readonly pageSizes = [6, 9, 12, 24];
+  protected readonly skeletons = Array.from({ length: 6 }, (_, i) => i);
+
+  /* ------------------------------ state ------------------------------ */
+  protected readonly searchControl = new FormControl('', { nonNullable: true });
+  protected readonly createOpen = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly createError = signal('');
+  protected readonly createForm = new FormGroup({
+    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    description: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    startDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    endDate: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    basePrice: new FormControl<number>(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0)],
+    }),
+    discountPercent: new FormControl<number>(0, {
+      nonNullable: true,
+      validators: [Validators.required, Validators.min(0), Validators.max(100)],
+    }),
+  });
+
+  protected readonly layout = signal<LayoutMode>('grid');
+  protected readonly q = signal('');
+  protected readonly status = signal<TravelStatus | null>(null);
+  protected readonly transport = signal<TransportType | null>(null);
+  protected readonly startDate = signal('');
+  protected readonly endDate = signal('');
+  protected readonly page = signal(0); // 0-based (Spring Data)
+  protected readonly size = signal(9);
+  private readonly refreshTick = signal(0);
+
+  protected readonly travels = signal<TravelSummaryDto[]>([]);
+  protected readonly totalElements = signal(0);
+  protected readonly totalPages = signal(0);
+  protected readonly loading = signal(true);
+  protected readonly error = signal(false);
+
+  /* ----------------------------- derived ----------------------------- */
+  protected readonly hasFilters = computed(
+    () =>
+      !!this.q() ||
+      this.status() !== null ||
+      this.transport() !== null ||
+      !!this.startDate() ||
+      !!this.endDate(),
+  );
+
+  private readonly request = computed<travelSearchParams & { _r: number }>(() => ({
+    q: this.q() || undefined,
+    status: this.status() ?? undefined,
+    transportType: this.transport() ?? undefined,
+    startDate: this.startDate() || undefined,
+    endDate: this.endDate() || undefined,
+    page: this.page(),
+    size: this.size(),
+    _r: this.refreshTick(),
+  }));
+
+  protected readonly rangeLabel = computed(() => {
+    const total = this.totalElements();
+    if (!total) return '0 results';
+    const from = this.page() * this.size() + 1;
+    const to = Math.min((this.page() + 1) * this.size(), total);
+    return `Showing ${from}–${to} of ${total}`;
+  });
+
+  /** [1, '…', 4, 5, 6, '…', 12] style page list (values are 0-based indexes). */
+  protected readonly pageItems = computed<Array<number | '…'>>(() => {
+    const total = this.totalPages();
+    const current = this.page();
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i);
+
+    const items: Array<number | '…'> = [0];
+    const start = Math.max(1, current - 1);
+    const end = Math.min(total - 2, current + 1);
+    if (start > 1) items.push('…');
+    for (let i = start; i <= end; i++) items.push(i);
+    if (end < total - 2) items.push('…');
+    items.push(total - 1);
+    return items;
+  });
+
+  constructor() {
+    // Debounced text search
+    this.searchControl.valueChanges
+      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe((value) => {
+        this.q.set(value.trim());
+        this.page.set(0);
+      });
+
+    // Every change in filters / page / refresh → one request (latest wins)
+    toObservable(this.request)
+      .pipe(
+        tap(() => {
+          this.loading.set(true);
+          this.error.set(false);
+        }),
+        switchMap(({ _r, ...params }) =>
+          this.travelService.search(params).pipe(
+            catchError(() => {
+              this.error.set(true);
+              return of(null);
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((res) => {
+        this.loading.set(false);
+        if (res) {
+          this.travels.set(res.content);
+          this.totalElements.set(res.totalElements);
+          this.totalPages.set(res.totalPages);
+        } else {
+          this.travels.set([]);
+          this.totalElements.set(0);
+          this.totalPages.set(0);
+        }
+      });
+  }
+
+  /* ----------------------------- actions ----------------------------- */
+  protected openCreatePopup(): void {
+    this.createForm.reset({
+      title: '',
+      description: '',
+      startDate: '',
+      endDate: '',
+      basePrice: 0,
+      discountPercent: 0,
+    });
+    this.createError.set('');
+    this.createOpen.set(true);
+  }
+
+  protected closeCreatePopup(): void {
+    if (this.saving()) return;
+    this.createOpen.set(false);
+    this.createError.set('');
+  }
+
+  protected submitCreate(): void {
+    this.createForm.markAllAsTouched();
+    this.createError.set('');
+
+    if (this.createForm.invalid) {
+      this.createError.set('Please complete all required fields with valid values.');
+      return;
+    }
+
+    const value = this.createForm.getRawValue();
+    if (value.endDate < value.startDate) {
+      this.createError.set('End date must be on or after the start date.');
+      return;
+    }
+
+    const request: CreateTravelRequest = {
+      title: value.title.trim(),
+      description: value.description.trim(),
+      startDate: value.startDate,
+      endDate: value.endDate,
+      basePrice: value.basePrice,
+      discountPercent: value.discountPercent,
+    };
+
+    this.saving.set(true);
+    this.travelService.create(request).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.createOpen.set(false);
+        this.createTravel.emit();
+        this.refresh();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.createError.set('We couldn’t create the travel. Please try again.');
+      },
+    });
+  }
+
+  /** Call from the parent after create / edit / delete to reload the list. */
+  refresh(): void {
+    this.refreshTick.update((n) => n + 1);
+  }
+
+  protected setStatus(value: TravelStatus | null): void {
+    this.status.set(value);
+    this.page.set(0);
+  }
+
+  protected setTransport(value: TransportType | null): void {
+    this.transport.set(value);
+    this.page.set(0);
+  }
+
+  protected setStartDate(value: string): void {
+    this.startDate.set(value);
+    this.page.set(0);
+  }
+
+  protected setEndDate(value: string): void {
+    this.endDate.set(value);
+    this.page.set(0);
+  }
+
+  protected setSize(value: string): void {
+    this.size.set(Number(value));
+    this.page.set(0);
+  }
+
+  protected goTo(index: number): void {
+    if (index < 0 || index >= this.totalPages() || index === this.page()) return;
+    this.page.set(index);
+  }
+
+  protected clearFilters(): void {
+    this.searchControl.setValue('', { emitEvent: false });
+    this.q.set('');
+    this.status.set(null);
+    this.transport.set(null);
+    this.startDate.set('');
+    this.endDate.set('');
+    this.page.set(0);
+  }
+
+  /* ----------------------------- helpers ----------------------------- */
+  protected finalPrice(t: TravelSummaryDto): number {
+    return t.basePrice * (1 - (t.discountPercent || 0) / 100);
+  }
+
+  protected durationDays(t: TravelSummaryDto): number {
+    const ms = this.toDate(t.endDate).getTime() - this.toDate(t.startDate).getTime();
+    return Math.max(1, Math.round(ms / 86_400_000) + 1);
+  }
+
+  protected toDate(iso: string): Date {
+    // Avoid the UTC shift you get with new Date('YYYY-MM-DD')
+    return new Date(`${iso}T00:00:00`);
+  }
+
+  protected cover(t: TravelSummaryDto): string {
+    let hash = 0;
+    for (const ch of t.id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const [a, b] = COVER_GRADIENTS[hash % COVER_GRADIENTS.length];
+    return `linear-gradient(135deg, ${a}, ${b})`;
+  }
+
+  protected statusLabel(s: TravelStatus): string {
+    return this.statusOptions.find((o) => o.value === s)?.label ?? s;
+  }
+
+  protected statusIcon(s: TravelStatus) {
+    return this.statusOptions.find((o) => o.value === s)?.icon ?? 'compass';
+  }
+
+  protected statusClass(s: TravelStatus): string {
+    return `status-${s.toLowerCase()}`;
+  }
+}
