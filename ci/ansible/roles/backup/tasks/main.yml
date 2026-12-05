@@ -192,6 +192,25 @@
   register: neo4j_checksum
   changed_when: false
 
+- name: Save backup checksum manifest
+  ansible.builtin.shell: |
+    umask 077
+    sha256sum postgres-all.sql neo4j/system.dump neo4j/neo4j.dump > checksums.sha256
+  args:
+    executable: /bin/bash
+    chdir: "{{ backup_dir }}"
+
+- name: Verify backup checksum manifest
+  ansible.builtin.command:
+    argv:
+      - sha256sum
+      - --check
+      - checksums.sha256
+  args:
+    chdir: "{{ backup_dir }}"
+  register: backup_manifest_check
+  changed_when: false
+
 # ==========================================================
 # 3. Backup Summary
 # ==========================================================
@@ -205,6 +224,7 @@
       - "Neo4j system: {{ backup_dir }}/neo4j/system.dump"
       - "Neo4j database: {{ backup_dir }}/neo4j/neo4j.dump"
       - "{{ neo4j_checksum.stdout_lines }}"
+      - "Checksums: {{ backup_dir }}/checksums.sha256"
 
 # ==========================================================
 # 4. Backup Retention
@@ -221,6 +241,7 @@
       - neo4j_backup.stat.size > 0
       - postgres_checksum.rc == 0
       - neo4j_checksum.rc == 0
+      - backup_manifest_check.rc == 0
     fail_msg: "Backup retention was skipped because the current backup did not validate."
 
 - name: Find timestamped backup directories
