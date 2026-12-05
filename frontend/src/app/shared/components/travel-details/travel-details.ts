@@ -18,9 +18,17 @@ import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
 import { Router } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
+type DeletableKind = 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
+
+interface PendingDelete {
+  kind: DeletableKind;
+  id: string;
+  label: string;
+}
 
 interface CostPart {
   key: string;
@@ -55,7 +63,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -98,6 +106,8 @@ export class TravelDetails {
   protected readonly editorSaving = signal(false);
   protected readonly editorError = signal('');
   protected readonly mediaFiles = signal<File[]>([]);
+  protected readonly pendingDelete = signal<PendingDelete | null>(null);
+  protected readonly deleteSaving = signal(false);
   protected readonly transportTypes = Object.values(TransportType);
   protected readonly travelStatuses = Object.values(TravelStatus);
 
@@ -436,26 +446,41 @@ export class TravelDetails {
       },
       error: () => {
         this.editorSaving.set(false);
-        this.editorError.set('The change could not be saved. Please try again.');
       },
     });
   }
 
-  protected deleteEntity(kind: 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media', id: string): void {
+  protected deleteEntity(kind: DeletableKind, id: string): void {
     if (!this.canEdit()) return;
-    const label = kind === 'media' ? 'this photo' : `this ${kind}`;
-    if (!window.confirm(`Delete ${label}? This action cannot be undone.`)) return;
+    const label = kind === 'media' ? 'photo' : kind;
+    this.pendingDelete.set({ kind, id, label });
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleteSaving()) return;
+    this.pendingDelete.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const pending = this.pendingDelete();
+    if (!pending || this.deleteSaving()) return;
 
     let operation: Observable<unknown> | undefined;
-    if (kind === 'destination') operation = this.destinationService.delete(id);
-    if (kind === 'transportation') operation = this.transportationService.delete(id);
-    if (kind === 'accommodation') operation = this.accommodationService.delete(id);
-    if (kind === 'activity') operation = this.activityService.delete(id);
-    if (kind === 'media') operation = this.mediaService.delete(id);
+    if (pending.kind === 'destination') operation = this.destinationService.delete(pending.id);
+    if (pending.kind === 'transportation') operation = this.transportationService.delete(pending.id);
+    if (pending.kind === 'accommodation') operation = this.accommodationService.delete(pending.id);
+    if (pending.kind === 'activity') operation = this.activityService.delete(pending.id);
+    if (pending.kind === 'media') operation = this.mediaService.delete(pending.id);
 
-    operation?.subscribe({
-      next: () => this.refresh(),
-      error: () => this.editorError.set('The item could not be deleted. Please try again.'),
+    if (!operation) return;
+    this.deleteSaving.set(true);
+    operation.subscribe({
+      next: () => {
+        this.deleteSaving.set(false);
+        this.pendingDelete.set(null);
+        this.refresh();
+      },
+      error: () => this.deleteSaving.set(false),
     });
   }
 

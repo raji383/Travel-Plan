@@ -678,6 +678,17 @@
       </div>
     }
 
+    @if (pendingDelete(); as pending) {
+      <app-confirm-dialog
+        title="Confirm deletion"
+        [message]="'Delete this ' + pending.label + '? This action cannot be undone.'"
+        confirmLabel="Delete"
+        [busy]="deleteSaving()"
+        (confirmed)="confirmDelete()"
+        (cancelled)="cancelDelete()"
+      />
+    }
+
     <!-- ───────────────────────── Lightbox ───────────────────────── -->
     @if (lightbox() !== null) {
       <div class="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" (click)="closeLightbox()">
