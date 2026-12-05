@@ -20,6 +20,6 @@ COPY --from=build /workspace/target/*.jar app.jar
 
 USER spring
 
-EXPOSE 8083
+EXPOSE 8081
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
