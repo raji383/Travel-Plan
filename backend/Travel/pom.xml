@@ -87,6 +87,13 @@
         </dependency>
 
 
+        <!-- Test database -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- JUnit, Mockito, AssertJ and Spring test support -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
