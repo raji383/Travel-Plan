@@ -7,6 +7,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { TravelService } from '../../../core/services/travel-service';
 import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { Router } from '@angular/router';
+import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 type LayoutMode = 'grid' | 'list';
 
 interface StatusOption {
@@ -31,7 +32,7 @@ const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
   ['#10b981', '#0ea5e9'], // tropics
 ];
 @Component({
-  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe],
+  imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, ConfirmDialog],
 
   selector: 'app-travels',
   styleUrl: './travels.css',
@@ -82,6 +83,8 @@ export class Travels {
   protected readonly createOpen = signal(false);
   protected readonly saving = signal(false);
   protected readonly createError = signal('');
+  protected readonly travelPendingDelete = signal<TravelSummaryDto | null>(null);
+  protected readonly deleting = signal(false);
   protected readonly createForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     description: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -215,6 +218,36 @@ export class Travels {
     });
     this.createError.set('');
     this.createOpen.set(true);
+  }
+
+  protected requestDelete(travel: TravelSummaryDto): void {
+    if (this.deleting()) return;
+    this.travelPendingDelete.set(travel);
+  }
+
+  protected cancelDelete(): void {
+    if (this.deleting()) return;
+    this.travelPendingDelete.set(null);
+  }
+
+  protected confirmDelete(): void {
+    const travel = this.travelPendingDelete();
+    if (!travel || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.travelService.delete(travel.id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.travelPendingDelete.set(null);
+        this.deleteTravel.emit(travel);
+        if (this.travels().length === 1 && this.page() > 0) {
+          this.page.update((currentPage) => currentPage - 1);
+        } else {
+          this.refresh();
+        }
+      },
+      error: () => this.deleting.set(false),
+    });
   }
 
   protected closeCreatePopup(): void {
