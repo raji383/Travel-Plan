@@ -47,7 +47,7 @@ public class MediaController {
 
     @DeleteMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<MediaResponse> deleteMedia(@PathVariable String publicId) {
+    public ResponseEntity<MediaResponse> deleteMedia(@RequestParam String publicId) {
         return ResponseEntity.ok(mediaService.deleteImageByPublicId(publicId));
     }
 }

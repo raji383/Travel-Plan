@@ -6,7 +6,6 @@ import { Observable } from 'rxjs';
 
 @Service()
 export class MediaService {
-
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/api/travels/media`;
 
@@ -14,21 +13,16 @@ export class MediaService {
     return this.http.post<MediaResponse[]>(`${this.baseUrl}`, this.toFormData(request));
   }
 
-
   getMediaById(id: string): Observable<MediaResponse> {
-    return this.http.get<MediaResponse>(`${environment.apiUrl}/${encodeURIComponent(id)}`);
+    return this.http.get<MediaResponse>(`${this.baseUrl}/${encodeURIComponent(id)}`);
   }
   getTravelMedia(travelId: string): Observable<MediaResponse[]> {
-    return this.http.get<MediaResponse[]>(`${environment.apiUrl}/${encodeURIComponent(travelId)}/images`);
-
+    return this.http.get<MediaResponse[]>(`${this.baseUrl}/${encodeURIComponent(travelId)}/images`);
   }
-
 
   delete(pubId: string): Observable<MediaResponse> {
-    return this.http.delete<MediaResponse>(`${this.baseUrl}/${encodeURIComponent(pubId)}`);
+    return this.http.delete<MediaResponse>(this.baseUrl, { params: { publicId: pubId } });
   }
-
-
 
   private toFormData(request: CreateMedia): FormData {
     const formData = new FormData();

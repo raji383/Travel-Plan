@@ -1,22 +1,22 @@
-import { DestinationResponse } from "./destination";
-import { MediaResponse } from "./media";
-import { TransportationResponse, TransportType } from "./transportation";
+import { DestinationResponse } from './destination';
+import { MediaResponse } from './media';
+import { TransportationResponse, TransportType } from './transportation';
 
 export interface ChangeTravelStatusRequest {
-  status: TravelStatus
+  status: TravelStatus;
 }
 
 export enum TravelStatus {
-  DRAFT,
-  PUBLISHED,
-  ARCHIVED,
-  CANCELLED
+  DRAFT = 'DRAFT',
+  PUBLISHED = 'PUBLISHED',
+  ARCHIVED = 'ARCHIVED',
+  CANCELLED = 'CANCELLED',
 }
 export interface CreateTravelRequest {
   title: string;
   description: string;
   startDate: string; // LocalDate: YYYY-MM-DD
-  endDate: string;   // LocalDate: YYYY-MM-DD
+  endDate: string; // LocalDate: YYYY-MM-DD
   basePrice: number;
   discountPercent: number;
 }
@@ -25,19 +25,18 @@ export interface UpdateTravelRequest {
   title: string;
   description: string;
   startDate: string; // LocalDate: YYYY-MM-DD
-  endDate: string;   // LocalDate: YYYY-MM-DD
+  endDate: string; // LocalDate: YYYY-MM-DD
   basePrice: number;
 }
 
 export interface UpdateDiscountRequest {
-  discountPercent: number
+  discountPercent: number;
 }
 
 export interface DiscountResponse {
-  basePrice: number,
-  discountPercent: number,
-  finalPrice: number
-
+  basePrice: number;
+  discountPercent: number;
+  finalPrice: number;
 }
 
 export interface TravelDetailResponse {
@@ -76,7 +75,6 @@ export interface TravelResponse {
   updatedAt: string; // Instant: ISO 8601
 }
 
-
 export interface TravelSummaryDto {
   id: string;
   title: string;
@@ -89,15 +87,12 @@ export interface TravelSummaryDto {
   mediaUrl: string | null;
 }
 
-
-
 export interface travelSearchParams {
   q?: string;
-  status?: TravelStatus
-  startDate?: string,
-  endDate?: string,
-  transportType?: TransportType
+  status?: TravelStatus;
+  startDate?: string;
+  endDate?: string;
+  transportType?: TransportType;
   page?: number;
   size?: number;
-
 }
