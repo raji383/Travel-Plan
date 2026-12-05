@@ -8,7 +8,6 @@ def frontendSonarProjectKey = 'travel-plan-frontend'
 def frontendLcovPath = 'coverage/frontend/lcov.info'
 
 // Maven plugins (pinned)
-def jacoco = 'org.jacoco:jacoco-maven-plugin:0.8.12'
 def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
 def envCredentialId = 'travel-plan-env'
 pipeline {
@@ -73,16 +72,7 @@ pipeline {
                 script {
                     backendServices.each { service ->
                         dir("backend/${service}") {
-                            if (service == 'api-gateway') {
-                                sh './mvnw --batch-mode --no-transfer-progress verify'
-                            } else {
-                                sh """
-                                    ./mvnw --batch-mode --no-transfer-progress \
-                                        ${jacoco}:prepare-agent \
-                                        verify \
-                                        ${jacoco}:report
-                                """
-                            }
+                            sh './mvnw --batch-mode --no-transfer-progress verify'
                         }
                     }
 
