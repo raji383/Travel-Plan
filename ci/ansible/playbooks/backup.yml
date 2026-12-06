@@ -1,4 +1,3 @@
----
 - name: Backup Travel Plan Databases
   hosts: local
   become: false

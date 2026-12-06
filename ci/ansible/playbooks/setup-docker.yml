@@ -1,4 +1,3 @@
----
 - name: Setup Docker for Travel Plan
   hosts: local
   become: false

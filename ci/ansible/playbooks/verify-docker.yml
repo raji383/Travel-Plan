@@ -1,4 +1,3 @@
----
 - name: Verify Docker environment for Travel Plan
   hosts: local
   gather_facts: false

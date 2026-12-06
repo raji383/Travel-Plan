@@ -1,4 +1,3 @@
----
 - name: Restore Travel Plan Databases
   hosts: local
   become: false
