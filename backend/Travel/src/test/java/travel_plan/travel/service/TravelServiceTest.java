@@ -2,6 +2,7 @@ package travel_plan.travel.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -188,8 +190,8 @@ class TravelServiceTest {
 
         assertThat(response.title()).isEqualTo("New trip");
         assertThat(response.status()).isEqualTo(TravelStatus.DRAFT);
-        verify(travelRepository).save(org.mockito.ArgumentMatchers.argThat(saved ->
-                saved.getCreatedBy().equals("admin-1")
+        verify(travelRepository)
+                .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.getCreatedBy().equals("admin-1")
                         && saved.getDiscountPercent().compareTo(BigDecimal.ZERO) == 0));
     }
 
@@ -319,18 +321,27 @@ class TravelServiceTest {
     }
 
     @Test
-    void deleteTravelDeletesFinalStatusAndRejectsNonFinalOrMissingTravel() {
+    void deleteTravelDeletesDraftAndRejectsNonDraftOrMissingTravel() {
         UUID travelId = UUID.randomUUID();
-        Travel archived = travel(travelId, "Archived");
-        archived.setStatus(TravelStatus.ARCHIVED);
-        when(travelRepository.findById(travelId)).thenReturn(Optional.of(archived));
+
+        Travel draft = travel(travelId, "Draft");
+        draft.setStatus(TravelStatus.DRAFT);
+
+        when(travelRepository.findById(travelId))
+                .thenReturn(Optional.of(draft));
 
         travelService.deleteTravel(travelId, "admin");
 
-        verify(travelRepository).delete(archived);
-        archived.setStatus(TravelStatus.PUBLISHED);
-        assertBadRequest(() -> travelService.deleteTravel(travelId, "admin"));
-        when(travelRepository.findById(travelId)).thenReturn(Optional.empty());
+        verify(travelRepository).delete(draft);
+
+        draft.setStatus(TravelStatus.PUBLISHED);
+
+        assertThrows(ApiException.class,
+                () -> travelService.deleteTravel(travelId, "admin"));
+
+        when(travelRepository.findById(travelId))
+                .thenReturn(Optional.empty());
+
         assertNotFound(() -> travelService.deleteTravel(travelId, "admin"));
     }
 
