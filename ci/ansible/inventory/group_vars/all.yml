@@ -1,3 +1,2 @@
 ---
-project_name: travel-plan
 project_root: "{{ playbook_dir }}/../../.."

@@ -1,8 +1,3 @@
----
-# ==========================================================
-# 1. PostgreSQL Backup
-# ==========================================================
-
 - name: Create PostgreSQL backup directory
   ansible.builtin.file:
     path: "{{ backup_dir }}"
@@ -34,29 +29,10 @@
     executable: /bin/bash
     chdir: "{{ project_root }}"
 
-- name: Verify PostgreSQL backup
+- name: Check PostgreSQL backup
   ansible.builtin.stat:
     path: "{{ backup_dir }}/postgres-all.sql"
   register: postgres_backup
-
-- name: Validate PostgreSQL backup
-  ansible.builtin.assert:
-    that:
-      - postgres_backup.stat.exists
-      - postgres_backup.stat.size > 0
-    fail_msg: "PostgreSQL backup is missing or empty."
-
-- name: Generate PostgreSQL backup checksum
-  ansible.builtin.command:
-    argv:
-      - sha256sum
-      - "{{ backup_dir }}/postgres-all.sql"
-  register: postgres_checksum
-  changed_when: false
-
-# ==========================================================
-# 2. Neo4j Backup
-# ==========================================================
 
 - name: Get Neo4j container ID
   ansible.builtin.command:
@@ -143,24 +119,23 @@
       args:
         chdir: "{{ project_root }}"
 
-- name: Verify Neo4j system dump
+- name: Check Neo4j dumps
   ansible.builtin.stat:
-    path: "{{ backup_dir }}/neo4j/system.dump"
-  register: neo4j_system_backup
+    path: "{{ backup_dir }}/neo4j/{{ item }}.dump"
+  loop:
+    - system
+    - neo4j
+  register: neo4j_backups
 
-- name: Verify Neo4j database dump
-  ansible.builtin.stat:
-    path: "{{ backup_dir }}/neo4j/neo4j.dump"
-  register: neo4j_backup
-
-- name: Validate Neo4j dumps
+- name: Validate database dumps
   ansible.builtin.assert:
     that:
-      - neo4j_system_backup.stat.exists
-      - neo4j_system_backup.stat.size > 0
-      - neo4j_backup.stat.exists
-      - neo4j_backup.stat.size > 0
-    fail_msg: "Neo4j system or neo4j backup is missing or empty."
+      - postgres_backup.stat.exists
+      - postgres_backup.stat.size > 0
+      - neo4j_backups.results | length == 2
+      - neo4j_backups.results | map(attribute='stat.exists') | min
+      - neo4j_backups.results | map(attribute='stat.size') | min > 0
+    fail_msg: "One or more database backups are missing or empty."
 
 - name: Secure Neo4j dump files
   ansible.builtin.copy:
@@ -183,15 +158,6 @@
     - system
     - neo4j
 
-- name: Generate Neo4j backup checksums
-  ansible.builtin.command:
-    argv:
-      - sha256sum
-      - "{{ backup_dir }}/neo4j/system.dump"
-      - "{{ backup_dir }}/neo4j/neo4j.dump"
-  register: neo4j_checksum
-  changed_when: false
-
 - name: Save backup checksum manifest
   ansible.builtin.shell: |
     umask 077
@@ -208,41 +174,7 @@
       - checksums.sha256
   args:
     chdir: "{{ backup_dir }}"
-  register: backup_manifest_check
   changed_when: false
-
-# ==========================================================
-# 3. Backup Summary
-# ==========================================================
-
-- name: Display backup information
-  ansible.builtin.debug:
-    msg:
-      - "Travel-Plan database backups completed successfully."
-      - "PostgreSQL: {{ backup_dir }}/postgres-all.sql"
-      - "{{ postgres_checksum.stdout }}"
-      - "Neo4j system: {{ backup_dir }}/neo4j/system.dump"
-      - "Neo4j database: {{ backup_dir }}/neo4j/neo4j.dump"
-      - "{{ neo4j_checksum.stdout_lines }}"
-      - "Checksums: {{ backup_dir }}/checksums.sha256"
-
-# ==========================================================
-# 4. Backup Retention
-# ==========================================================
-
-- name: Confirm current backup is valid before retention
-  ansible.builtin.assert:
-    that:
-      - postgres_backup.stat.exists
-      - postgres_backup.stat.size > 0
-      - neo4j_system_backup.stat.exists
-      - neo4j_system_backup.stat.size > 0
-      - neo4j_backup.stat.exists
-      - neo4j_backup.stat.size > 0
-      - postgres_checksum.rc == 0
-      - neo4j_checksum.rc == 0
-      - backup_manifest_check.rc == 0
-    fail_msg: "Backup retention was skipped because the current backup did not validate."
 
 - name: Find timestamped backup directories
   ansible.builtin.find:
@@ -253,14 +185,10 @@
     use_regex: true
   register: backup_directories
 
-- name: Sort backup directories by timestamp
-  ansible.builtin.set_fact:
-    backup_directory_paths: "{{ backup_directories.files | map(attribute='path') | sort }}"
-
 - name: Verify current backup is included in retention candidates
   ansible.builtin.assert:
     that:
-      - backup_dir in backup_directory_paths
+      - backup_dir in (backup_directories.files | map(attribute='path') | list)
     fail_msg: "Current backup directory was not found; no backups will be removed."
 
 - name: Select backups older than the retention limit
@@ -268,11 +196,12 @@
     expired_backup_directories: >-
       {{
         (
-          backup_directory_paths[:-backup_retention_count]
+          backup_directories.files | map(attribute='path') | sort
+          | list
+        )[:-backup_retention_count]
           | reject('equalto', backup_dir)
           | list
-        )
-        if (backup_directory_paths | length > backup_retention_count)
+        if (backup_directories.files | length > backup_retention_count)
         else []
       }}
 
@@ -283,9 +212,3 @@
   loop: "{{ expired_backup_directories }}"
   loop_control:
     label: "{{ item | basename }}"
-
-- name: Display backup retention result
-  ansible.builtin.debug:
-    msg:
-      - "Retaining the latest {{ backup_retention_count }} timestamped backups."
-      - "Deleted backups: {{ expired_backup_directories | map('basename') | list }}"
