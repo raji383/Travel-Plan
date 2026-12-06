@@ -26,7 +26,7 @@ describe('Layout', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('app-navbar')).toBeTruthy();
-    expect(element.querySelector('app-sedbar')).toBeTruthy();
+    expect(element.querySelector('app-sidebar')).toBeTruthy();
     expect(element.querySelector('router-outlet')).toBeTruthy();
   });
 });

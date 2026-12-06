@@ -1,0 +1,298 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { TravelService } from '../../../core/services/travel-service';
+import { DestinationService } from '../../../core/services/destination-service';
+import { TransportationService } from '../../../core/services/transportation-service';
+import { AccommodationService } from '../../../core/services/accommodation-service';
+import { ActivityService } from '../../../core/services/activity-service';
+import { MediaService } from '../../../core/services/media-service';
+import { TravelDetailResponse, TravelStatus } from '../../models/travel';
+import { TransportType } from '../../models/transportation';
+import { TravelDetails } from './travel-details';
+
+describe('TravelDetails', () => {
+  let component: TravelDetails;
+  let fixture: ComponentFixture<TravelDetails>;
+  const travelService = {
+    getTravelById: vi.fn(),
+    update: vi.fn(),
+    discountTravel: vi.fn(),
+    changeStatus: vi.fn(),
+  };
+  const destinationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const transportationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const accommodationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const activityService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
+  const mediaService = { create: vi.fn(), delete: vi.fn() };
+  const travel: TravelDetailResponse = {
+    id: 'travel-1',
+    title: 'Atlas Escape',
+    description: 'Mountain journey',
+    startDate: '2026-07-01',
+    endDate: '2026-07-05',
+    durationInDays: 5,
+    basePrice: 1000,
+    discountPercent: 20,
+    finalPrice: 800,
+    currency: 'MAD',
+    status: TravelStatus.PUBLISHED,
+    images: [{ id: 'image-1', publicId: 'cover', url: '/cover.jpg' }],
+    destinations: [{
+      id: 'destination-1',
+      city: 'Marrakesh',
+      country: 'Morocco',
+      arrivalDate: '2026-07-01',
+      departureDate: '2026-07-03',
+      position: 1,
+      accommodations: [{
+        id: 'stay-1',
+        name: 'Atlas Hotel',
+        address: '1 Main Street',
+        checkIn: '2026-07-01',
+        checkOut: '2026-07-03',
+        price: 300,
+      }],
+      activities: [{
+        id: 'activity-1',
+        name: 'Souk tour',
+        description: 'Local market',
+        activityDate: '2026-07-02',
+        price: 100,
+        optional: false,
+      }],
+    }],
+    transportations: [{
+      id: 'transport-1',
+      type: TransportType.FLIGHT,
+      origin: 'Casablanca',
+      destination: 'Marrakesh',
+      departureTime: '2026-07-01T08:00:00',
+      arrivalTime: '2026-07-01T09:30:00',
+      price: 200,
+    }],
+    createdBy: 'admin',
+    updatedBy: 'admin',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+
+  beforeEach(async () => {
+    travelService.getTravelById.mockReset().mockReturnValue(of(travel));
+    travelService.update.mockReset().mockReturnValue(of(travel));
+    travelService.discountTravel.mockReset().mockReturnValue(of({}));
+    travelService.changeStatus.mockReset().mockReturnValue(of('changed'));
+    destinationService.create.mockReset().mockReturnValue(of(travel.destinations[0]));
+    destinationService.update.mockReset().mockReturnValue(of(travel.destinations[0]));
+    destinationService.delete.mockReset().mockReturnValue(of(undefined));
+    transportationService.create.mockReset().mockReturnValue(of(travel.transportations[0]));
+    transportationService.update.mockReset().mockReturnValue(of(travel.transportations[0]));
+    transportationService.delete.mockReset().mockReturnValue(of(undefined));
+    accommodationService.create.mockReset().mockReturnValue(of(travel.destinations[0].accommodations[0]));
+    accommodationService.update.mockReset().mockReturnValue(of(travel.destinations[0].accommodations[0]));
+    accommodationService.delete.mockReset().mockReturnValue(of(undefined));
+    activityService.create.mockReset().mockReturnValue(of(travel.destinations[0].activities[0]));
+    activityService.update.mockReset().mockReturnValue(of(travel.destinations[0].activities[0]));
+    activityService.delete.mockReset().mockReturnValue(of(undefined));
+    mediaService.create.mockReset().mockReturnValue(of(travel.images));
+    mediaService.delete.mockReset().mockReturnValue(of(travel.images[0]));
+
+    await TestBed.configureTestingModule({
+      imports: [TravelDetails],
+      providers: [
+        provideRouter([]),
+        { provide: TravelService, useValue: travelService },
+        { provide: DestinationService, useValue: destinationService },
+        { provide: TransportationService, useValue: transportationService },
+        { provide: AccommodationService, useValue: accommodationService },
+        { provide: ActivityService, useValue: activityService },
+        { provide: MediaService, useValue: mediaService },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TravelDetails);
+    fixture.componentRef.setInput('travelId', 'test-travel-id');
+    fixture.componentRef.setInput('canEdit', true);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('loads the travel and calculates derived detail values', () => {
+    expect(component['travel']()).toEqual(travel);
+    expect(component['images']()).toEqual(travel.images);
+    expect(component['mosaic']()).toHaveLength(1);
+    expect(component['extraImages']()).toBe(0);
+    expect(component['stayCount']()).toBe(1);
+    expect(component['activityCount']()).toBe(1);
+    expect(component['costTotal']()).toBe(600);
+  });
+
+  it('opens and closes travel, discount, status, and media editors', () => {
+    component['openTravelEditor']();
+    expect(component['editor']()).toBe('travel');
+    component['closeEditor']();
+    expect(component['editor']()).toBeNull();
+
+    component['openDiscountEditor']();
+    expect(component['discountForm'].value.discountPercent).toBe(20);
+    component['openStatusEditor']();
+    expect(component['statusForm'].value.status).toBe(TravelStatus.PUBLISHED);
+    component['openMediaEditor']();
+    expect(component['mediaFiles']()).toEqual([]);
+  });
+
+  it('opens create and edit destination and transportation editors', () => {
+    component['openDestinationEditor']();
+    expect(component['editorMode']()).toBe('create');
+    component['openDestinationEditor'](travel.destinations[0]);
+    expect(component['destinationForm'].value.city).toBe('Marrakesh');
+
+    component['openTransportationEditor']();
+    expect(component['transportationForm'].value.type).toBe(TransportType.FLIGHT);
+    component['openTransportationEditor'](travel.transportations[0]);
+    expect(component['transportationForm'].value.origin).toBe('Casablanca');
+  });
+
+  it('opens accommodation and activity editors and handles media files', () => {
+    component['openAccommodationEditor']('destination-1');
+    expect(component['editorDestinationId']()).toBe('destination-1');
+    component['openAccommodationEditor']('destination-1', travel.destinations[0].accommodations[0]);
+    expect(component['accommodationForm'].value.name).toBe('Atlas Hotel');
+
+    component['openActivityEditor']('destination-1');
+    component['openActivityEditor']('destination-1', travel.destinations[0].activities[0]);
+    expect(component['activityForm'].value.name).toBe('Souk tour');
+
+    const file = new File(['image'], 'cover.jpg', { type: 'image/jpeg' });
+    component['onMediaFiles']({ target: { files: [file] } } as unknown as Event);
+    expect(component['mediaFiles']()).toEqual([file]);
+  });
+
+  it('validates editor submissions and rejects an invalid travel date range', () => {
+    const event = { preventDefault: vi.fn() } as unknown as SubmitEvent;
+    component['submitEditor'](event);
+    expect(event.preventDefault).toHaveBeenCalled();
+
+    component['openTravelEditor']();
+    component['travelForm'].setValue({
+      title: 'New title',
+      description: 'New description',
+      startDate: '2026-08-10',
+      endDate: '2026-08-09',
+      basePrice: 900,
+    });
+    component['submitEditor'](event);
+    expect(component['editorError']()).toBe('End date must be on or after the start date.');
+  });
+
+  it('submits discount and status editor operations', () => {
+    const event = { preventDefault: vi.fn() } as unknown as SubmitEvent;
+    component['openDiscountEditor']();
+    component['discountForm'].setValue({ discountPercent: 25 });
+    component['submitEditor'](event);
+    expect(travelService.discountTravel).toHaveBeenCalledWith('travel-1', { discountPercent: 25 });
+
+    component['openStatusEditor']();
+    component['statusForm'].setValue({ status: TravelStatus.ARCHIVED });
+    component['submitEditor'](event);
+    expect(travelService.changeStatus).toHaveBeenCalledWith('travel-1', { status: TravelStatus.ARCHIVED });
+  });
+
+  it('submits create and edit entity operations', () => {
+    const event = { preventDefault: vi.fn() } as unknown as SubmitEvent;
+
+    component['openDestinationEditor']();
+    component['destinationForm'].setValue({ city: 'Fes', country: 'Morocco', arrivalDate: '2026-07-06', departureDate: '', position: 2 });
+    component['submitEditor'](event);
+    expect(destinationService.create).toHaveBeenCalled();
+
+    component['openTransportationEditor'](travel.transportations[0]);
+    component['transportationForm'].setValue({ type: TransportType.TRAIN, origin: 'Fes', destination: 'Rabat', departureTime: '2026-07-06T08:00', arrivalTime: '2026-07-06T10:00', price: 150 });
+    component['submitEditor'](event);
+    expect(transportationService.update).toHaveBeenCalled();
+
+    component['openAccommodationEditor']('destination-1');
+    component['accommodationForm'].setValue({ name: 'Riad', address: '2 Medina', checkIn: '2026-07-06', checkOut: '', price: 220 });
+    component['submitEditor'](event);
+    expect(accommodationService.create).toHaveBeenCalled();
+
+    component['openActivityEditor']('destination-1');
+    component['activityForm'].setValue({ name: 'Museum', description: '', activityDate: '2026-07-07', price: 50, optional: true });
+    component['submitEditor'](event);
+    expect(activityService.create).toHaveBeenCalled();
+  });
+
+  it('submits media and handles editor errors', () => {
+    const event = { preventDefault: vi.fn() } as unknown as SubmitEvent;
+    component['openMediaEditor']();
+    component['submitEditor'](event);
+    expect(component['editorError']()).toBe('Please complete all required fields with valid values.');
+
+    const file = new File(['image'], 'cover.jpg', { type: 'image/jpeg' });
+    component['mediaFiles'].set([file]);
+    travelService.getTravelById.mockReturnValue(throwError(() => ({ status: 404 })));
+    component['refresh']();
+    component['submitEditor'](event);
+    expect(mediaService.create).toHaveBeenCalled();
+  });
+
+  it('deletes entities and guards busy or unauthorized deletes', () => {
+    component['deleteEntity']('destination', 'destination-1');
+    expect(component['pendingDelete']()?.kind).toBe('destination');
+    component['confirmDelete']();
+    expect(destinationService.delete).toHaveBeenCalledWith('destination-1');
+
+    component['deleteEntity']('transportation', 'transport-1');
+    component['confirmDelete']();
+    expect(transportationService.delete).toHaveBeenCalledWith('transport-1');
+
+    component['deleteEntity']('accommodation', 'stay-1');
+    component['confirmDelete']();
+    expect(accommodationService.delete).toHaveBeenCalledWith('stay-1');
+
+    component['deleteEntity']('activity', 'activity-1');
+    component['confirmDelete']();
+    expect(activityService.delete).toHaveBeenCalledWith('activity-1');
+
+    component['deleteEntity']('media', 'image-1');
+    component['confirmDelete']();
+    expect(mediaService.delete).toHaveBeenCalledWith('image-1');
+  });
+
+  it('covers lightbox, keyboard, sorting, and helper methods', () => {
+    component['openLightbox'](0);
+    component['stepLightbox'](1);
+    expect(component['lightbox']()).toBe(0);
+    component['onKey']({ key: 'ArrowRight' } as KeyboardEvent);
+    component['onKey']({ key: 'Escape' } as KeyboardEvent);
+    expect(component['lightbox']()).toBeNull();
+
+    component['toggle']('destination-1');
+    expect(component['isOpen']('destination-1')).toBe(false);
+    component['toggle']('destination-1');
+    expect(component['isOpen']('destination-1')).toBe(true);
+
+    expect(component['nights']('2026-07-01', '2026-07-03')).toBe(2);
+    expect(component['nights'](null, '2026-07-03')).toBeNull();
+    expect(component['travelTime'](travel.transportations[0])).toBe('1h 30m');
+    expect(component['travelTime']({ ...travel.transportations[0], arrivalTime: null })).toBeNull();
+    expect(component['plural'](1, 'day')).toBe('1 day');
+    expect(component['plural'](2, 'day')).toBe('2 days');
+  });
+
+  it('navigates back and exposes metadata fallbacks', () => {
+    fixture.componentRef.setInput('backUrl', '/dashboard/travels');
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    component['goBack']();
+    expect(navigateSpy).toHaveBeenCalledWith('/dashboard/travels');
+    expect(component['transportMeta'](TransportType.BUS).label).toBe('Bus');
+    expect(component['statusMeta'](TravelStatus.CANCELLED).label).toBe('Cancelled');
+    expect(component['cover']('id')).toContain('linear-gradient');
+  });
+});

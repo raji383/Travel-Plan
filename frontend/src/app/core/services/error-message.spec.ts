@@ -18,11 +18,33 @@ describe('ErrorMessage', () => {
 
   it('shows the backend message from its error response', () => {
     service.show(new HttpErrorResponse({
-      error: { code: 'BAD_REQUEST', message: 'Invalid destination', details: 'Invalid destination' },
+      error: { code: 'BAD_REQUEST', message: 'Invalid destination', details: {} },
       status: 400,
     }));
 
     expect(service.currentMessage()).toBe('Invalid destination');
+  });
+
+  it('extracts the message from a JSON-text error response and omits empty details', () => {
+    service.show(new HttpErrorResponse({
+      error: '{"code":"FORBIDDEN","message":"Only draft travels can be deleted","details":{}}',
+      status: 403,
+    }));
+
+    expect(service.currentMessage()).toBe('Only draft travels can be deleted');
+  });
+
+  it('includes non-empty backend details with the message', () => {
+    service.show(new HttpErrorResponse({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'Invalid data provided',
+        details: { title: 'must not be blank', description: '' },
+      },
+      status: 400,
+    }));
+
+    expect(service.currentMessage()).toBe('Invalid data provided — title: must not be blank');
   });
 
   it('shows a default when the backend response has no message', () => {
