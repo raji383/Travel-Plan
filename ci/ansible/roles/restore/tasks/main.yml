@@ -264,6 +264,22 @@
         executable: /bin/bash
         chdir: "{{ project_root }}"
 
+    - name: Transfer template1 ownership to configured PostgreSQL admin
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.prod.yaml
+          - exec
+          - -T
+          - postgres
+          - sh
+          - -c
+          - 'psql -U "$POSTGRES_USER" -d template1 --set ON_ERROR_STOP=on -c "ALTER DATABASE template1 OWNER TO \"$POSTGRES_USER\""'
+      args:
+        chdir: "{{ project_root }}"
+
     - name: Remove temporary PostgreSQL restore role
       ansible.builtin.command:
         argv:
@@ -327,101 +343,100 @@
             - system
             - neo4j
 
-  always:
-    - name: Start PostgreSQL and Neo4j services
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - up
-          - -d
-          - postgres
-          - neo4j
-      args:
-        chdir: "{{ project_root }}"
+- name: Start PostgreSQL and Neo4j after successful restore
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - up
+      - -d
+      - postgres
+      - neo4j
+  args:
+    chdir: "{{ project_root }}"
 
-    - name: Wait for PostgreSQL after restore
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - postgres
-          - pg_isready
-      args:
-        chdir: "{{ project_root }}"
-      register: restored_postgres_ready
-      until: restored_postgres_ready.rc == 0
-      retries: 30
-      delay: 2
-      changed_when: false
+- name: Wait for PostgreSQL after restore
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - exec
+      - -T
+      - postgres
+      - pg_isready
+  args:
+    chdir: "{{ project_root }}"
+  register: restored_postgres_ready
+  until: restored_postgres_ready.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
 
-    - name: Wait for Neo4j readiness
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - neo4j
-          - neo4j
-          - status
-      args:
-        chdir: "{{ project_root }}"
-      register: restored_neo4j_ready
-      until: restored_neo4j_ready.rc == 0
-      retries: 30
-      delay: 2
-      changed_when: false
+- name: Wait for Neo4j readiness
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - exec
+      - -T
+      - neo4j
+      - neo4j
+      - status
+  args:
+    chdir: "{{ project_root }}"
+  register: restored_neo4j_ready
+  until: restored_neo4j_ready.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
 
-    - name: Start application services
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - up
-          - -d
-          - eureka
-          - users
-          - travel
-          - payment
-          - api-gateway
-          - frontend
-      args:
-        chdir: "{{ project_root }}"
+- name: Start application services after successful restore
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - up
+      - -d
+      - eureka
+      - users
+      - travel
+      - payment
+      - api-gateway
+      - frontend
+  args:
+    chdir: "{{ project_root }}"
 
-    - name: Verify affected containers are running
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - ps
-          - --status
-          - running
-          - -q
-          - "{{ item }}"
-      args:
-        chdir: "{{ project_root }}"
-      loop: "{{ affected_services }}"
-      register: running_services
-      changed_when: false
+- name: Verify affected containers are running
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - ps
+      - --status
+      - running
+      - -q
+      - "{{ item }}"
+  args:
+    chdir: "{{ project_root }}"
+  loop: "{{ affected_services }}"
+  register: running_services
+  changed_when: false
 
-    - name: Require all affected containers to be running
-      ansible.builtin.assert:
-        that:
-          - running_services.results | map(attribute='stdout') | map('trim') | min | length > 0
-        fail_msg: "One or more database or application services did not start."
+- name: Require all affected containers to be running
+  ansible.builtin.assert:
+    that:
+      - running_services.results | map(attribute='stdout') | map('trim') | min | length > 0
+    fail_msg: "One or more database or application services did not start."
 
 - name: Report restore completion
   ansible.builtin.debug:
