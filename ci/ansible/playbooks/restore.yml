@@ -314,18 +314,11 @@
               - exec
               - -T
               - postgres
-              - psql
-              - -U
-              - postgres
-              - -d
-              - template1
-              - --set
-              - ON_ERROR_STOP=on
+              - sh
               - -c
-              - "DROP ROLE {{ restore_admin }}"
+              - 'psql -U "$POSTGRES_USER" -d template1 --set ON_ERROR_STOP=on -c "DROP ROLE {{ restore_admin }}"'
           args:
             chdir: "{{ project_root }}"
-
         - name: Make Neo4j dumps readable to the container user
           block:
             - name: Allow Neo4j container to read the backup directory
