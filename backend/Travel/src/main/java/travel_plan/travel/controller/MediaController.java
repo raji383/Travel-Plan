@@ -20,12 +20,12 @@ import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.service.MediaService;
 
 @RestController
-@RequestMapping("api/media")
+@RequestMapping("api/travels/media")
 @AllArgsConstructor
 public class MediaController {
     private final MediaService mediaService;
 
-    @PostMapping()
+    @PostMapping("")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<MediaResponse>> create(
             @RequestPart("media") List<MultipartFile> media,

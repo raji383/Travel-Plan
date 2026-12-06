@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Sedbar } from './sedbar';
+import { Sedbar } from './sidebar';
 
 describe('Sedbar', () => {
   let component: Sedbar;

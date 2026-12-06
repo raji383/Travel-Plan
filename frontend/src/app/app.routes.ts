@@ -9,16 +9,23 @@ import { Dashboard } from './features/dashboard/dashboard';
 import { Users } from './shared/components/users/users';
 import { Travels } from './shared/components/travels/travels';
 import { Payment } from './shared/components/payment/payment';
+import { TravelDetails } from './shared/components/travel-details/travel-details';
 
 export const routes: Routes = [
     { path: 'login', component: Auth, canActivate: [guestGuard] },
-    { path: '', redirectTo: 'home', pathMatch: 'full' },
+    { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     {
         path: '',
         component: Layout,
         canActivate: [authGuard],
         children: [
-            { path: 'home', component: Home, canActivate: [authGuard] },
+            {
+                path: 'travels/:travelId',
+                component: TravelDetails,
+                canActivate: [authGuard],
+                data: { canEdit: false, backUrl: '/dashboard/travels' },
+            },
+            // { path: 'home', component: Home, canActivate: [authGuard] },
             {
                 path: 'dashboard',
                 component: Dashboard,
@@ -27,10 +34,16 @@ export const routes: Routes = [
                     { path: '', redirectTo: 'users', pathMatch: 'full' },
                     { path: 'users', component: Users, canActivate: [authGuard] },
                     { path: 'travels', component: Travels, canActivate: [authGuard] },
+                    {
+                        path: 'travels/:travelId',
+                        component: TravelDetails,
+                        canActivate: [authGuard],
+                        data: { canEdit: true, backUrl: '/dashboard/travels' },
+                    },
                     { path: 'payment', component: Payment, canActivate: [authGuard] },
                 ],
             },
         ]
     },
-    { path: '**', redirectTo: 'login' }
+    { path: '**', redirectTo: 'dashboard' }
 ];

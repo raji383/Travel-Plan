@@ -233,9 +233,9 @@ public class TravelService {
                 Travel travel = travelRepository.findById(id)
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
 
-                if (!travel.getStatus().isFinal()) {
-                        throw ApiException.badRequest(
-                                        "Cannot delete travel with status: " + travel.getStatus());
+                if (travel.getStatus() != TravelStatus.DRAFT) {
+                        throw ApiException.forbidden(
+                                        "Only draft travels can be deleted");
                 }
 
                 travelRepository.delete(travel);

@@ -9,15 +9,15 @@ interface MenuItem {
 
 @Component({
   imports: [RouterLink, RouterLinkActive],
-  selector: 'app-sedbar',
-  styleUrl: './sedbar.css',
-  templateUrl: './sedbar.html',
+  selector: 'app-sidebar',
+  styleUrl: './sidebar.css',
+  templateUrl: './sidebar.html',
 })
 export class Sedbar {
   readonly collapsed = signal(false);
 
   readonly menuItems: readonly MenuItem[] = [
-    { label: 'Home', route: '/home', icon: 'home' },
+    // { label: 'Home', route: '/home', icon: 'home' },
     { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
   ];
 
