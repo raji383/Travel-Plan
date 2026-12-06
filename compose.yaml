@@ -1,4 +1,43 @@
 services:
+  # logging && monitoring
+  loki:
+    image: grafana/loki:3.0.0
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki-data:/loki
+    networks: [travel_plan]
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on: [loki]
+    networks: [travel_plan]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    networks: [travel_plan]
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    depends_on: [loki, prometheus]
+    networks: [travel_plan]
+
+  # dbs
   neo4j:
     image: neo4j:5.26.33-community
     networks:
@@ -33,17 +72,17 @@ services:
       timeout: 5s
       retries: 10
 
-  # frontend:
-  #   image: node:24-alpine
-  #   networks:
-  #     - travel_plan
-  #   working_dir: /app
-  #   command: sh -c "npm ci && npm start -- --host 0.0.0.0"
-  #   ports:
-  #     - "4200:4200"
-  #   volumes:
-  #     - ./frontend:/app
-  #     - frontend_node_modules:/app/node_modules
+  frontend:
+    image: node:24-alpine
+    networks:
+      - travel_plan
+    working_dir: /app
+    command: sh -c "npm ci && npm start -- --host 0.0.0.0"
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
 
   api-gateway:
     image: maven:3.9-eclipse-temurin-17
@@ -139,10 +178,13 @@ services:
       - maven_repository:/root/.m2
 
 volumes:
-  #frontend_node_modules:
+  frontend_node_modules:
   maven_repository:
   postgres_data:
   neo4j-data:
+  loki-data:
+  prometheus-data:
+  grafana-data:
 
 networks:
   travel_plan:
