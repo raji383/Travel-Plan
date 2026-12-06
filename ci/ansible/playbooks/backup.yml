@@ -1,0 +1,13 @@
+- name: Backup Travel Plan Databases
+  hosts: local
+  become: false
+  gather_facts: true
+
+  vars:
+    backup_timestamp: "{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
+    backup_root: "{{ lookup('env', 'HOME') }}/backups/travel-plan"
+    backup_dir: "{{ backup_root }}/{{ backup_timestamp }}"
+    backup_retention_count: 7
+
+  roles:
+    - backup

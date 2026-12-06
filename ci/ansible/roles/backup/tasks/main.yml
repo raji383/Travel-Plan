@@ -1,0 +1,214 @@
+- name: Create PostgreSQL backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Check PostgreSQL availability
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - exec
+      - -T
+      - postgres
+      - pg_isready
+  args:
+    chdir: "{{ project_root }}"
+  changed_when: false
+
+- name: Dump complete PostgreSQL cluster
+  ansible.builtin.shell: |
+    umask 077
+    docker compose -f compose.prod.yaml exec -T postgres \
+      sh -c 'pg_dumpall -U "$POSTGRES_USER"' \
+      > "{{ backup_dir }}/postgres-all.sql"
+  args:
+    executable: /bin/bash
+    chdir: "{{ project_root }}"
+
+- name: Check PostgreSQL backup
+  ansible.builtin.stat:
+    path: "{{ backup_dir }}/postgres-all.sql"
+  register: postgres_backup
+
+- name: Get Neo4j container ID
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - ps
+      - -q
+      - neo4j
+  args:
+    chdir: "{{ project_root }}"
+  register: neo4j_container
+  changed_when: false
+
+- name: Verify Neo4j container exists
+  ansible.builtin.assert:
+    that:
+      - neo4j_container.stdout | trim | length > 0
+    fail_msg: "Neo4j container is not running."
+
+- name: Create Neo4j backup directory
+  ansible.builtin.file:
+    path: "{{ backup_dir }}/neo4j"
+    state: directory
+    mode: "0700"
+
+- name: Dump Neo4j databases while offline
+  block:
+    - name: Stop Neo4j service temporarily
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.prod.yaml
+          - stop
+          - neo4j
+      args:
+        chdir: "{{ project_root }}"
+
+    - name: Allow Neo4j container user to write backup
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/neo4j"
+        mode: "0777"
+
+    - name: Create system and neo4j database dumps
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --user
+          - "7474:7474"
+          - --volumes-from
+          - "{{ neo4j_container.stdout | trim }}"
+          - --mount
+          - "type=bind,source={{ backup_dir }}/neo4j,target=/backups"
+          - --entrypoint
+          - /bin/sh
+          - neo4j:5.26.33-community
+          - -c
+          - >-
+            umask 000;
+            neo4j-admin database dump system --to-path=/backups &&
+            exec neo4j-admin database dump neo4j --to-path=/backups
+
+  always:
+    - name: Restore backup directory permissions
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/neo4j"
+        mode: "0700"
+
+    - name: Start Neo4j service
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -f
+          - compose.prod.yaml
+          - start
+          - neo4j
+      args:
+        chdir: "{{ project_root }}"
+
+- name: Check Neo4j dumps
+  ansible.builtin.stat:
+    path: "{{ backup_dir }}/neo4j/{{ item }}.dump"
+  loop:
+    - system
+    - neo4j
+  register: neo4j_backups
+
+- name: Validate database dumps
+  ansible.builtin.assert:
+    that:
+      - postgres_backup.stat.exists
+      - postgres_backup.stat.size > 0
+      - neo4j_backups.results | length == 2
+      - neo4j_backups.results | map(attribute='stat.exists') | min
+      - neo4j_backups.results | map(attribute='stat.size') | min > 0
+    fail_msg: "One or more database backups are missing or empty."
+
+- name: Secure Neo4j dump files
+  ansible.builtin.copy:
+    src: "{{ backup_dir }}/neo4j/{{ item }}.dump"
+    dest: "{{ backup_dir }}/neo4j/{{ item }}.dump.secure"
+    remote_src: true
+    mode: "0600"
+  loop:
+    - system
+    - neo4j
+
+- name: Replace original Neo4j dumps with secured copies
+  ansible.builtin.command:
+    argv:
+      - mv
+      - -f
+      - "{{ backup_dir }}/neo4j/{{ item }}.dump.secure"
+      - "{{ backup_dir }}/neo4j/{{ item }}.dump"
+  loop:
+    - system
+    - neo4j
+
+- name: Save backup checksum manifest
+  ansible.builtin.shell: |
+    umask 077
+    sha256sum postgres-all.sql neo4j/system.dump neo4j/neo4j.dump > checksums.sha256
+  args:
+    executable: /bin/bash
+    chdir: "{{ backup_dir }}"
+
+- name: Verify backup checksum manifest
+  ansible.builtin.command:
+    argv:
+      - sha256sum
+      - --check
+      - checksums.sha256
+  args:
+    chdir: "{{ backup_dir }}"
+  changed_when: false
+
+- name: Find timestamped backup directories
+  ansible.builtin.find:
+    paths: "{{ backup_root }}"
+    file_type: directory
+    recurse: false
+    patterns: "^20[0-9]{6}T[0-9]{6}$"
+    use_regex: true
+  register: backup_directories
+
+- name: Verify current backup is included in retention candidates
+  ansible.builtin.assert:
+    that:
+      - backup_dir in (backup_directories.files | map(attribute='path') | list)
+    fail_msg: "Current backup directory was not found; no backups will be removed."
+
+- name: Select backups older than the retention limit
+  ansible.builtin.set_fact:
+    expired_backup_directories: >-
+      {{
+        (
+          backup_directories.files | map(attribute='path') | sort
+          | list
+        )[:-backup_retention_count]
+          | reject('equalto', backup_dir)
+          | list
+        if (backup_directories.files | length > backup_retention_count)
+        else []
+      }}
+
+- name: Delete expired backup directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ expired_backup_directories }}"
+  loop_control:
+    label: "{{ item | basename }}"

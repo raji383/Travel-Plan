@@ -55,6 +55,22 @@ npm run test:e2e:stack
 
 The smoke tests exercise the login route and authentication boundary through the running frontend and API gateway. They use synthetic invalid credentials and do not create or modify application records.
 
+## Local HTTPS with Docker Compose
+
+Generate a self-signed certificate for `localhost` once:
+
+```bash
+./frontend/scripts/generate-dev-cert.sh
+```
+
+Then start the production-style Compose stack from the repository root:
+
+```bash
+docker compose -f compose.prod.yaml up -d --build
+```
+
+Open `https://localhost:8443`. The browser will warn that the local certificate is self-signed. Set `FRONTEND_HTTPS_PORT` in `.env` to use a different host port. API requests are proxied by Nginx over the Compose network, so the browser uses the same HTTPS origin for the frontend and API.
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

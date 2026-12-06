@@ -1,0 +1,26 @@
+- name: Verify Docker environment for Travel Plan
+  hosts: local
+  gather_facts: false
+
+  tasks:
+    - name: Check Docker CLI
+      ansible.builtin.command: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Check Docker Engine connectivity
+      ansible.builtin.command: docker info
+      register: docker_info
+      changed_when: false
+
+    - name: Display Docker environment
+      ansible.builtin.debug:
+        msg:
+          - "{{ docker_version.stdout }}"
+          - "{{ compose_version.stdout }}"
+          - "Docker Engine is reachable"

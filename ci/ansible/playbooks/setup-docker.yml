@@ -1,0 +1,7 @@
+- name: Setup Docker for Travel Plan
+  hosts: local
+  become: false
+  gather_facts: true
+
+  roles:
+    - docker

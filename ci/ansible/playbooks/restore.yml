@@ -1,0 +1,33 @@
+- name: Restore Travel Plan Databases
+  hosts: local
+  become: false
+  gather_facts: false
+
+  vars_prompt:
+    - name: backup_timestamp
+      prompt: "Backup timestamp to restore (format YYYYMMDDTHHMMSS)"
+      private: false
+    - name: restore_confirmation
+      prompt: "This replaces current PostgreSQL and Neo4j data. Type RESTORE followed by the timestamp to continue"
+      private: false
+      default: "NO"
+
+  vars:
+    project_root: "{{ playbook_dir }}/../../.."
+    backup_root: "{{ lookup('env', 'HOME') }}/backups/travel-plan"
+    restore_backup_dir: "{{ backup_root }}/{{ backup_timestamp }}"
+    restore_admin: "travel_restore_{{ backup_timestamp | lower | regex_replace('[^a-z0-9_]', '_') }}"
+    postgres_image: postgres:17-alpine
+    neo4j_image: neo4j:5.26.33-community
+    affected_services:
+      - postgres
+      - neo4j
+      - users
+      - travel
+      - payment
+      - api-gateway
+      - frontend
+      - eureka
+
+  roles:
+    - restore
