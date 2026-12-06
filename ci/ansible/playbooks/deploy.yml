@@ -1,4 +1,3 @@
-
 ---
 - name: Deploy Travel Plan Production
   hosts: local
