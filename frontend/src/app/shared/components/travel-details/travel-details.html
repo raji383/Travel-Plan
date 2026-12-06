@@ -167,7 +167,7 @@
             <!-- Route rail -->
             <div class="rail" role="list" aria-label="Route overview">
               @for (d of destinations(); track d.id; let last = $last) {
-                <button type="button" class="rail-stop" role="listitem" (click)="scrollToDestination(d.id)">
+                <button type="button" class="rail-stop" (click)="scrollToDestination(d.id)">
                   <span class="rail-dot"></span>
                   <span class="rail-city">{{ d.city }}</span>
                   <span class="rail-country">{{ d.country }}</span>
