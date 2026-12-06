@@ -316,7 +316,7 @@
               - postgres
               - psql
               - -U
-              - "{{ restore_admin }}"
+              - postgres
               - -d
               - template1
               - --set
