@@ -1,4 +1,3 @@
-
 services:
   postgres:
     image: postgres:17-alpine
@@ -151,6 +150,7 @@ services:
 
 volumes:
   postgres_data:
+    name: ${POSTGRES_DATA_VOLUME:-travel-plan_postgres_data}
   neo4j_data:
   neo4j_logs:
 
