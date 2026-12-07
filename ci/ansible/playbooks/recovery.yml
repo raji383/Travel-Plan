@@ -7,6 +7,7 @@
     recovery_timestamp: "{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
     recovery_root: "{{ lookup('env', 'HOME') }}/recovery/travel-plan"
     recovery_dir: "{{ recovery_root }}/{{ recovery_timestamp }}"
+    project_root: "{{ playbook_dir }}/../../.."
     postgres_container: travel-plan-postgres-1
     neo4j_container: travel-plan-neo4j-1
     app_services:

@@ -25,6 +25,12 @@ services:
     restart: unless-stopped
     environment:
       NEO4J_AUTH: "${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u \"$${NEO4J_AUTH%%/*}\" -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1;' >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
     volumes:
       - neo4j_data:/data
       - neo4j_logs:/logs
@@ -152,6 +158,7 @@ volumes:
   postgres_data:
     name: ${POSTGRES_DATA_VOLUME:-travel-plan_postgres_data}
   neo4j_data:
+    name: ${NEO4J_DATA_VOLUME:-travel-plan_neo4j_data}
   neo4j_logs:
 
 networks:

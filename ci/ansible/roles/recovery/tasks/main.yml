@@ -1,75 +1,62 @@
-- name: Create independent recovery directory
+- name: Create independent recovery directories
   ansible.builtin.file:
-    path: "{{ recovery_dir }}"
+    path: "{{ item }}"
     state: directory
     mode: "0700"
+  loop:
+    - "{{ recovery_dir }}"
+    - "{{ recovery_dir }}/neo4j"
 
-- name: Create Neo4j recovery directory
-  ansible.builtin.file:
-    path: "{{ recovery_dir }}/neo4j"
-    state: directory
-    mode: "0777"
-
-- name: Inspect PostgreSQL container
+- name: Inspect database containers
   ansible.builtin.command:
-    argv:
-      - docker
-      - inspect
-      - "{{ postgres_container }}"
-  register: postgres_inspect
+    argv: [docker, inspect, "{{ item }}"]
+  loop:
+    - "{{ postgres_container }}"
+    - "{{ neo4j_container }}"
+  register: database_inspect
   changed_when: false
 
-- name: Inspect Neo4j container
-  ansible.builtin.command:
-    argv:
-      - docker
-      - inspect
-      - "{{ neo4j_container }}"
-  register: neo4j_inspect
-  changed_when: false
-
-- name: Extract Neo4j data volume
-  ansible.builtin.set_fact:
-    neo4j_data_volume: >-
-      {{
-        (neo4j_inspect.stdout | from_json)[0].Mounts
-        | selectattr('Destination', 'equalto', '/data')
-        | map(attribute='Name')
-        | first
-      }}
-
-- name: Create consistent database recovery snapshot
+- name: Create consistent independent recovery snapshot
   block:
     - name: Stop application services
       ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - "{{ project_root }}/compose.prod.yaml"
-          - stop
-          - "{{ item }}"
-      loop: "{{ app_services }}"
+        argv: [docker, compose, -f, compose.prod.yaml, stop, "{{ item }}"]
       args:
         chdir: "{{ project_root }}"
+      loop: "{{ app_services }}"
 
-    - name: Dump all PostgreSQL databases and roles
+    - name: Wait for PostgreSQL before recovery dump
+      ansible.builtin.command:
+        argv: [docker, compose, -f, compose.prod.yaml, exec, "-T", postgres, pg_isready]
+      args:
+        chdir: "{{ project_root }}"
+      register: postgres_ready
+      until: postgres_ready.rc == 0
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Dump PostgreSQL into recovery snapshot
       ansible.builtin.shell: |
         set -euo pipefail
-        docker exec "{{ postgres_container }}" sh -c \
-          'pg_dumpall -U "$POSTGRES_USER"' \
-          > "{{ recovery_dir }}/postgres-all.sql"
+        umask 077
+        docker compose -f compose.prod.yaml exec -T postgres \
+          sh -c 'pg_dumpall -U "$POSTGRES_USER"' > "{{ recovery_dir }}/postgres-all.sql"
       args:
         executable: /bin/bash
         chdir: "{{ project_root }}"
       no_log: true
 
-    - name: Stop Neo4j for an offline database dump
+    - name: Stop Neo4j for offline recovery dumps
       ansible.builtin.command:
-        argv:
-          - docker
-          - stop
-          - "{{ neo4j_container }}"
+        argv: [docker, compose, -f, compose.prod.yaml, stop, neo4j]
+      args:
+        chdir: "{{ project_root }}"
+
+    - name: Permit Neo4j recovery container to write temporarily
+      ansible.builtin.file:
+        path: "{{ recovery_dir }}/neo4j"
+        mode: "0777"
 
     - name: Dump Neo4j system and application databases
       ansible.builtin.command:
@@ -81,111 +68,100 @@
           - "7474:7474"
           - --volumes-from
           - "{{ neo4j_container }}"
-          - -v
-          - "{{ recovery_dir }}/neo4j:/backup"
+          - --mount
+          - "type=bind,source={{ recovery_dir }}/neo4j,target=/backups"
+          - --entrypoint
+          - /bin/sh
           - neo4j:5.26.33-community
-          - neo4j-admin
-          - database
-          - dump
-          - "{{ item }}"
-          - --to-path=/backup
-          - --overwrite-destination=true
+          - -c
+          - "neo4j-admin database dump {{ item }} --to-path=/backups --overwrite-destination=true"
       loop:
         - system
         - neo4j
 
-    - name: Verify PostgreSQL dump exists and is not empty
-      ansible.builtin.stat:
-        path: "{{ recovery_dir }}/postgres-all.sql"
-      register: postgres_dump_stat
-
-    - name: Verify PostgreSQL dump is valid
-      ansible.builtin.assert:
-        that:
-          - postgres_dump_stat.stat.exists
-          - postgres_dump_stat.stat.size | int > 0
-        fail_msg: "PostgreSQL recovery dump is missing or empty."
-
-    - name: Verify Neo4j dump files exist and are not empty
-      ansible.builtin.stat:
-        path: "{{ recovery_dir }}/neo4j/{{ item }}.dump"
-      loop:
-        - system
-        - neo4j
-      register: neo4j_dump_stats
-
-    - name: Assert Neo4j dumps are valid
-      ansible.builtin.assert:
-        that:
-          - item.stat.exists
-          - item.stat.size | int > 0
-        fail_msg: "A Neo4j recovery dump is missing or empty."
-      loop: "{{ neo4j_dump_stats.results }}"
-
-    - name: Secure Neo4j recovery directory
+  always:
+    - name: Restore Neo4j recovery directory permissions
       ansible.builtin.file:
         path: "{{ recovery_dir }}/neo4j"
         mode: "0700"
 
-    - name: Create SHA256 manifest
-      ansible.builtin.shell: |
-        set -euo pipefail
-        cd "{{ recovery_dir }}"
-        sha256sum postgres-all.sql neo4j/system.dump neo4j/neo4j.dump \
-          > SHA256SUMS
-      args:
-        executable: /bin/bash
-
-    - name: Verify recovery snapshot checksums
+    - name: Restart PostgreSQL and Neo4j
       ansible.builtin.command:
-        argv:
-          - sha256sum
-          - --check
-          - SHA256SUMS
-      args:
-        chdir: "{{ recovery_dir }}"
-      changed_when: false
-
-  always:
-    - name: Start PostgreSQL and Neo4j
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - "{{ project_root }}/compose.prod.yaml"
-          - start
-          - postgres
-          - neo4j
+        argv: [docker, compose, -f, compose.prod.yaml, start, postgres, neo4j]
       args:
         chdir: "{{ project_root }}"
 
-    - name: Wait for PostgreSQL and Neo4j containers to be running
+    - name: Wait for PostgreSQL recovery restart
       ansible.builtin.command:
-        argv:
-          - docker
-          - inspect
-          - --format
-          - "{{ '{{' }}.State.Running{{ '}}' }}"
-          - "{{ item }}"
-      loop:
-        - "{{ postgres_container }}"
-        - "{{ neo4j_container }}"
-      register: database_running
-      until: database_running.stdout | default('') == 'true'
+        argv: [docker, compose, -f, compose.prod.yaml, exec, "-T", postgres, pg_isready]
+      args:
+        chdir: "{{ project_root }}"
+      register: postgres_restarted
+      until: postgres_restarted.rc == 0
       retries: 30
-      delay: 5
+      delay: 2
       changed_when: false
 
     - name: Restart application services
       ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - "{{ project_root }}/compose.prod.yaml"
-          - start
-          - "{{ item }}"
-      loop: "{{ app_services }}"
+        argv: [docker, compose, -f, compose.prod.yaml, start, "{{ item }}"]
       args:
         chdir: "{{ project_root }}"
+      loop: "{{ app_services }}"
+
+- name: Verify PostgreSQL recovery dump
+  ansible.builtin.stat:
+    path: "{{ recovery_dir }}/postgres-all.sql"
+  register: postgres_dump
+
+- name: Verify Neo4j recovery dumps
+  ansible.builtin.stat:
+    path: "{{ recovery_dir }}/neo4j/{{ item }}.dump"
+  loop: [system, neo4j]
+  register: neo4j_dumps
+
+- name: Require complete recovery snapshot
+  ansible.builtin.assert:
+    that:
+      - postgres_dump.stat.exists
+      - postgres_dump.stat.size | int > 0
+      - neo4j_dumps.results | map(attribute='stat.exists') | min
+      - neo4j_dumps.results | map(attribute='stat.size') | min | int > 0
+    fail_msg: "One or more recovery snapshot artifacts are missing or empty."
+
+- name: Secure PostgreSQL recovery dump
+  ansible.builtin.file:
+    path: "{{ recovery_dir }}/postgres-all.sql"
+    mode: "0600"
+
+- name: Secure Neo4j recovery dumps
+  ansible.builtin.shell: |
+    set -euo pipefail
+    install -m 0600 "{{ item }}" "{{ item }}.secure"
+    mv -f "{{ item }}.secure" "{{ item }}"
+  args:
+    executable: /bin/bash
+  loop:
+    - "{{ recovery_dir }}/neo4j/system.dump"
+    - "{{ recovery_dir }}/neo4j/neo4j.dump"
+
+- name: Create recovery checksum manifest
+  ansible.builtin.shell: |
+    set -euo pipefail
+    cd "{{ recovery_dir }}"
+    umask 077
+    sha256sum postgres-all.sql neo4j/system.dump neo4j/neo4j.dump > SHA256SUMS
+  args:
+    executable: /bin/bash
+
+- name: Verify recovery checksums
+  ansible.builtin.command:
+    argv: [sha256sum, --check, SHA256SUMS]
+  args:
+    chdir: "{{ recovery_dir }}"
+  changed_when: false
+
+- name: Secure recovery checksum manifest
+  ansible.builtin.file:
+    path: "{{ recovery_dir }}/SHA256SUMS"
+    mode: "0600"

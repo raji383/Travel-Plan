@@ -1,445 +1,495 @@
-- name: Validate requested backup and explicit confirmation
+- name: Validate restore request and confirmation
   ansible.builtin.assert:
     that:
       - backup_timestamp is match('^20[0-9]{6}T[0-9]{6}$')
       - restore_confirmation == 'RESTORE ' ~ backup_timestamp
-    fail_msg: >-
-      Restore cancelled. Choose a timestamp in YYYYMMDDTHHMMSS format and
-      enter exactly "RESTORE <timestamp>" when prompted.
+      - restore_source in ['normal', 'recovery']
+    fail_msg: "Restore cancelled. Enter exactly \"RESTORE <timestamp>\" and use YYYYMMDDTHHMMSS."
 
-- name: Verify selected backup directory exists
+- name: Select restore source
+  ansible.builtin.set_fact:
+    restore_backup_dir: >-
+      {{
+        (recovery_root ~ '/' ~ backup_timestamp)
+        if restore_source == 'recovery'
+        else (backup_root ~ '/' ~ backup_timestamp)
+      }}
+    restore_postgres_volume: "travel-plan-postgres-restored-{{ backup_timestamp }}"
+    restore_neo4j_volume: "travel-plan-neo4j-restored-{{ backup_timestamp }}"
+
+- name: Verify selected source directory
   ansible.builtin.stat:
     path: "{{ restore_backup_dir }}"
-  register: selected_backup
+  register: selected_restore
 
-- name: Require selected backup directory
+- name: Require selected source directory
   ansible.builtin.assert:
     that:
-      - selected_backup.stat.exists
-      - selected_backup.stat.isdir
-    fail_msg: "Selected backup directory does not exist: {{ restore_backup_dir }}"
+      - selected_restore.stat.exists
+      - selected_restore.stat.isdir
+    fail_msg: "Selected restore source does not exist: {{ restore_backup_dir }}"
 
-- name: Verify backup checksum manifest exists
+- name: Set checksum manifest name
+  ansible.builtin.set_fact:
+    checksum_manifest_name: "{{ 'SHA256SUMS' if restore_source == 'recovery' else 'checksums.sha256' }}"
+
+- name: Verify checksum manifest
   ansible.builtin.stat:
-    path: "{{ restore_backup_dir }}/checksums.sha256"
-  register: checksum_manifest
+    path: "{{ restore_backup_dir }}/{{ checksum_manifest_name }}"
+  register: restore_manifest
 
 - name: Require checksum manifest
   ansible.builtin.assert:
     that:
-      - checksum_manifest.stat.exists
-      - checksum_manifest.stat.isreg
-      - checksum_manifest.stat.size > 0
-    fail_msg: >-
-      This backup has no checksum manifest and cannot be safely restored.
-      Create a fresh backup using playbooks/backup.yml.
+      - restore_manifest.stat.exists
+      - restore_manifest.stat.isreg
+      - restore_manifest.stat.size | int > 0
+    fail_msg: "The selected snapshot has no checksum manifest."
 
-- name: Verify all backup files and checksums
+- name: Verify source checksums
   ansible.builtin.command:
-    argv:
-      - sha256sum
-      - --check
-      - checksums.sha256
+    argv: [sha256sum, --check, "{{ checksum_manifest_name }}"]
   args:
     chdir: "{{ restore_backup_dir }}"
   changed_when: false
 
-- name: Verify PostgreSQL backup is non-empty
+- name: Verify dump files
   ansible.builtin.stat:
-    path: "{{ restore_backup_dir }}/postgres-all.sql"
-  register: postgres_dump
-
-- name: Verify Neo4j backup files are non-empty
-  ansible.builtin.stat:
-    path: "{{ restore_backup_dir }}/neo4j/{{ item }}.dump"
+    path: "{{ item }}"
   loop:
-    - system
-    - neo4j
-  register: neo4j_dumps
+    - "{{ restore_backup_dir }}/postgres-all.sql"
+    - "{{ restore_backup_dir }}/neo4j/system.dump"
+    - "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+  register: restore_dumps
 
-- name: Require non-empty database dumps
+- name: Require non-empty dump files
   ansible.builtin.assert:
     that:
-      - postgres_dump.stat.exists
-      - postgres_dump.stat.size > 0
-      - neo4j_dumps.results | length == 2
-      - neo4j_dumps.results | map(attribute='stat.exists') | min
-      - neo4j_dumps.results | map(attribute='stat.size') | min > 0
-    fail_msg: "One or more database dump files are missing or empty."
+      - restore_dumps.results | map(attribute='stat.exists') | min
+      - restore_dumps.results | map(attribute='stat.size') | min | int > 0
+    fail_msg: "One or more database dumps are missing or empty."
 
-- name: Capture current PostgreSQL and Neo4j containers
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -f
-      - compose.prod.yaml
-      - ps
-      - -aq
-      - "{{ item }}"
-  args:
-    chdir: "{{ project_root }}"
-  loop:
-    - postgres
-    - neo4j
-  register: database_containers
-  changed_when: false
-
-- name: Require existing database containers
-  ansible.builtin.assert:
-    that:
-      - database_containers.results | length == 2
-      - database_containers.results | map(attribute='stdout') | map('trim') | min | length > 0
-    fail_msg: "Both PostgreSQL and Neo4j containers must already exist."
-
-- name: Find PostgreSQL data volume
+- name: Capture active PostgreSQL volume
   ansible.builtin.command:
     argv:
       - docker
       - inspect
       - --format
       - "{% raw %}{{range .Mounts}}{{if eq .Destination \"/var/lib/postgresql/data\"}}{{.Name}}{{end}}{{end}}{% endraw %}"
-      - "{{ database_containers.results[0].stdout | trim }}"
-  register: postgres_volume
+      - travel-plan-postgres-1
+  register: active_postgres_volume
   changed_when: false
 
-- name: Require a named PostgreSQL data volume
+- name: Capture active Neo4j volume
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{% raw %}{{range .Mounts}}{{if eq .Destination \"/data\"}}{{.Name}}{{end}}{{end}}{% endraw %}"
+      - travel-plan-neo4j-1
+  register: active_neo4j_volume
+  changed_when: false
+
+- name: Require active database volumes
   ansible.builtin.assert:
     that:
-      - postgres_volume.stdout | trim | length > 0
-    fail_msg: "Could not identify the PostgreSQL data volume; no data was changed."
+      - active_postgres_volume.stdout | trim | length > 0
+      - active_neo4j_volume.stdout | trim | length > 0
+    fail_msg: "Could not identify both active database volumes."
 
-- name: Stop services and restore databases
-  block:
-    - name: Stop application and database services
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - stop
-          - frontend
-          - api-gateway
-          - payment
-          - travel
-          - users
-          - eureka
-          - neo4j
-          - postgres
-      args:
-        chdir: "{{ project_root }}"
+- name: Set restore identifiers
+  ansible.builtin.set_fact:
+    postgres_test_volume: "travel-plan-postgres-restore-test-{{ backup_timestamp }}"
+    postgres_test_container: "travel-plan-postgres-restore-test-{{ backup_timestamp }}"
+    neo4j_test_volume: "travel-plan-neo4j-restore-test-{{ backup_timestamp }}"
+    neo4j_test_container: "travel-plan-neo4j-restore-test-{{ backup_timestamp }}"
 
-    - name: Remove stopped PostgreSQL container
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - rm
-          - --force
-          - postgres
-      args:
-        chdir: "{{ project_root }}"
+- name: Create isolated PostgreSQL test volume
+  community.docker.docker_volume:
+    name: "{{ postgres_test_volume }}"
+    state: present
 
-    - name: Remove existing PostgreSQL data volume
-      ansible.builtin.command:
-        argv:
-          - docker
-          - volume
-          - rm
-          - "{{ postgres_volume.stdout | trim }}"
-
-    - name: Create a fresh PostgreSQL container and volume
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - create
-          - postgres
-      args:
-        chdir: "{{ project_root }}"
-
-    - name: Find fresh PostgreSQL container
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - ps
-          - -aq
-          - postgres
-      args:
-        chdir: "{{ project_root }}"
-      register: fresh_postgres_container
-      changed_when: false
-
-    - name: Initialize an empty PostgreSQL cluster for the dump
-      ansible.builtin.command:
-        argv:
-          - docker
-          - run
-          - --rm
-          - --volumes-from
-          - "{{ fresh_postgres_container.stdout | trim }}"
-          - --entrypoint
-          - /bin/bash
-          - "{{ postgres_image }}"
-          - -c
-          - >-
-            chown postgres:postgres "$PGDATA" &&
-            exec gosu postgres initdb
-            --username={{ restore_admin }}
-            --auth-local=trust
-            --auth-host=scram-sha-256
-            --no-instructions
-      args:
-        chdir: "{{ project_root }}"
-
-    - name: Start clean PostgreSQL container
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - up
-          - -d
-          - postgres
-      args:
-        chdir: "{{ project_root }}"
-
-    - name: Wait for PostgreSQL readiness
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - postgres
-          - pg_isready
-      args:
-        chdir: "{{ project_root }}"
-      register: postgres_ready
-      until: postgres_ready.rc == 0
-      retries: 30
-      delay: 2
-      changed_when: false
-
-    - name: Remove default PostgreSQL database before restore
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - postgres
-          - psql
-          - -U
-          - "{{ restore_admin }}"
-          - -d
-          - template1
-          - --set
-          - ON_ERROR_STOP=on
-          - -c
-          - "DROP DATABASE postgres"
-      args:
-        chdir: "{{ project_root }}"
-
-    - name: Restore PostgreSQL cluster
-      ansible.builtin.shell: |
-        set -o pipefail
-        docker compose -f compose.prod.yaml exec -T postgres \
-          psql -U "{{ restore_admin }}" -d template1 --set ON_ERROR_STOP=on \
-          < "{{ restore_backup_dir }}/postgres-all.sql"
-      args:
-        executable: /bin/bash
-        chdir: "{{ project_root }}"
-
-    - name: Transfer template1 ownership to configured PostgreSQL admin
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - postgres
-          - sh
-          - -c
-          - 'psql -U "$POSTGRES_USER" -d template1 --set ON_ERROR_STOP=on -c "ALTER DATABASE template1 OWNER TO \"$POSTGRES_USER\""'
-      args:
-        chdir: "{{ project_root }}"
-
-    - name: Remove temporary PostgreSQL restore role
-      ansible.builtin.command:
-        argv:
-          - docker
-          - compose
-          - -f
-          - compose.prod.yaml
-          - exec
-          - -T
-          - postgres
-          - sh
-          - -c
-          - 'psql -U "$POSTGRES_USER" -d template1 --set ON_ERROR_STOP=on -c "DROP ROLE {{ restore_admin }}"'
-      args:
-        chdir: "{{ project_root }}"
-    - name: Make Neo4j dumps readable to the container user
-      block:
-        - name: Allow Neo4j container to read the backup directory
-          ansible.builtin.file:
-            path: "{{ restore_backup_dir }}/neo4j"
-            mode: "0755"
-
-        - name: Allow Neo4j container to read both dumps
-          ansible.builtin.file:
-            path: "{{ restore_backup_dir }}/neo4j/{{ item }}.dump"
-            mode: "0644"
-          loop:
-            - system
-            - neo4j
-
-        - name: Load Neo4j system and application databases
-          ansible.builtin.command:
-            argv:
-              - docker
-              - run
-              - --rm
-              - --user
-              - "7474:7474"
-              - --volumes-from
-              - "{{ database_containers.results[1].stdout | trim }}"
-              - --mount
-              - "type=bind,source={{ restore_backup_dir }}/neo4j,target=/backups,readonly"
-              - --entrypoint
-              - /bin/sh
-              - "{{ neo4j_image }}"
-              - -c
-              - >-
-                neo4j-admin database load system --from-path=/backups --overwrite-destination=true &&
-                exec neo4j-admin database load neo4j --from-path=/backups --overwrite-destination=true
-      always:
-        - name: Restore Neo4j backup directory permissions
-          ansible.builtin.file:
-            path: "{{ restore_backup_dir }}/neo4j"
-            mode: "0700"
-
-        - name: Restore Neo4j dump file permissions
-          ansible.builtin.file:
-            path: "{{ restore_backup_dir }}/neo4j/{{ item }}.dump"
-            mode: "0600"
-          loop:
-            - system
-            - neo4j
-
-- name: Start PostgreSQL and Neo4j after successful restore
+- name: Start isolated PostgreSQL test container
   ansible.builtin.command:
     argv:
       - docker
-      - compose
-      - -f
-      - compose.prod.yaml
-      - up
+      - run
       - -d
-      - postgres
-      - neo4j
-  args:
-    chdir: "{{ project_root }}"
+      - --name
+      - "{{ postgres_test_container }}"
+      - -e
+      - POSTGRES_USER=postgres
+      - -e
+      - POSTGRES_PASSWORD=restore-test-only
+      - -e
+      - POSTGRES_DB=postgres
+      - -v
+      - "{{ postgres_test_volume }}:/var/lib/postgresql/data"
+      - postgres:17-alpine
+  no_log: true
 
-- name: Wait for PostgreSQL after restore
+- name: Wait for isolated PostgreSQL readiness
   ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -f
-      - compose.prod.yaml
-      - exec
-      - -T
-      - postgres
-      - pg_isready
-  args:
-    chdir: "{{ project_root }}"
-  register: restored_postgres_ready
-  until: restored_postgres_ready.rc == 0
+    argv: [docker, exec, "{{ postgres_test_container }}", pg_isready, "-U", postgres, "-d", postgres]
+  register: postgres_test_ready
+  until: postgres_test_ready.rc == 0
   retries: 30
   delay: 2
   changed_when: false
 
-- name: Wait for Neo4j readiness
+- name: Restore PostgreSQL dump into isolated volume
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker exec -i "{{ postgres_test_container }}" \
+      psql -U postgres -d postgres --set ON_ERROR_STOP=on \
+      < "{{ restore_backup_dir }}/postgres-all.sql"
+  args:
+    executable: /bin/bash
+  no_log: true
+
+- name: Validate restored PostgreSQL databases
   ansible.builtin.command:
     argv:
       - docker
-      - compose
-      - -f
-      - compose.prod.yaml
       - exec
-      - -T
-      - neo4j
-      - neo4j
-      - status
-  args:
-    chdir: "{{ project_root }}"
-  register: restored_neo4j_ready
-  until: restored_neo4j_ready.rc == 0
-  retries: 30
-  delay: 2
+      - "{{ postgres_test_container }}"
+      - psql
+      - -U
+      - postgres
+      - -d
+      - postgres
+      - -Atc
+      - "SELECT datname FROM pg_database WHERE datistemplate=false ORDER BY datname"
+  register: postgres_test_databases
   changed_when: false
 
-- name: Start application services after successful restore
+- name: Validate restored PostgreSQL roles
   ansible.builtin.command:
     argv:
       - docker
-      - compose
-      - -f
-      - compose.prod.yaml
-      - up
+      - exec
+      - "{{ postgres_test_container }}"
+      - psql
+      - -U
+      - postgres
       - -d
-      - eureka
-      - users
-      - travel
-      - payment
-      - api-gateway
-      - frontend
-  args:
-    chdir: "{{ project_root }}"
+      - postgres
+      - -Atc
+      - "SELECT rolname FROM pg_roles WHERE rolcanlogin ORDER BY rolname"
+  register: postgres_test_roles
+  changed_when: false
 
-- name: Verify affected containers are running
+- name: Require application databases and tables
   ansible.builtin.command:
     argv:
       - docker
-      - compose
-      - -f
-      - compose.prod.yaml
-      - ps
-      - --status
-      - running
-      - -q
+      - exec
+      - "{{ postgres_test_container }}"
+      - psql
+      - -U
+      - postgres
+      - -d
       - "{{ item }}"
+      - -Atc
+      - "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
+  loop:
+    - users_db
+    - travel_db
+    - payment_db
+  register: postgres_test_tables
+  changed_when: false
+
+- name: Assert PostgreSQL isolated restore
+  ansible.builtin.assert:
+    that:
+      - "'users_db' in postgres_test_databases.stdout_lines"
+      - "'travel_db' in postgres_test_databases.stdout_lines"
+      - "'payment_db' in postgres_test_databases.stdout_lines"
+      - postgres_test_roles.stdout_lines | length > 0
+      - postgres_test_tables.results | map(attribute='stdout') | map('int') | min > 0
+    fail_msg: "Isolated PostgreSQL restore failed database, role, or table validation."
+
+- name: Remove isolated PostgreSQL test container
+  community.docker.docker_container:
+    name: "{{ postgres_test_container }}"
+    state: absent
+    force_kill: true
+
+- name: Remove isolated PostgreSQL test volume
+  community.docker.docker_volume:
+    name: "{{ postgres_test_volume }}"
+    state: absent
+
+- name: Create isolated Neo4j test volume
+  community.docker.docker_volume:
+    name: "{{ neo4j_test_volume }}"
+    state: present
+
+- name: Permit Neo4j test container to read dumps temporarily
+  ansible.builtin.shell: |
+    set -euo pipefail
+    chmod 0755 "{{ restore_backup_dir }}/neo4j"
+    chmod 0644 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+  args:
+    executable: /bin/bash
+
+- name: Start stopped Neo4j test container for dump loading
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - -d
+      - --name
+      - "{{ neo4j_test_container }}"
+      - -e
+      - NEO4J_AUTH=none
+      - -v
+      - "{{ neo4j_test_volume }}:/data"
+      - neo4j:5.26.33-community
+
+- name: Stop Neo4j test container before loading
+  ansible.builtin.command:
+    argv: [docker, stop, "{{ neo4j_test_container }}"]
+
+- name: Load Neo4j dumps into isolated test volume
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "7474:7474"
+      - --volumes-from
+      - "{{ neo4j_test_container }}"
+      - --mount
+      - "type=bind,source={{ restore_backup_dir }}/neo4j,target=/backups,readonly"
+      - --entrypoint
+      - /bin/sh
+      - neo4j:5.26.33-community
+      - -c
+      - "neo4j-admin database load system --from-path=/backups --overwrite-destination=true && neo4j-admin database load neo4j --from-path=/backups --overwrite-destination=true"
+
+- name: Start isolated Neo4j test container
+  ansible.builtin.command:
+    argv: [docker, start, "{{ neo4j_test_container }}"]
+
+- name: Wait for isolated Neo4j databases
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ neo4j_test_container }}"
+      - cypher-shell
+      - "SHOW DATABASES YIELD name, currentStatus WHERE name IN ['system','neo4j'] AND currentStatus='online' RETURN count(*)"
+  register: neo4j_test_ready
+  until: neo4j_test_ready.rc == 0
+  retries: 30
+  delay: 3
+  changed_when: false
+
+- name: Validate isolated Neo4j database count
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ neo4j_test_container }}"
+      - cypher-shell
+      - "SHOW DATABASES YIELD name, currentStatus WHERE name IN ['system','neo4j'] AND currentStatus='online' RETURN count(*)"
+  register: neo4j_test_database_count
+  changed_when: false
+
+- name: Assert Neo4j isolated restore
+  ansible.builtin.assert:
+    that:
+      - neo4j_test_database_count.stdout | length > 0
+    fail_msg: "Isolated Neo4j restore could not verify both databases."
+
+- name: Remove isolated Neo4j test container
+  community.docker.docker_container:
+    name: "{{ neo4j_test_container }}"
+    state: absent
+    force_kill: true
+
+- name: Remove isolated Neo4j test volume
+  community.docker.docker_volume:
+    name: "{{ neo4j_test_volume }}"
+    state: absent
+
+- name: Restore secure Neo4j dump permissions
+  ansible.builtin.shell: |
+    set -euo pipefail
+    chmod 0700 "{{ restore_backup_dir }}/neo4j"
+    chmod 0600 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+  args:
+    executable: /bin/bash
+
+- name: Stop application and database services before activation
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, stop, "{{ item }}"]
   args:
     chdir: "{{ project_root }}"
   loop: "{{ affected_services }}"
-  register: running_services
+
+- name: Remove PostgreSQL and Neo4j containers only
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, rm, --force, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - postgres
+    - neo4j
+
+- name: Create restored PostgreSQL volume
+  community.docker.docker_volume:
+    name: "{{ restore_postgres_volume }}"
+    state: present
+
+- name: Create restored Neo4j volume
+  community.docker.docker_volume:
+    name: "{{ restore_neo4j_volume }}"
+    state: present
+
+- name: Save rollback PostgreSQL volume
+  ansible.builtin.copy:
+    dest: "{{ restore_backup_dir }}/rollback-postgres-volume.txt"
+    content: "{{ active_postgres_volume.stdout | trim }}\n"
+    mode: "0600"
+
+- name: Save rollback Neo4j volume
+  ansible.builtin.copy:
+    dest: "{{ restore_backup_dir }}/rollback-neo4j-volume.txt"
+    content: "{{ active_neo4j_volume.stdout | trim }}\n"
+    mode: "0600"
+
+- name: Activate restored database volumes in .env
+  ansible.builtin.lineinfile:
+    path: "{{ project_root }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    create: false
+  loop:
+    - key: POSTGRES_DATA_VOLUME
+      value: "{{ restore_postgres_volume }}"
+    - key: NEO4J_DATA_VOLUME
+      value: "{{ restore_neo4j_volume }}"
+
+- name: Recreate PostgreSQL with restored volume
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, up, -d, --force-recreate, postgres]
+  args:
+    chdir: "{{ project_root }}"
+
+- name: Wait for activated PostgreSQL
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, exec, "-T", postgres, pg_isready]
+  args:
+    chdir: "{{ project_root }}"
+  register: activated_postgres
+  until: activated_postgres.rc == 0
+  retries: 30
+  delay: 2
   changed_when: false
 
-- name: Require all affected containers to be running
-  ansible.builtin.assert:
-    that:
-      - running_services.results | map(attribute='stdout') | map('trim') | min | length > 0
-    fail_msg: "One or more database or application services did not start."
+- name: Restore PostgreSQL dump into activated volume
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker compose -f compose.prod.yaml exec -T postgres \
+      sh -c 'psql -U "$POSTGRES_USER" -d postgres --set ON_ERROR_STOP=on' \
+      < "{{ restore_backup_dir }}/postgres-all.sql"
+  args:
+    executable: /bin/bash
+    chdir: "{{ project_root }}"
+  no_log: true
 
-- name: Report restore completion
-  ansible.builtin.debug:
-    msg:
-      - "Restore from {{ backup_timestamp }} completed."
-      - "PostgreSQL readiness and affected container running states were verified."
+- name: Create Neo4j helper container for restored volume
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - -d
+      - --name
+      - "travel-plan-neo4j-load-{{ backup_timestamp }}"
+      - -e
+      - NEO4J_AUTH=none
+      - -v
+      - "{{ restore_neo4j_volume }}:/data"
+      - neo4j:5.26.33-community
+
+- name: Stop Neo4j before loading production restore volume
+  ansible.builtin.command:
+    argv: [docker, stop, "travel-plan-neo4j-load-{{ backup_timestamp }}"]
+
+- name: Permit Neo4j container to read production restore dumps temporarily
+  ansible.builtin.shell: |
+    set -euo pipefail
+    chmod 0755 "{{ restore_backup_dir }}/neo4j"
+    chmod 0644 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+  args:
+    executable: /bin/bash
+
+- name: Load dumps into restored Neo4j volume
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --user
+      - "7474:7474"
+      - --volumes-from
+      - "travel-plan-neo4j-load-{{ backup_timestamp }}"
+      - --mount
+      - "type=bind,source={{ restore_backup_dir }}/neo4j,target=/backups,readonly"
+      - --entrypoint
+      - /bin/sh
+      - neo4j:5.26.33-community
+      - -c
+      - "neo4j-admin database load system --from-path=/backups --overwrite-destination=true && neo4j-admin database load neo4j --from-path=/backups --overwrite-destination=true"
+
+- name: Remove Neo4j helper container
+  community.docker.docker_container:
+    name: "travel-plan-neo4j-load-{{ backup_timestamp }}"
+    state: absent
+    force_kill: true
+
+- name: Restore production Neo4j dump permissions
+  ansible.builtin.shell: |
+    set -euo pipefail
+    chmod 0700 "{{ restore_backup_dir }}/neo4j"
+    chmod 0600 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+  args:
+    executable: /bin/bash
+
+- name: Start activated Neo4j
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, up, -d, --force-recreate, neo4j]
+  args:
+    chdir: "{{ project_root }}"
+
+- name: Wait for activated PostgreSQL and Neo4j health
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, ps, --status, running, -q, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - postgres
+    - neo4j
+  register: activated_databases
+  until:
+    - activated_databases.stdout | trim | length > 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: Start application services after database activation
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, up, -d, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - eureka
+    - users
+    - travel
+    - payment
+    - api-gateway
+    - frontend

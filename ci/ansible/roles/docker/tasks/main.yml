@@ -1,8 +1,8 @@
 - name: Check supported operating system
   ansible.builtin.assert:
     that:
-      - ansible_facts['distribution'] == "Ubuntu"
-    fail_msg: "This Docker role currently supports Ubuntu only."
+      - ansible_facts['distribution'] in ["Ubuntu", "Debian"]
+    fail_msg: "This Docker verification role supports Ubuntu and Debian only."
 
 - name: Check Docker CLI
   ansible.builtin.command: docker --version
