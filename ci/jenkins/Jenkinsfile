@@ -20,6 +20,7 @@ pipeline {
     }
 
     stages {
+        // CI
         stage('Build') {
             when {
                 anyOf {
@@ -152,6 +153,45 @@ pipeline {
                             waitForQualityGate abortPipeline: true
                         }
                     }
+                }
+            }
+        }
+        // CD
+        stage('Docker Build') {
+            when {
+                anyOf {
+                    branch 'main'
+                    branch 'Ansible'
+                }
+            }
+            steps {
+                script {
+                    def imageTag = sh(
+                script: 'git rev-parse --short=12 HEAD',
+                returnStdout: true
+            ).trim()
+
+                    def images = [
+                [name: 'travel-plan-eureka', context: 'backend/eureka'],
+                [name: 'travel-plan-users', context: 'backend/users'],
+                [name: 'travel-plan-travel', context: 'backend/Travel'],
+                [name: 'travel-plan-payment', context: 'backend/Payment'],
+                [name: 'travel-plan-api-gateway', context: 'backend/api-gateway'],
+                [name: 'travel-plan-frontend', context: 'frontend']
+            ]
+
+                    images.each { img ->
+                        echo "Building ${img.name}:${imageTag}"
+
+                        sh """
+                    docker build \
+                        -f ${img.context}/Dockerfile \
+                        -t ${img.name}:${imageTag} \
+                        ${img.context}
+                """
+                    }
+
+                    echo "All Docker images built with tag: ${imageTag}"
                 }
             }
         }
