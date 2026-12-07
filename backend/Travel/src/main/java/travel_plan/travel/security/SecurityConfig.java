@@ -35,7 +35,11 @@ public class SecurityConfig {
                                 res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Access denied")))
                 .authorizeHttpRequests(auth ->
 
-                auth.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
+                auth.requestMatchers(
+                        "/actuator/health",
+                        "/actuator/health/**",
+                        "/actuator/prometheus",
+                        "/error").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(gatewayHeaderAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
