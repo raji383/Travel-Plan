@@ -215,6 +215,55 @@ pipeline {
                 }
             }
         }
+
+        stage('Ansible Deploy') {
+            when {
+                branch 'Ansible'
+            }
+            steps {
+                script {
+                    def imageTag = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    withCredentials([
+                        file(
+                            credentialsId: 'travel-plan-env',
+                            variable: 'PROD_ENV_FILE'
+                        )
+                    ]) {
+                        sh """
+                            set -euo pipefail
+
+                            echo "Preparing production deployment..."
+
+                            # Tag the images built by the Docker Build stage.
+                            docker tag travel-plan-eureka:${imageTag} travel-plan-eureka:prod
+                            docker tag travel-plan-users:${imageTag} travel-plan-users:prod
+                            docker tag travel-plan-travel:${imageTag} travel-plan-travel:prod
+                            docker tag travel-plan-payment:${imageTag} travel-plan-payment:prod
+                            docker tag travel-plan-api-gateway:${imageTag} travel-plan-api-gateway:prod
+                            docker tag travel-plan-frontend:${imageTag} travel-plan-frontend:prod
+
+                            # Install production environment file securely.
+                            install -m 600 "\$PROD_ENV_FILE" .env
+
+                            echo "Running Ansible deployment..."
+                        """
+
+                        dir('ci/ansible') {
+                            sh '''
+                                set -euo pipefail
+                                ansible-playbook \
+                                    -i inventory/hosts.ini \
+                                    playbooks/deploy.yml
+                            '''
+                        }
+                    }
+                }
+            }
+        }
     }
 
     post {

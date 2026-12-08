@@ -1,3 +1,5 @@
+name: travel-plan
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -26,7 +28,11 @@ services:
     environment:
       NEO4J_AUTH: "${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
     healthcheck:
-      test: ["CMD-SHELL", "cypher-shell -u \"$${NEO4J_AUTH%%/*}\" -p \"$${NEO4J_AUTH#*/}\" 'RETURN 1;' >/dev/null || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          'cypher-shell -u "$${NEO4J_AUTH%%/*}" -p "$${NEO4J_AUTH#*/}" ''RETURN 1;'' >/dev/null || exit 1',
+        ]
       interval: 10s
       timeout: 10s
       retries: 12
