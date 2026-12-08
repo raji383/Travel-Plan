@@ -157,6 +157,7 @@ pipeline {
             }
         }
         // CD
+
         stage('Docker Build') {
             when {
                 anyOf {
@@ -167,31 +168,50 @@ pipeline {
             steps {
                 script {
                     def imageTag = sh(
-                script: 'git rev-parse --short=12 HEAD',
-                returnStdout: true
-            ).trim()
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                            ).trim()
 
-                    def images = [
-                [name: 'travel-plan-eureka', context: 'backend/eureka'],
-                [name: 'travel-plan-users', context: 'backend/users'],
-                [name: 'travel-plan-travel', context: 'backend/Travel'],
-                [name: 'travel-plan-payment', context: 'backend/Payment'],
-                [name: 'travel-plan-api-gateway', context: 'backend/api-gateway'],
-                [name: 'travel-plan-frontend', context: 'frontend']
-            ]
+                    withCredentials([
+                        file(credentialsId: 'cert.pem', variable: 'FRONTEND_CERT'),
+                        file(credentialsId: 'key.pem', variable: 'FRONTEND_KEY'),
+                        file(credentialsId: 'gateway', variable: 'GATEWAY_KEYSTORE')
+                    ]) {
+                        sh '''
+                    mkdir -p frontend/certs
 
-                    images.each { img ->
-                        echo "Building ${img.name}:${imageTag}"
+                    install -m 644 "$FRONTEND_CERT" \
+                        frontend/certs/localhost.crt
 
-                        sh """
-                    docker build \
-                        -f ${img.context}/Dockerfile \
-                        -t ${img.name}:${imageTag} \
-                        ${img.context}
-                """
+                    install -m 640 "$FRONTEND_KEY" \
+                        frontend/certs/localhost.key
+
+                    install -m 640 "$GATEWAY_KEYSTORE" \
+                        backend/api-gateway/src/main/resources/gateway-keystore.p12
+                '''
+
+                        def images = [
+                    [name: 'travel-plan-eureka', context: 'backend/eureka'],
+                    [name: 'travel-plan-users', context: 'backend/users'],
+                    [name: 'travel-plan-travel', context: 'backend/Travel'],
+                    [name: 'travel-plan-payment', context: 'backend/Payment'],
+                    [name: 'travel-plan-api-gateway', context: 'backend/api-gateway'],
+                    [name: 'travel-plan-frontend', context: 'frontend']
+                ]
+
+                        images.each { img ->
+                            echo "Building ${img.name}:${imageTag}"
+
+                            sh """
+                        docker build \
+                            -f ${img.context}/Dockerfile \
+                            -t ${img.name}:${imageTag} \
+                            ${img.context}
+                    """
+                        }
+
+                        echo "All Docker images built with tag: ${imageTag}"
                     }
-
-                    echo "All Docker images built with tag: ${imageTag}"
                 }
             }
         }
