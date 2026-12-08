@@ -12,6 +12,14 @@ def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
 pipeline {
     agent any
 
+    parameters {
+        choice(
+            name: 'ACTION',
+            choices: ['DEPLOY', 'ROLLBACK'],
+            description: 'Choose deployment operation'
+        )
+    }
+
     options {
         disableConcurrentBuilds()
         timestamps()
@@ -23,9 +31,14 @@ pipeline {
         // CI
         stage('Build') {
             when {
-                anyOf {
-                    branch 'main'
-                    branch 'Ansible'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                    }
+                    expression {
+                        params.ACTION == 'DEPLOY'
+                    }
                 }
             }
             steps {
@@ -47,9 +60,14 @@ pipeline {
 
         stage('Test') {
             when {
-                anyOf {
-                    branch 'main'
-                    branch 'Ansible'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                    }
+                    expression {
+                        params.ACTION == 'DEPLOY'
+                    }
                 }
             }
             steps {
@@ -83,9 +101,14 @@ pipeline {
 
         stage('SonarQube') {
             when {
-                anyOf {
-                    branch 'main'
-                    branch 'Ansible'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                    }
+                    expression {
+                        params.ACTION == 'DEPLOY'
+                    }
                 }
             }
             steps {
@@ -160,9 +183,14 @@ pipeline {
 
         stage('Docker Build') {
             when {
-                anyOf {
-                    branch 'main'
-                    branch 'Ansible'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                    }
+                    expression {
+                        params.ACTION == 'DEPLOY'
+                    }
                 }
             }
             steps {
@@ -218,49 +246,354 @@ pipeline {
 
         stage('Ansible Deploy') {
             when {
-                branch 'Ansible'
+                allOf {
+                    branch 'Ansible'
+                    expression {
+                        params.ACTION == 'DEPLOY'
+                    }
+                }
             }
             steps {
                 script {
                     def imageTag = sh(
-                        script: 'git rev-parse --short=12 HEAD',
-                        returnStdout: true
-                    ).trim()
+                script: 'git rev-parse --short=12 HEAD',
+                returnStdout: true
+            ).trim()
+
+                    def releaseDir = '/var/jenkins_home/travel-plan-releases'
+
+                    // Read the currently deployed release.
+                    def currentTag = sh(
+                script: """
+                    set -euo pipefail
+                    test -s "${releaseDir}/current.txt"
+                    cat "${releaseDir}/current.txt"
+                """,
+                returnStdout: true
+            ).trim()
+
+                    // Validate the current release.
+                    if (!(currentTag ==~ /[0-9a-f]{12}/)) {
+                        error("Invalid current production release tag: ${currentTag}")
+                    }
+
+                    def historyStatus = sh(
+                script: """
+                    grep -Fxq '${currentTag}' '${releaseDir}/history.txt'
+                """,
+                returnStatus: true
+            )
+
+                    if (historyStatus != 0) {
+                        error("Current release ${currentTag} is missing from release history.")
+                    }
+
+                    // Verify all old and new images before changing production tags.
+                    sh """
+                set -euo pipefail
+
+                for service in eureka users travel payment api-gateway frontend; do
+                    docker image inspect travel-plan-\$service:${imageTag} >/dev/null
+                    docker image inspect travel-plan-\$service:${currentTag} >/dev/null
+                done
+
+                echo "All new and recovery images are available."
+            """
 
                     withCredentials([
-                        file(
-                            credentialsId: 'travel-plan-env',
-                            variable: 'PROD_ENV_FILE'
-                        )
-                    ]) {
-                        sh """
+                file(
+                    credentialsId: 'travel-plan-env',
+                    variable: 'PROD_ENV_FILE'
+                )
+            ]) {
+                        // Install production environment file securely.
+                        sh '''
+                    set -euo pipefail
+                    install -m 600 "$PROD_ENV_FILE" .env
+                '''
+
+                        try {
+                            echo "Deploying release: ${imageTag}"
+
+                            // Apply new production image tags.
+                            sh """
+                        set -euo pipefail
+
+                        for service in eureka users travel payment api-gateway frontend; do
+                            docker tag travel-plan-\$service:${imageTag} travel-plan-\$service:prod
+                        done
+                    """
+
+                            // Deploy using Ansible.
+                            dir('ci/ansible') {
+                                sh '''
+                            set -euo pipefail
+                            ansible-playbook \
+                                -i inventory/hosts.ini \
+                                playbooks/deploy.yml
+                        '''
+                            }
+
+                            // Record the release only after successful deployment.
+                            sh """
+                        set -euo pipefail
+
+                        RELEASE_DIR="${releaseDir}"
+                        RELEASE_TAG="${imageTag}"
+
+                        umask 077
+                        mkdir -p "\$RELEASE_DIR"
+                        touch "\$RELEASE_DIR/history.txt"
+
+                        if ! grep -Fxq "\$RELEASE_TAG" "\$RELEASE_DIR/history.txt"; then
+                            printf '%s\\n' "\$RELEASE_TAG" >> "\$RELEASE_DIR/history.txt"
+                        fi
+
+                        printf '%s\\n' "\$RELEASE_TAG" > "\$RELEASE_DIR/current.txt.tmp"
+                        mv -f "\$RELEASE_DIR/current.txt.tmp" "\$RELEASE_DIR/current.txt"
+
+                        chmod 700 "\$RELEASE_DIR"
+                        chmod 600 "\$RELEASE_DIR/history.txt" "\$RELEASE_DIR/current.txt"
+
+                        echo "Production release recorded: \$RELEASE_TAG"
+                    """
+                } catch (Exception deployError) {
+                            echo "Deployment failed. Recovering previous release: ${currentTag}"
+
+                            try {
+                                // Restore previous production image tags.
+                                sh """
                             set -euo pipefail
 
-                            echo "Preparing production deployment..."
-
-                            # Tag the images built by the Docker Build stage.
-                            docker tag travel-plan-eureka:${imageTag} travel-plan-eureka:prod
-                            docker tag travel-plan-users:${imageTag} travel-plan-users:prod
-                            docker tag travel-plan-travel:${imageTag} travel-plan-travel:prod
-                            docker tag travel-plan-payment:${imageTag} travel-plan-payment:prod
-                            docker tag travel-plan-api-gateway:${imageTag} travel-plan-api-gateway:prod
-                            docker tag travel-plan-frontend:${imageTag} travel-plan-frontend:prod
-
-                            # Install production environment file securely.
-                            install -m 600 "\$PROD_ENV_FILE" .env
-
-                            echo "Running Ansible deployment..."
+                            for service in eureka users travel payment api-gateway frontend; do
+                                docker tag travel-plan-\$service:${currentTag} travel-plan-\$service:prod
+                            done
                         """
 
-                        dir('ci/ansible') {
-                            sh '''
+                                // Redeploy the previous release.
+                                dir('ci/ansible') {
+                                    sh '''
                                 set -euo pipefail
                                 ansible-playbook \
                                     -i inventory/hosts.ini \
                                     playbooks/deploy.yml
                             '''
+                                }
+
+                                // Ensure current.txt still points to the recovered release.
+                                sh """
+                            set -euo pipefail
+
+                            printf '%s\\n' '${currentTag}' > '${releaseDir}/current.txt.tmp'
+                            mv -f '${releaseDir}/current.txt.tmp' '${releaseDir}/current.txt'
+
+                            chmod 600 '${releaseDir}/current.txt'
+                        """
+                    } catch (Exception recoveryError) {
+                                error(
+                            'CRITICAL: Deployment failed and automatic recovery ' +
+                            "to ${currentTag} also failed. Manual production recovery is required. " +
+                            "Recovery error: ${recoveryError.message}"
+                        )
+                            }
+
+                            error(
+                        "Deployment of ${imageTag} failed, but recovery to " +
+                        "${currentTag} succeeded. Original error: ${deployError.message}"
+                    )
                         }
                     }
+                }
+            }
+        }
+
+        stage('Rollback') {
+            when {
+                allOf {
+                    branch 'Ansible'
+                    expression {
+                        params.ACTION == 'ROLLBACK'
+                    }
+                }
+            }
+
+            steps {
+                script {
+                    def releaseDir = '/var/jenkins_home/travel-plan-releases'
+
+                    def images = [
+                'travel-plan-eureka',
+                'travel-plan-users',
+                'travel-plan-travel',
+                'travel-plan-payment',
+                'travel-plan-api-gateway',
+                'travel-plan-frontend'
+            ]
+
+                    // Read and validate the current production release.
+                    sh """
+                set -euo pipefail
+                test -s '${releaseDir}/current.txt'
+                test -s '${releaseDir}/history.txt'
+            """
+
+                    def currentTag = sh(
+                script: "cat '${releaseDir}/current.txt'",
+                returnStdout: true
+            ).trim()
+
+                    def historyText = sh(
+                script: "cat '${releaseDir}/history.txt'",
+                returnStdout: true
+            )
+
+                    if (!(currentTag ==~ /[0-9a-f]{12}/)) {
+                        error("Invalid current production release tag: ${currentTag}")
+                    }
+
+                    def knownReleases = historyText
+                .readLines()
+                .collect { it.trim() }
+                .findAll { it ==~ /[0-9a-f]{12}/ }
+                .unique()
+
+                    if (!knownReleases.contains(currentTag)) {
+                        error('Current release is missing from release history.')
+                    }
+
+                    def rollbackChoices = knownReleases.findAll {
+                        it != currentTag
+                    }
+
+                    if (rollbackChoices.isEmpty()) {
+                        error('No previous successful production release is available.')
+                    }
+
+                    // Select the release to restore.
+                    def selectedTag = input(
+                message: "Current release: ${currentTag}. Select a previous release.",
+                ok: 'Continue',
+                parameters: [
+                    choice(
+                        name: 'RELEASE_TAG',
+                        choices: rollbackChoices.join('\n'),
+                        description: 'Previous successful production releases'
+                    )
+                ]
+            ).toString().trim()
+
+                    if (!rollbackChoices.contains(selectedTag)) {
+                        error('Selected release is not in the trusted release history.')
+                    }
+
+                    // Explicit confirmation.
+                    def confirmed = input(
+                message: "Confirm rollback to ${selectedTag}?",
+                ok: 'Confirm',
+                parameters: [
+                    booleanParam(
+                        name: 'CONFIRM_ROLLBACK',
+                        defaultValue: false,
+                        description: 'Confirm production application rollback.'
+                    )
+                ]
+            )
+
+                    if (confirmed != true) {
+                        error('Rollback cancelled by user.')
+                    }
+
+                    // Verify both target and recovery images before changing production.
+                    images.each { imageName ->
+                        sh """
+                    set -euo pipefail
+                    docker image inspect '${imageName}:${selectedTag}' >/dev/null
+                    docker image inspect '${imageName}:${currentTag}' >/dev/null
+                """
+                    }
+
+                    // Prepare the production environment.
+                    withCredentials([
+                file(
+                    credentialsId: 'travel-plan-env',
+                    variable: 'PROD_ENV_FILE'
+                )
+            ]) {
+                        sh '''
+                    set -euo pipefail
+                    install -m 600 "$PROD_ENV_FILE" .env
+                '''
+
+                        try {
+                            // Apply the selected release.
+                            images.each { imageName ->
+                                sh """
+                                    set -euo pipefail
+                                    docker tag '${imageName}:${selectedTag}' '${imageName}:prod'
+                                """
+                            }
+
+                            // Deploy the selected release.
+                            dir('ci/ansible') {
+                                sh '''
+                                    set -euo pipefail
+                                    ansible-playbook \
+                                        -i inventory/hosts.ini \
+                                        playbooks/deploy.yml
+                                '''
+                            }
+                        } catch (Exception rollbackError) {
+                            echo "Rollback deployment failed. Attempting recovery to ${currentTag}..."
+
+                            try {
+                                // Restore the original production image tags.
+                                images.each { imageName ->
+                                    sh """
+                                        set -euo pipefail
+                                        docker tag '${imageName}:${currentTag}' '${imageName}:prod'
+                                    """
+                                }
+
+                                // Redeploy the original production release.
+                                dir('ci/ansible') {
+                                    sh '''
+                                        set -euo pipefail
+                                        ansible-playbook \
+                                            -i inventory/hosts.ini \
+                                            playbooks/deploy.yml
+                                    '''
+                                }
+                            } catch (Exception recoveryError) {
+                                error(
+                                    'CRITICAL: Rollback and recovery both failed. ' +
+                                    'Production may be partially deployed. ' +
+                                    'Manual intervention is required. ' +
+                                    "Original release: ${currentTag}. " +
+                                    "Selected release: ${selectedTag}. " +
+                                    "Recovery error: ${recoveryError.message}"
+                                )
+                            }
+
+                            error(
+                                "Rollback failed, but recovery to ${currentTag} succeeded. " +
+                                "Original error: ${rollbackError.message}"
+                            )
+                        }
+                    }
+
+                    // Update the current release only after successful rollback.
+                    sh """
+                set -euo pipefail
+
+                RELEASE_DIR='${releaseDir}'
+                printf '%s\\n' '${selectedTag}' > "\$RELEASE_DIR/current.txt.tmp"
+                mv -f "\$RELEASE_DIR/current.txt.tmp" "\$RELEASE_DIR/current.txt"
+
+                chmod 700 "\$RELEASE_DIR"
+                chmod 600 "\$RELEASE_DIR/history.txt" "\$RELEASE_DIR/current.txt"
+
+                echo "Rollback completed successfully: ${selectedTag}"
+            """
                 }
             }
         }

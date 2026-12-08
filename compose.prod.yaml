@@ -44,9 +44,6 @@ services:
       - travel-network
 
   eureka:
-    build:
-      context: ./backend/eureka
-      dockerfile: Dockerfile
     image: travel-plan-eureka:prod
     restart: unless-stopped
     environment:
@@ -55,9 +52,6 @@ services:
       - travel-network
 
   users:
-    build:
-      context: ./backend/users
-      dockerfile: Dockerfile
     image: travel-plan-users:prod
     restart: unless-stopped
     environment:
@@ -78,9 +72,6 @@ services:
       - travel-network
 
   travel:
-    build:
-      context: ./backend/Travel
-      dockerfile: Dockerfile
     image: travel-plan-travel:prod
     restart: unless-stopped
     environment:
@@ -101,9 +92,6 @@ services:
       - travel-network
 
   payment:
-    build:
-      context: ./backend/Payment
-      dockerfile: Dockerfile
     image: travel-plan-payment:prod
     restart: unless-stopped
     environment:
@@ -121,9 +109,6 @@ services:
       - travel-network
 
   api-gateway:
-    build:
-      context: ./backend/api-gateway
-      dockerfile: Dockerfile
     image: travel-plan-api-gateway:prod
     restart: unless-stopped
     environment:
@@ -145,9 +130,6 @@ services:
       - travel-network
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
     image: travel-plan-frontend:prod
     restart: unless-stopped
     ports:

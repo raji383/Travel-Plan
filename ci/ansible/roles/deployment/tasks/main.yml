@@ -41,7 +41,12 @@
 - name: Verify Neo4j databases are online
   ansible.builtin.shell: |
     set -euo pipefail
-    auth="$(docker inspect --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}' travel-plan-neo4j-1 \
+    container_id="$(docker compose -f compose.prod.yaml ps -q neo4j)"
+    if [[ -z "$container_id" ]]; then
+      echo "Neo4j container ID is empty." >&2
+      exit 1
+    fi
+    auth="$(docker inspect --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}' "$container_id" \
       | sed -n 's/^NEO4J_AUTH=//p')"
     username="${auth%%/*}"
     password="${auth#*/}"
