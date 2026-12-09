@@ -15,10 +15,19 @@ class SecurityConfigTest {
 
     @Test
     void allowsUnauthenticatedLoginPostWithoutCsrfToken() {
+        assertUnauthenticatedRequestIsAllowed(MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/auth/login")));
+    }
+
+    @Test
+    void allowsUnauthenticatedActuatorHealthProbe() {
+        assertUnauthenticatedRequestIsAllowed(MockServerWebExchange.from(
+                MockServerHttpRequest.get("/actuator/health/readiness")));
+    }
+
+    private void assertUnauthenticatedRequestIsAllowed(MockServerWebExchange exchange) {
         SecurityWebFilterChain securityChain = new SecurityConfig()
                 .securityWebFilterChain(ServerHttpSecurity.http());
-        MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.post("/api/auth/login"));
 
         WebHandler handler = request -> {
             request.getResponse().setStatusCode(HttpStatus.NO_CONTENT);

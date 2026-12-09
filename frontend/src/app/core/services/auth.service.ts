@@ -12,11 +12,8 @@ import { AuthResponse, LoginRequest } from '../../shared/models/auth';
 export class AuthService {
 
     private readonly apiUrl = `${environment.apiUrl}/api/auth`;
-    private readonly platformId = inject(PLATFORM_ID);
 
-    private get tokenStorage(): Storage | null {
-        return isPlatformBrowser(this.platformId) ? localStorage : null;
-    }
+
 
     constructor(private http: HttpClient) { }
 
@@ -26,19 +23,21 @@ export class AuthService {
             credentials
         ).pipe(
             tap(response => {
+              console.log("11111111111111111111111111111111111111111111111111111",response);
+
                 if (response.token) {
-                    this.tokenStorage?.setItem('jwtToken', response.token);
+                    localStorage.setItem("jwtToken",response.token)
                 }
             })
         );
     }
 
     logout(): void {
-        this.tokenStorage?.removeItem('jwtToken');
+        localStorage.removeItem('jwtToken');
     }
 
     getToken(): string | null {
-        return this.tokenStorage?.getItem('jwtToken') ?? null;
+        return localStorage.getItem('jwtToken') ?? null;
     }
 
     isAuthenticated(): boolean {
