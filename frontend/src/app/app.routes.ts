@@ -25,7 +25,6 @@ export const routes: Routes = [
                 canActivate: [authGuard],
                 data: { canEdit: false, backUrl: '/dashboard/travels' },
             },
-            // { path: 'home', component: Home, canActivate: [authGuard] },
             {
                 path: 'dashboard',
                 component: Dashboard,

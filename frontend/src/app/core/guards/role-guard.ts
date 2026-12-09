@@ -27,13 +27,12 @@ export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
         return true;
       }
       notifications.show('You do not have permission to view this page.');
-      router.navigate(['/']);
+      router.navigate(['/login']);
       return false;
 
     } catch (error) {
       notifications.show('Your session is invalid. Please sign in again.');
-      localStorage.removeItem('jwtToken');
-
+      localStorage.removeItem('jwtToken')
       router.navigate(['/login']);
       return false;
     }
