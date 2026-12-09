@@ -27,7 +27,6 @@ import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -66,7 +65,6 @@ public class TravelController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TravelResponse> create(@Valid @RequestBody CreateTravelRequest request,
             Principal principal) {
         TravelResponse created = travelService.create(request, principal.getName());
@@ -75,7 +73,6 @@ public class TravelController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
             Principal principal, @PathVariable String id) {
 
@@ -83,20 +80,17 @@ public class TravelController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
         return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
     }
 
     @PatchMapping("/{id}/discount")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
             @RequestBody @Valid UpdateDiscountRequest request) {
         return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
             @RequestBody @Valid ChangeTravelStatusRequest request) {
         travelService.changeStatus(id, principal.getName(), request.status());
@@ -104,7 +98,6 @@ public class TravelController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> deleteTravel(Principal principal, @PathVariable UUID id) {
         travelService.deleteTravel(id, principal.getName());
         return ResponseEntity.ok().body("Travel deleted successfully");

@@ -23,8 +23,11 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123/unknown"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
@@ -90,6 +93,41 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.PAYMENT_GATEWAY_DELETE),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/payment-gateway/123"));
+    }
+
+    @Test
+    void mapsTravelCollectionAndResourcePrivileges() {
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/travels"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/travels"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/travels/123"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_UPDATE),
+                policy.requiredPrivilege(HttpMethod.PUT, "/api/travels/123"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_UPDATE),
+                policy.requiredPrivilege(HttpMethod.PATCH, "/api/travels/123/status"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_DELETE),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/travels/123"));
+    }
+
+    @Test
+    void mapsNestedTravelEndpointsAndCancellation() {
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/travels/destinations/popular"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/travels/123/destinations"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_UPDATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/travels/123/cancel"));
     }
 
     @Test
