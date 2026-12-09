@@ -27,8 +27,7 @@ export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
         return true;
       }
       notifications.show('You do not have permission to view this page.');
-      localStorage.removeItem('jwtToken');
-      router.navigate(['/login']);
+      router.navigate(['/']);
       return false;
 
     } catch (error) {
