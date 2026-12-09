@@ -113,6 +113,7 @@ services:
 
   api-gateway:
     image: travel-plan-api-gateway:prod
+    scale: 2
     restart: unless-stopped
     environment:
       API_GATEWAY_PORT: 8080

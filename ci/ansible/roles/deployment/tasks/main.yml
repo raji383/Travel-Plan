@@ -64,25 +64,39 @@
   changed_when: false
   no_log: true
 
-- name: Verify expected services are running
+- name: Count running containers for each production service
   ansible.builtin.command:
-    argv: [docker, compose, -f, compose.prod.yaml, ps, --status, running, -q, "{{ item }}"]
+    argv:
+      - docker
+      - compose
+      - -f
+      - compose.prod.yaml
+      - ps
+      - --status
+      - running
+      - -q
+      - "{{ item.name }}"
   args:
     chdir: "{{ project_root }}"
   loop:
-    - postgres
-    - neo4j
-    - eureka
-    - users
-    - travel
-    - payment
-    - api-gateway
-    - frontend
-  register: running_services
+    - { name: postgres, expected: 1 }
+    - { name: neo4j, expected: 1 }
+    - { name: eureka, expected: 1 }
+    - { name: users, expected: 2 }
+    - { name: travel, expected: 2 }
+    - { name: payment, expected: 2 }
+    - { name: api-gateway, expected: 2 }
+    - { name: frontend, expected: 1 }
+  register: running_service_counts
   changed_when: false
 
-- name: Require every expected service
+- name: Require exact production instance counts
   ansible.builtin.assert:
     that:
-      - running_services.results | map(attribute='stdout') | map('trim') | min | length > 0
-    fail_msg: "One or more expected production services are not running."
+      - item.stdout_lines | length == item.item.expected
+    fail_msg: >-
+      {{ item.item.name }} requires {{ item.item.expected }} running
+      container(s), but found {{ item.stdout_lines | length }}.
+  loop: "{{ running_service_counts.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
