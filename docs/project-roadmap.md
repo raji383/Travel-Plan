@@ -223,10 +223,10 @@
 - [x] Project roadmap document exists (`docs/project-roadmap.md`), but its branch/status notes need updating to reflect the current `Ansible` branch.
 - [x] Evaluation checklist document exists (`docs/todo.md`).
 - [x] User service documentation exists (`docs/user-service.md`).
-- [ ] Write a complete root README with prerequisites, environment setup, startup, shutdown, test, and troubleshooting commands; the current root `readme.md` is empty.
+- [x] Write a complete root README with prerequisites, environment setup, startup, shutdown, test, and troubleshooting commands.
 - [ ] Document PostgreSQL schemas, Neo4j graph model, migrations, and ownership boundaries.
 - [~] API example material exists (`docs/testTravel.json` and source DTOs), but complete API documentation with request/response examples is still needed.
-- [~] Ansible operations are documented in `ci/ansible/README.md`; document the complete Docker, Jenkins, and SonarQube setup and how they fit together.
+- [~] Ansible operations are documented and Docker/Jenkins/SonarQube setup is described in the documentation index and deployment guide.
 - [~] Deployment, backup, restore, and rollback procedures are partly documented in `ci/ansible/README.md`; update them after successful runtime backup/restore tests.
 - [ ] Use Pull Requests for all changes and retain evidence of review.
 - [ ] Require at least one review before merging.
