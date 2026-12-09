@@ -42,16 +42,9 @@ pipeline {
             steps {
                 script {
                     backendServices.each { service ->
-                        dir("backend/${service}") {
-                            sh 'chmod +x mvnw'
-                            sh './mvnw --batch-mode --no-transfer-progress clean package -DskipTests'
-                        }
+                        sh "ci/jenkins/scripts/build-backend.sh '${service}'"
                     }
-
-                    dir('frontend') {
-                        sh 'npm ci'
-                        sh 'npm run build'
-                    }
+                    sh 'ci/jenkins/scripts/build-frontend.sh'
                 }
             }
         }
@@ -70,14 +63,9 @@ pipeline {
             steps {
                 script {
                     backendServices.each { service ->
-                        dir("backend/${service}") {
-                            sh './mvnw --batch-mode --no-transfer-progress verify'
-                        }
+                        sh "ci/jenkins/scripts/test-backend.sh '${service}'"
                     }
-
-                    dir('frontend') {
-                        sh 'npm test -- --watch=false --coverage --coverage-reporters=lcov --coverage-reporters=text'
-                    }
+                    sh 'ci/jenkins/scripts/test-frontend.sh'
                 }
             }
             post {
@@ -110,21 +98,7 @@ pipeline {
                     backendServices.each { service ->
                         dir("backend/${service}") {
                             withSonarQubeEnv(sonarServer) {
-                                sh """#!/usr/bin/env bash
-set -euo pipefail
-
-echo 'Analyzing backend service: ${service}'
-test -f target/site/jacoco/jacoco.xml
-ls target/surefire-reports
-
-./mvnw --batch-mode --no-transfer-progress \\
-    ${sonarMaven}:sonar \\
-    -Dsonar.projectKey=${sonarProjectPrefix}-${service.toLowerCase()} \\
-    -Dsonar.projectName=${sonarProjectPrefix}-${service.toLowerCase()} \\
-    -Dsonar.host.url=\$SONAR_HOST_URL \\
-    -Dsonar.token=\$SONAR_AUTH_TOKEN \\
-    -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-"""
+                                sh "../../ci/jenkins/scripts/sonar-backend.sh '${service}' '${sonarMaven}' '${sonarProjectPrefix}'"
                             }
 
                             echo "Waiting for Quality Gate: ${service}"
@@ -136,21 +110,7 @@ ls target/surefire-reports
 
                     dir('frontend') {
                         withSonarQubeEnv(sonarServer) {
-                            sh """#!/usr/bin/env bash
-set -euo pipefail
-
-test -f ${frontendLcovPath}
-npx --yes @sonar/scan@4.3.8 \\
-    -Dsonar.host.url=\$SONAR_HOST_URL \\
-    -Dsonar.projectKey=${frontendSonarProjectKey} \\
-    -Dsonar.projectName=${frontendSonarProjectKey} \\
-    -Dsonar.sources=src \\
-    -Dsonar.tests=src \\
-    -Dsonar.test.inclusions='**/*.spec.ts,**/*.test.ts' \\
-    -Dsonar.coverage.exclusions='**/*.spec.ts,**/*.test.ts' \\
-    -Dsonar.token=\$SONAR_AUTH_TOKEN \\
-    -Dsonar.javascript.lcov.reportPaths=${frontendLcovPath}
-"""
+                            sh "../ci/jenkins/scripts/sonar-frontend.sh '${frontendLcovPath}' '${frontendSonarProjectKey}'"
                         }
 
                         echo 'Waiting for Frontend Quality Gate'
@@ -173,7 +133,7 @@ npx --yes @sonar/scan@4.3.8 \\
             steps {
                 script {
                     def imageTag = sh(
-                        script: 'git rev-parse --short=12 HEAD',
+                        script: 'ci/jenkins/scripts/get-image-tag.sh',
                         returnStdout: true
                     ).trim()
 
@@ -182,18 +142,7 @@ npx --yes @sonar/scan@4.3.8 \\
                         file(credentialsId: 'key.pem', variable: 'FRONTEND_KEY'),
                         file(credentialsId: 'gateway', variable: 'GATEWAY_KEYSTORE')
                     ]) {
-                        sh '''#!/usr/bin/env bash
-set -euo pipefail
-
-mkdir -p frontend/certs
-install -m 644 "$FRONTEND_CERT" frontend/certs/localhost.crt
-install -m 640 "$FRONTEND_KEY" frontend/certs/localhost.key
-install -m 640 "$GATEWAY_KEYSTORE" backend/api-gateway/src/main/resources/gateway-keystore.p12
-
-test -s frontend/certs/localhost.crt
-test -s frontend/certs/localhost.key
-test -s backend/api-gateway/src/main/resources/gateway-keystore.p12
-'''
+                        sh 'ci/jenkins/scripts/prepare-docker-secrets.sh'
 
                         def images = [
                             [name: 'travel-plan-eureka', context: 'backend/eureka'],
@@ -206,30 +155,12 @@ test -s backend/api-gateway/src/main/resources/gateway-keystore.p12
 
                         images.each { img ->
                             echo "Building ${img.name}:${imageTag}"
-                            sh """#!/usr/bin/env bash
-set -euo pipefail
-docker build -f '${img.context}/Dockerfile' -t '${img.name}:${imageTag}' '${img.context}'
-"""
+                            sh "ci/jenkins/scripts/build-docker-image.sh '${img.name}' '${img.context}' '${imageTag}'"
                         }
 
                         def safeJobName = env.JOB_NAME.replaceAll(/[^A-Za-z0-9_.-]/, '-')
                         def nginxTestContainer = "frontend-nginx-test-${safeJobName}-${env.BUILD_NUMBER}"
-
-                        sh """#!/usr/bin/env bash
-set -euo pipefail
-trap 'docker rm -f "${nginxTestContainer}" >/dev/null 2>&1 || true' EXIT
-
-docker create \\
-    --name '${nginxTestContainer}' \\
-    --entrypoint /bin/sh \\
-    'travel-plan-frontend:${imageTag}' \\
-    -c 'mkdir -p /etc/nginx/certs && cp /tmp/certs/* /etc/nginx/certs/ && nginx -t' \\
-    >/dev/null
-
-docker cp frontend/certs '${nginxTestContainer}:/tmp/'
-docker start '${nginxTestContainer}' >/dev/null
-test "\$(docker wait '${nginxTestContainer}')" -eq 0
-"""
+                        sh "ci/jenkins/scripts/validate-nginx-image.sh '${imageTag}' '${nginxTestContainer}'"
 
                         echo "All Docker images built and frontend Nginx configuration validated with tag: ${imageTag}"
                     }
@@ -248,16 +179,12 @@ test "\$(docker wait '${nginxTestContainer}')" -eq 0
             steps {
                 script {
                     def imageTag = sh(
-                        script: 'git rev-parse --short=12 HEAD',
+                        script: 'ci/jenkins/scripts/get-image-tag.sh',
                         returnStdout: true
                     ).trim()
 
                     def currentTag = sh(
-                        script: """#!/usr/bin/env bash
-set -euo pipefail
-test -s '${releaseDir}/current.txt'
-cat '${releaseDir}/current.txt'
-""",
+                        script: "ci/jenkins/scripts/read-current-release.sh '${releaseDir}'",
                         returnStdout: true
                     ).trim()
 
@@ -265,91 +192,28 @@ cat '${releaseDir}/current.txt'
                         error("Invalid current production release tag: ${currentTag}")
                     }
 
-                    def historyStatus = sh(
-                        script: """#!/usr/bin/env bash
-set -euo pipefail
-grep -Fxq '${currentTag}' '${releaseDir}/history.txt'
-""",
-                        returnStatus: true
-                    )
-
-                    if (historyStatus != 0) {
-                        error("Current release ${currentTag} is missing from release history.")
-                    }
-
-                    sh """#!/usr/bin/env bash
-set -euo pipefail
-for service in ${deployServices.join(' ')}; do
-    docker image inspect "travel-plan-\$service:${imageTag}" >/dev/null
-    docker image inspect "travel-plan-\$service:${currentTag}" >/dev/null
-done
-echo 'All new and recovery images are available.'
-"""
+                    sh "ci/jenkins/scripts/inspect-images.sh '${imageTag}' ${deployServices.join(' ')}"
+                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
+                    echo 'All new and recovery images are available.'
 
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
                     ]) {
-                        sh '''#!/usr/bin/env bash
-set -euo pipefail
-install -m 600 "$PROD_ENV_FILE" .env
-docker compose -f compose.prod.yaml config --quiet
-'''
+                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
 
                         try {
                             echo "Deploying release: ${imageTag}"
-
-                            sh """#!/usr/bin/env bash
-set -euo pipefail
-for service in ${deployServices.join(' ')}; do
-    docker tag "travel-plan-\$service:${imageTag}" "travel-plan-\$service:prod"
-done
-"""
-
-                            dir('ci/ansible') {
-                                sh '''#!/usr/bin/env bash
-set -euo pipefail
-ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
-'''
-                            }
-
-                            sh """#!/usr/bin/env bash
-set -euo pipefail
-umask 077
-mkdir -p '${releaseDir}'
-touch '${releaseDir}/history.txt'
-if ! grep -Fxq '${imageTag}' '${releaseDir}/history.txt'; then
-    printf '%s\\n' '${imageTag}' >> '${releaseDir}/history.txt'
-fi
-printf '%s\\n' '${imageTag}' > '${releaseDir}/current.txt.tmp'
-mv -f '${releaseDir}/current.txt.tmp' '${releaseDir}/current.txt'
-chmod 700 '${releaseDir}'
-chmod 600 '${releaseDir}/history.txt' '${releaseDir}/current.txt'
-echo 'Production release recorded: ${imageTag}'
-"""
+                            sh "ci/jenkins/scripts/tag-images.sh '${imageTag}' prod ${deployServices.join(' ')}"
+                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                            sh "ci/jenkins/scripts/record-release.sh deploy '${releaseDir}' '${imageTag}'"
+                            echo "Production release recorded: ${imageTag}"
                         } catch (Exception deployError) {
                             echo "Deployment failed. Recovering previous release: ${currentTag}"
 
                             try {
-                                sh """#!/usr/bin/env bash
-set -euo pipefail
-for service in ${deployServices.join(' ')}; do
-    docker tag "travel-plan-\$service:${currentTag}" "travel-plan-\$service:prod"
-done
-"""
-
-                                dir('ci/ansible') {
-                                    sh '''#!/usr/bin/env bash
-set -euo pipefail
-ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
-'''
-                                }
-
-                                sh """#!/usr/bin/env bash
-set -euo pipefail
-printf '%s\\n' '${currentTag}' > '${releaseDir}/current.txt.tmp'
-mv -f '${releaseDir}/current.txt.tmp' '${releaseDir}/current.txt'
-chmod 600 '${releaseDir}/current.txt'
-"""
+                                sh "ci/jenkins/scripts/tag-images.sh '${currentTag}' prod ${deployServices.join(' ')}"
+                                sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                                sh "ci/jenkins/scripts/record-release.sh rollback '${releaseDir}' '${currentTag}'"
                             } catch (Exception recoveryError) {
                                 error(
                                     'CRITICAL: Deployment failed and automatic recovery ' +
@@ -379,12 +243,7 @@ chmod 600 '${releaseDir}/current.txt'
             steps {
                 script {
                     def currentTag = sh(
-                        script: """#!/usr/bin/env bash
-set -euo pipefail
-test -s '${releaseDir}/current.txt'
-test -s '${releaseDir}/history.txt'
-cat '${releaseDir}/current.txt'
-""",
+                        script: "ci/jenkins/scripts/read-current-release.sh '${releaseDir}'",
                         returnStdout: true
                     ).trim()
 
@@ -393,7 +252,7 @@ cat '${releaseDir}/current.txt'
                     }
 
                     def historyText = sh(
-                        script: "cat '${releaseDir}/history.txt'",
+                        script: "ci/jenkins/scripts/list-releases.sh '${releaseDir}'",
                         returnStdout: true
                     )
 
@@ -444,54 +303,23 @@ cat '${releaseDir}/current.txt'
                         error('Rollback cancelled by user.')
                     }
 
-                    deployServices.each { service ->
-                        sh """#!/usr/bin/env bash
-set -euo pipefail
-docker image inspect 'travel-plan-${service}:${selectedTag}' >/dev/null
-docker image inspect 'travel-plan-${service}:${currentTag}' >/dev/null
-"""
-                    }
+                    sh "ci/jenkins/scripts/inspect-images.sh '${selectedTag}' ${deployServices.join(' ')}"
+                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
 
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
                     ]) {
-                        sh '''#!/usr/bin/env bash
-set -euo pipefail
-install -m 600 "$PROD_ENV_FILE" .env
-docker compose -f compose.prod.yaml config --quiet
-'''
+                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
 
                         try {
-                            deployServices.each { service ->
-                                sh """#!/usr/bin/env bash
-set -euo pipefail
-docker tag 'travel-plan-${service}:${selectedTag}' 'travel-plan-${service}:prod'
-"""
-                            }
-
-                            dir('ci/ansible') {
-                                sh '''#!/usr/bin/env bash
-set -euo pipefail
-ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
-'''
-                            }
+                            sh "ci/jenkins/scripts/tag-images.sh '${selectedTag}' prod ${deployServices.join(' ')}"
+                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
                         } catch (Exception rollbackError) {
                             echo "Rollback deployment failed. Attempting recovery to ${currentTag}..."
 
                             try {
-                                deployServices.each { service ->
-                                    sh """#!/usr/bin/env bash
-set -euo pipefail
-docker tag 'travel-plan-${service}:${currentTag}' 'travel-plan-${service}:prod'
-"""
-                                }
-
-                                dir('ci/ansible') {
-                                    sh '''#!/usr/bin/env bash
-set -euo pipefail
-ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
-'''
-                                }
+                                sh "ci/jenkins/scripts/tag-images.sh '${currentTag}' prod ${deployServices.join(' ')}"
+                                sh 'ci/jenkins/scripts/deploy-ansible.sh'
                             } catch (Exception recoveryError) {
                                 error(
                                     'CRITICAL: Rollback and recovery both failed. ' +
@@ -508,14 +336,8 @@ ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
                         }
                     }
 
-                    sh """#!/usr/bin/env bash
-set -euo pipefail
-printf '%s\\n' '${selectedTag}' > '${releaseDir}/current.txt.tmp'
-mv -f '${releaseDir}/current.txt.tmp' '${releaseDir}/current.txt'
-chmod 700 '${releaseDir}'
-chmod 600 '${releaseDir}/history.txt' '${releaseDir}/current.txt'
-echo 'Rollback completed successfully: ${selectedTag}'
-"""
+                    sh "ci/jenkins/scripts/record-release.sh rollback '${releaseDir}' '${selectedTag}'"
+                    echo "Rollback completed successfully: ${selectedTag}"
                 }
             }
         }
