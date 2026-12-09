@@ -1,1 +1,8 @@
 project_root: "{{ playbook_dir }}/../../.."
+app_services:
+  - frontend
+  - api-gateway
+  - payment
+  - travel
+  - users
+  - eureka

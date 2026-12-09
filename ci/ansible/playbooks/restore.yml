@@ -11,10 +11,15 @@
       prompt: "This replaces current PostgreSQL and Neo4j data. Type RESTORE followed by the timestamp to continue"
       private: false
       default: "NO"
+    - name: restore_source
+      prompt: "Restore source: normal or recovery"
+      private: false
+      default: "normal"
 
   vars:
     project_root: "{{ playbook_dir }}/../../.."
     backup_root: "{{ lookup('env', 'HOME') }}/backups/travel-plan"
+    recovery_root: "{{ lookup('env', 'HOME') }}/recovery/travel-plan"
     restore_backup_dir: "{{ backup_root }}/{{ backup_timestamp }}"
     restore_admin: "travel_restore_{{ backup_timestamp | lower | regex_replace('[^a-z0-9_]', '_') }}"
     postgres_image: postgres:17-alpine
