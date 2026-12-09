@@ -110,7 +110,19 @@
     name: "{{ postgres_test_volume }}"
     state: present
 
-- name: Start isolated PostgreSQL test container
+- name: Inspect isolated PostgreSQL test container
+  ansible.builtin.command:
+    argv: [docker, container, inspect, "{{ postgres_test_container }}"]
+  register: postgres_test_container_inspect
+  failed_when: false
+  changed_when: false
+
+- name: Start existing isolated PostgreSQL test container
+  ansible.builtin.command:
+    argv: [docker, start, "{{ postgres_test_container }}"]
+  when: postgres_test_container_inspect.rc == 0
+
+- name: Create isolated PostgreSQL test container
   ansible.builtin.command:
     argv:
       - docker
@@ -127,6 +139,7 @@
       - -v
       - "{{ postgres_test_volume }}:/var/lib/postgresql/data"
       - postgres:17-alpine
+  when: postgres_test_container_inspect.rc != 0
   no_log: true
 
 - name: Wait for isolated PostgreSQL readiness
@@ -210,31 +223,41 @@
       - postgres_test_tables.results | map(attribute='stdout') | map('int') | min > 0
     fail_msg: "Isolated PostgreSQL restore failed database, role, or table validation."
 
-- name: Remove isolated PostgreSQL test container
-  community.docker.docker_container:
-    name: "{{ postgres_test_container }}"
-    state: absent
-    force_kill: true
-
-- name: Remove isolated PostgreSQL test volume
-  community.docker.docker_volume:
-    name: "{{ postgres_test_volume }}"
-    state: absent
-
 - name: Create isolated Neo4j test volume
   community.docker.docker_volume:
     name: "{{ neo4j_test_volume }}"
     state: present
 
-- name: Permit Neo4j test container to read dumps temporarily
+- name: Create Neo4j isolated restore staging directory
+  ansible.builtin.file:
+    path: "/tmp/travel-plan-neo4j-test-{{ backup_timestamp }}/neo4j"
+    state: directory
+    mode: "0755"
+
+- name: Copy Neo4j dumps to isolated restore staging directory
   ansible.builtin.shell: |
     set -euo pipefail
-    chmod 0755 "{{ restore_backup_dir }}/neo4j"
-    chmod 0644 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+    install -m 0644 "{{ restore_backup_dir }}/neo4j/{{ item }}.dump" \
+      "/tmp/travel-plan-neo4j-test-{{ backup_timestamp }}/neo4j/{{ item }}.dump"
   args:
     executable: /bin/bash
+  loop:
+    - system
+    - neo4j
 
-- name: Start stopped Neo4j test container for dump loading
+- name: Inspect isolated Neo4j test container
+  ansible.builtin.command:
+    argv: [docker, container, inspect, "{{ neo4j_test_container }}"]
+  register: neo4j_test_container_inspect
+  failed_when: false
+  changed_when: false
+
+- name: Start existing isolated Neo4j test container
+  ansible.builtin.command:
+    argv: [docker, start, "{{ neo4j_test_container }}"]
+  when: neo4j_test_container_inspect.rc == 0
+
+- name: Create isolated Neo4j test container
   ansible.builtin.command:
     argv:
       - docker
@@ -247,6 +270,7 @@
       - -v
       - "{{ neo4j_test_volume }}:/data"
       - neo4j:5.26.33-community
+  when: neo4j_test_container_inspect.rc != 0
 
 - name: Stop Neo4j test container before loading
   ansible.builtin.command:
@@ -263,7 +287,7 @@
       - --volumes-from
       - "{{ neo4j_test_container }}"
       - --mount
-      - "type=bind,source={{ restore_backup_dir }}/neo4j,target=/backups,readonly"
+      - "type=bind,source=/tmp/travel-plan-neo4j-test-{{ backup_timestamp }}/neo4j,target=/backups,readonly"
       - --entrypoint
       - /bin/sh
       - neo4j:5.26.33-community
@@ -305,17 +329,6 @@
       - neo4j_test_database_count.stdout | length > 0
     fail_msg: "Isolated Neo4j restore could not verify both databases."
 
-- name: Remove isolated Neo4j test container
-  community.docker.docker_container:
-    name: "{{ neo4j_test_container }}"
-    state: absent
-    force_kill: true
-
-- name: Remove isolated Neo4j test volume
-  community.docker.docker_volume:
-    name: "{{ neo4j_test_volume }}"
-    state: absent
-
 - name: Restore secure Neo4j dump permissions
   ansible.builtin.shell: |
     set -euo pipefail
@@ -323,6 +336,11 @@
     chmod 0600 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
   args:
     executable: /bin/bash
+
+- name: Remove isolated Neo4j restore staging directory
+  ansible.builtin.file:
+    path: "/tmp/travel-plan-neo4j-test-{{ backup_timestamp }}"
+    state: absent
 
 - name: Stop application and database services before activation
   ansible.builtin.command:
@@ -420,13 +438,22 @@
   ansible.builtin.command:
     argv: [docker, stop, "travel-plan-neo4j-load-{{ backup_timestamp }}"]
 
-- name: Permit Neo4j container to read production restore dumps temporarily
+- name: Create Neo4j production restore staging directory
+  ansible.builtin.file:
+    path: "/tmp/travel-plan-neo4j-activate-{{ backup_timestamp }}/neo4j"
+    state: directory
+    mode: "0755"
+
+- name: Copy Neo4j dumps to production restore staging directory
   ansible.builtin.shell: |
     set -euo pipefail
-    chmod 0755 "{{ restore_backup_dir }}/neo4j"
-    chmod 0644 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
+    install -m 0644 "{{ restore_backup_dir }}/neo4j/{{ item }}.dump" \
+      "/tmp/travel-plan-neo4j-activate-{{ backup_timestamp }}/neo4j/{{ item }}.dump"
   args:
     executable: /bin/bash
+  loop:
+    - system
+    - neo4j
 
 - name: Load dumps into restored Neo4j volume
   ansible.builtin.command:
@@ -439,7 +466,7 @@
       - --volumes-from
       - "travel-plan-neo4j-load-{{ backup_timestamp }}"
       - --mount
-      - "type=bind,source={{ restore_backup_dir }}/neo4j,target=/backups,readonly"
+      - "type=bind,source=/tmp/travel-plan-neo4j-activate-{{ backup_timestamp }}/neo4j,target=/backups,readonly"
       - --entrypoint
       - /bin/sh
       - neo4j:5.26.33-community
@@ -459,6 +486,11 @@
     chmod 0600 "{{ restore_backup_dir }}/neo4j/system.dump" "{{ restore_backup_dir }}/neo4j/neo4j.dump"
   args:
     executable: /bin/bash
+
+- name: Remove production Neo4j restore staging directory
+  ansible.builtin.file:
+    path: "/tmp/travel-plan-neo4j-activate-{{ backup_timestamp }}"
+    state: absent
 
 - name: Start activated Neo4j
   ansible.builtin.command:

@@ -12,6 +12,7 @@ export const authGuard: CanActivateFn = (route, state) => {
   }
 
   notifications.show('You must be logged in to access this page.');
+  localStorage.removeItem('jwtToken');
   router.navigate(['/login']);
   return false;
 };

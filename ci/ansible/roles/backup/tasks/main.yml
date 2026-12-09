@@ -61,9 +61,10 @@
       args:
         chdir: "{{ project_root }}"
 
-    - name: Permit Neo4j dump container to write temporarily
+    - name: Create Neo4j dump staging directory
       ansible.builtin.file:
-        path: "{{ backup_dir }}/neo4j"
+        path: "/tmp/travel-plan-neo4j-backup-{{ backup_timestamp }}/neo4j"
+        state: directory
         mode: "0777"
 
     - name: Dump Neo4j system and application databases
@@ -77,7 +78,7 @@
           - --volumes-from
           - "{{ neo4j_container.stdout | trim }}"
           - --mount
-          - "type=bind,source={{ backup_dir }}/neo4j,target=/backups"
+          - "type=bind,source=/tmp/travel-plan-neo4j-backup-{{ backup_timestamp }}/neo4j,target=/backups"
           - --entrypoint
           - /bin/sh
           - neo4j:5.26.33-community
@@ -88,9 +89,11 @@
         - neo4j
 
   always:
-    - name: Restore Neo4j backup directory permissions
+    - name: Restore Neo4j backup directory ownership and permissions
       ansible.builtin.file:
         path: "{{ backup_dir }}/neo4j"
+        owner: "{{ ansible_user_uid }}"
+        group: "{{ ansible_user_gid }}"
         mode: "0700"
 
     - name: Restart PostgreSQL and Neo4j
@@ -116,6 +119,22 @@
       args:
         chdir: "{{ project_root }}"
       loop: "{{ app_services }}"
+
+- name: Copy Neo4j dumps into protected backup directory
+  ansible.builtin.shell: |
+    set -euo pipefail
+    install -m 0600 "/tmp/travel-plan-neo4j-backup-{{ backup_timestamp }}/neo4j/{{ item }}.dump" \
+      "{{ backup_dir }}/neo4j/{{ item }}.dump"
+  args:
+    executable: /bin/bash
+  loop:
+    - system
+    - neo4j
+
+- name: Remove Neo4j dump staging directory
+  ansible.builtin.file:
+    path: "/tmp/travel-plan-neo4j-backup-{{ backup_timestamp }}"
+    state: absent
 
 - name: Recheck Neo4j database readiness without exposing credentials
   ansible.builtin.shell: |

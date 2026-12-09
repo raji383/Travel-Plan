@@ -9,7 +9,7 @@ interface TokenPayload {
   exp: number;
 }
 export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
-return (route, state) => {
+  return (route, state) => {
     const router = inject(Router);
     const notifications = inject(ErrorMessage);
     const token = localStorage.getItem('jwtToken');
@@ -27,11 +27,14 @@ return (route, state) => {
         return true;
       }
       notifications.show('You do not have permission to view this page.');
-      router.navigate(['/']);
+      localStorage.removeItem('jwtToken');
+      router.navigate(['/login']);
       return false;
 
     } catch (error) {
       notifications.show('Your session is invalid. Please sign in again.');
+      localStorage.removeItem('jwtToken');
+
       router.navigate(['/login']);
       return false;
     }

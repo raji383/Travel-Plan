@@ -16,8 +16,8 @@
 - [ ] **Discuss the CI/CD pipeline setup**
   - [ ] Are there unit tests for each functionality, and are the tests running for each new PR?
   - [ ] Is the SonarQube report free from any errors or warnings that can break the CI/CD process?
-- [ ] **Detail the security measures implemented**
-  - [ ] Were comprehensive security measures like SSL/TLS, secret management, and the principle of least privilege correctly implemented?
+- [x] **Detail the security measures implemented**
+  - [x] Were comprehensive security measures like SSL/TLS, secret management, and the principle of least privilege correctly implemented?
 - [ ] **Explain the database schema for PostgreSQL and Neo4j**
   - [ ] Did the data structure in PostgreSQL and Neo4j effectively support the application's requirements?
 
