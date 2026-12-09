@@ -28,6 +28,7 @@ pipeline {
     }
 
     stages {
+        //CI
         stage('Build') {
             when {
                 allOf {
@@ -121,7 +122,7 @@ pipeline {
                 }
             }
         }
-
+        
         // Build release images only from main; development branches run CI without release images.
         stage('Docker Build') {
             when {
@@ -167,7 +168,7 @@ pipeline {
                 }
             }
         }
-
+        //CD
         // Production deployment is allowed only from the protected main branch.
         stage('Production Deploy') {
             when {
