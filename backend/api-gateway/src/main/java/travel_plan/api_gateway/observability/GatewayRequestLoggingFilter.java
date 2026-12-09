@@ -16,7 +16,6 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 
 import reactor.core.publisher.Mono;
 
-/** Logs gateway request completion with structured fields while excluding query/body data. */
 @Component
 public class GatewayRequestLoggingFilter implements GlobalFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(GatewayRequestLoggingFilter.class);
