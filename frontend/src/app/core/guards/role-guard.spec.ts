@@ -47,7 +47,7 @@ describe('roleGuard', () => {
     expect(notifications.show).toHaveBeenCalledWith(
       'You do not have permission to view this page.',
     );
-    expect(router.navigate).toHaveBeenCalledWith(['/']);
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });
 
   it('redirects to login when there is no token', () => {
