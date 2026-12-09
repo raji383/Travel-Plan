@@ -2,7 +2,7 @@
   "id": null,
   "uid": "travel-plan-overview",
   "title": "Travel-Plan Overview",
-  "description": "Logs (Loki) and metrics (Prometheus) for the Travel-Plan microservices.",
+  "description": "Use Service=All to follow a request across services. Filter request logs by HTTP method, status, log level, and minimum duration; search by request or trace ID.",
   "tags": [
     "travel-plan",
     "spring-boot",
@@ -14,9 +14,9 @@
   "version": 1,
   "editable": true,
   "graphTooltip": 1,
-  "refresh": "30s",
+  "refresh": "1m",
   "time": {
-    "from": "now-1h",
+    "from": "now-15m",
     "to": "now"
   },
   "annotations": {
@@ -51,35 +51,136 @@
       {
         "name": "service",
         "label": "Service",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "${ds_prometheus}"
-        },
-        "definition": "label_values(up, job)",
-        "query": {
-          "query": "label_values(up, job)",
-          "refId": "ServiceVariable"
-        },
+        "type": "custom",
+        "query": "api-gateway,eureka,users,travel,payment",
         "includeAll": true,
         "multi": true,
-        "refresh": 2,
-        "sort": 1,
         "hide": 0,
         "current": {
           "selected": true,
-          "text": [
-            "All"
-          ],
-          "value": [
-            "$__all"
-          ]
+          "text": "All",
+          "value": "$__all"
         },
-        "options": []
+        "options": [
+          {
+            "selected": false,
+            "text": "api-gateway",
+            "value": "api-gateway"
+          },
+          {
+            "selected": false,
+            "text": "eureka",
+            "value": "eureka"
+          },
+          {
+            "selected": false,
+            "text": "users",
+            "value": "users"
+          },
+          {
+            "selected": false,
+            "text": "travel",
+            "value": "travel"
+          },
+          {
+            "selected": false,
+            "text": "payment",
+            "value": "payment"
+          }
+        ],
+        "allValue": "api-gateway|eureka|users|travel|payment"
+      },
+      {
+        "name": "http_method",
+        "label": "Method",
+        "type": "custom",
+        "query": "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD",
+        "includeAll": true,
+        "multi": true,
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {"selected": false, "text": "GET", "value": "GET"},
+          {"selected": false, "text": "POST", "value": "POST"},
+          {"selected": false, "text": "PUT", "value": "PUT"},
+          {"selected": false, "text": "PATCH", "value": "PATCH"},
+          {"selected": false, "text": "DELETE", "value": "DELETE"},
+          {"selected": false, "text": "OPTIONS", "value": "OPTIONS"},
+          {"selected": false, "text": "HEAD", "value": "HEAD"}
+        ],
+        "allValue": ".+"
+      },
+      {
+        "name": "status_class",
+        "label": "HTTP status",
+        "type": "custom",
+        "query": "2xx : 2.., 3xx : 3.., 4xx : 4.., 5xx : 5..",
+        "includeAll": true,
+        "multi": true,
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {"selected": false, "text": "2xx", "value": "2.."},
+          {"selected": false, "text": "3xx", "value": "3.."},
+          {"selected": false, "text": "4xx", "value": "4.."},
+          {"selected": false, "text": "5xx", "value": "5.."}
+        ],
+        "allValue": ".+"
+      },
+      {
+        "name": "log_level",
+        "label": "Log level",
+        "type": "custom",
+        "query": "DEBUG,INFO,WARN,ERROR",
+        "includeAll": true,
+        "multi": true,
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {"selected": false, "text": "DEBUG", "value": "DEBUG"},
+          {"selected": false, "text": "INFO", "value": "INFO"},
+          {"selected": false, "text": "WARN", "value": "WARN"},
+          {"selected": false, "text": "ERROR", "value": "ERROR"}
+        ],
+        "allValue": ".+"
+      },
+      {
+        "name": "min_duration_ms",
+        "label": "Min duration ms",
+        "type": "custom",
+        "query": "Any : 0, >=50ms : 50, >=100ms : 100, >=250ms : 250, >=500ms : 500, >=1000ms : 1000",
+        "includeAll": false,
+        "multi": false,
+        "hide": 0,
+        "current": {
+          "selected": true,
+          "text": "Any",
+          "value": "0"
+        },
+        "options": [
+          {"selected": true, "text": "Any", "value": "0"},
+          {"selected": false, "text": ">=50ms", "value": "50"},
+          {"selected": false, "text": ">=100ms", "value": "100"},
+          {"selected": false, "text": ">=250ms", "value": "250"},
+          {"selected": false, "text": ">=500ms", "value": "500"},
+          {"selected": false, "text": ">=1000ms", "value": "1000"}
+        ]
       },
       {
         "name": "search",
-        "label": "Search logs / traceId",
+        "label": "Search request / trace ID",
         "type": "textbox",
         "query": "",
         "current": {
@@ -133,7 +234,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "count(up{job=~\"$service\"} == 1) or vector(0)",
+          "expr": "count(up{job=~\"${service:regex}\"} == 1) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -200,7 +301,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "count(up{job=~\"$service\"} == 0) or vector(0)",
+          "expr": "count(up{job=~\"${service:regex}\"} == 0) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -267,7 +368,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\"}[1m]))",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -331,7 +432,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "100 * (sum(rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\", status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\"}[5m])), 0.001)",
+          "expr": "100 * (sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\"}[5m])), 0.001)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -403,7 +504,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_sum{job=~\"$service\", uri!~\"/actuator.*\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\"}[5m])), 0.001)",
+          "expr": "sum(rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])), 0.001)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -475,7 +576,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "sum(count_over_time({service=~\"$service\"} | json | level=\"ERROR\" [$__range]))",
+          "expr": "sum(count_over_time({service=~\"${service:regex}\"} |= \"\\\"level\\\"\" | json | __error__=\"\" | level=\"ERROR\" [$__range])) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -554,7 +655,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job) (rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\"}[1m]))",
+          "expr": "sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
           "legendFormat": "{{job}}",
           "refId": "A",
           "editorMode": "code",
@@ -619,7 +720,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job) (rate(http_server_requests_seconds_sum{job=~\"$service\", uri!~\"/actuator.*\"}[5m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\"}[5m]))",
+          "expr": "sum by (job) (rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m]))",
           "legendFormat": "{{job}}",
           "refId": "A",
           "editorMode": "code",
@@ -666,8 +767,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "HTTP errors by status (4xx / 5xx)",
-      "description": "4xx = client mistakes (bad input, not authorized). 5xx = server problems.",
+      "title": "Requests by HTTP status",
+      "description": "Request rate split by service and status code. Use the HTTP status filter to focus on 2xx, 3xx, 4xx, or 5xx.",
       "gridPos": {
         "x": 0,
         "y": 14,
@@ -684,7 +785,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job, status) (rate(http_server_requests_seconds_count{job=~\"$service\", uri!~\"/actuator.*\", status=~\"[45]..\"}[1m]))",
+          "expr": "sum by (job, status) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
           "legendFormat": "{{job}} {{status}}",
           "refId": "A",
           "editorMode": "code",
@@ -749,11 +850,12 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "sum by (level) (count_over_time({service=~\"$service\"} | json | level=~\".+\" [$__interval]))",
+          "expr": "sum by (level) (count_over_time({service=~\"${service:regex}\"} |= \"\\\"level\\\"\" | json | __error__=\"\" | level=~\"${log_level:regex}\" [$__interval]))",
           "legendFormat": "{{level}}",
           "refId": "A",
           "editorMode": "code",
-          "queryType": "range"
+          "queryType": "range",
+          "maxLines": 500
         }
       ],
       "fieldConfig": {
@@ -884,7 +986,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job, instance) (jvm_memory_used_bytes{job=~\"$service\", area=\"heap\"})",
+          "expr": "sum by (job, instance) (jvm_memory_used_bytes{job=~\"${service:regex}\", area=\"heap\"})",
           "legendFormat": "{{job}} {{instance}}",
           "refId": "A",
           "editorMode": "code",
@@ -949,7 +1051,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "process_cpu_usage{job=~\"$service\"}",
+          "expr": "process_cpu_usage{job=~\"${service:regex}\"}",
           "legendFormat": "{{job}} {{instance}}",
           "refId": "A",
           "editorMode": "code",
@@ -1014,7 +1116,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "hikaricp_connections_active{job=~\"$service\"}",
+          "expr": "hikaricp_connections_active{job=~\"${service:regex}\"}",
           "legendFormat": "{{job}} active",
           "refId": "A",
           "editorMode": "code",
@@ -1026,7 +1128,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "hikaricp_connections_pending{job=~\"$service\"}",
+          "expr": "hikaricp_connections_pending{job=~\"${service:regex}\"}",
           "legendFormat": "{{job}} waiting",
           "refId": "B",
           "editorMode": "code",
@@ -1084,13 +1186,28 @@
       "panels": []
     },
     {
-      "id": 18,
-      "type": "logs",
-      "title": "Errors and warnings",
-      "description": "Only ERROR and WARN lines. Click a line to see all its fields (traceId, logger, stack trace...).",
+      "id": 20,
+      "type": "text",
+      "title": "Find and follow a request",
       "gridPos": {
         "x": 0,
         "y": 32,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Set Service to All**, then paste a `request_id` or `trace_id` in Search. Use Method, HTTP status, Log level, and Min duration to narrow results. The Request events panel should show the same request/trace ID at the gateway and downstream service. `trace_id_source=request_id` means correlation fallback is in use; `span_id=unknown` means there is no active Micrometer span."
+      }
+    },
+    {
+      "id": 21,
+      "type": "logs",
+      "title": "Request events",
+      "description": "One structured completion event per HTTP request. Filters above match method, status class, level, and minimum duration.",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
         "w": 24,
         "h": 9
       },
@@ -1104,11 +1221,52 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service=~\"$service\"} | json | level=~\"ERROR|WARN\" |~ \"(?i)$search\"",
+          "expr": "{service=~\"${service:regex}\"} |= \"http_request_completed\" |= \"$search\" | json | __error__=\"\" | status=~\"${status_class:regex}\" | method=~\"${http_method:regex}\" | level=~\"${log_level:regex}\" | duration_ms >= ${min_duration_ms} | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms level={{.level}} source={{.trace_id_source}}\"",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
-          "queryType": "range"
+          "queryType": "range",
+          "maxLines": 500
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 18,
+      "type": "logs",
+      "title": "Errors and warnings",
+      "description": "Structured application log events at WARN or ERROR level. Non-JSON Maven output is excluded to avoid JSONParserErr.",
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{service=~\"${service:regex}\"} |= \"\\\"level\\\"\" | json | __error__=\"\" | level=~\"ERROR|WARN\" |= \"$search\" | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms {{.message}}\"",
+          "legendFormat": "",
+          "refId": "A",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 500
         }
       ],
       "options": {
@@ -1125,11 +1283,11 @@
     {
       "id": 19,
       "type": "logs",
-      "title": "All logs (use the Search box to filter or paste a traceId)",
-      "description": "Every log line of the selected services.",
+      "title": "All raw logs",
+      "description": "Raw container output, including Maven startup lines. This query intentionally does not parse every line as JSON.",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 51,
         "w": 24,
         "h": 14
       },
@@ -1143,11 +1301,12 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service=~\"$service\"} |~ \"(?i)$search\"",
+          "expr": "{service=~\"${service:regex}\"} |= \"$search\"",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
-          "queryType": "range"
+          "queryType": "range",
+          "maxLines": 500
         }
       ],
       "options": {

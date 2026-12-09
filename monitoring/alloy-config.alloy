@@ -1,10 +1,11 @@
+
 discovery.docker "containers" {
   host             = "unix:///var/run/docker.sock"
   refresh_interval = "5s"
 }
 
 discovery.relabel "containers" {
-  targets = discovery.docker.containers.targets
+  targets = []
 
   rule {
     source_labels = ["__meta_docker_container_name"]
@@ -13,15 +14,28 @@ discovery.relabel "containers" {
   }
 
   rule {
-    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
-    target_label  = "service"
+    source_labels = [
+      "__meta_docker_container_label_com_docker_compose_service",
+    ]
+    target_label = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
   }
 }
 
 loki.source.docker "containers" {
-  host       = "unix:///var/run/docker.sock"
-  targets    = discovery.relabel.containers.output
-  labels     = { job = "docker" }
+  host    = "unix:///var/run/docker.sock"
+  targets = discovery.docker.containers.targets
+
+  labels = {
+    job = "docker",
+  }
+
+  relabel_rules = discovery.relabel.containers.rules
+
   forward_to = [loki.write.default.receiver]
 }
 
