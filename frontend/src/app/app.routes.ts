@@ -10,6 +10,7 @@ import { Users } from './shared/components/users/users';
 import { Travels } from './shared/components/travels/travels';
 import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
+import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
 
 export const routes: Routes = [
     { path: 'login', component: Auth, canActivate: [guestGuard] },
@@ -33,6 +34,11 @@ export const routes: Routes = [
                     { path: '', redirectTo: 'users', pathMatch: 'full' },
                     { path: 'users', component: Users, canActivate: [authGuard] },
                     { path: 'travels', component: Travels, canActivate: [authGuard] },
+                    {
+                        path: 'popular-destinations',
+                        component: PopularDestinations,
+                        canActivate: [authGuard],
+                    },
                     {
                         path: 'travels/:travelId',
                         component: TravelDetails,

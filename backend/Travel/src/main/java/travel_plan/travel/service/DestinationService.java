@@ -28,6 +28,7 @@ public class DestinationService {
     private final TravelMapper travelMapper;
     private final DestinationRepository destinationRepository;
     private final EntityManager entityManager;
+    private final TravelGraphService travelGraphService;
 
     private final int MAX_DESTINATIONS = 10;
 
@@ -58,6 +59,7 @@ public class DestinationService {
         d.setPosition(position);
         travel.addDestination(d);
         entityManager.persist(d);
+        travelGraphService.syncTravel(travel);
 
         return travelMapper.toDestination(d);
     }
@@ -128,6 +130,7 @@ public class DestinationService {
         d.setArrivalDate(req.arrivalDate());
         d.setDepartureDate(req.departureDate());
         d.setPosition(position);
+        travelGraphService.syncTravel(travel);
 
         return travelMapper.toDestination(d);
     }
@@ -137,6 +140,7 @@ public class DestinationService {
         Travel travel = lockTravelOf(id);
         travel.assertEditable();
         travel.removeDestination(findIn(travel, id));
+        travelGraphService.syncTravel(travel);
     }
 
     private Travel lockTravelOf(UUID destinationId) {

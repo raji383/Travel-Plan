@@ -1,0 +1,56 @@
+<section class="popular-destinations" aria-labelledby="popular-destinations-heading">
+  <header class="page-header">
+    <div>
+      <h2 id="popular-destinations-heading">Popular destinations</h2>
+      <p>See which cities appear most often across your travel itineraries.</p>
+    </div>
+    <button type="button" class="refresh-button" (click)="fetchDestinations()" [disabled]="isLoading()">
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+      Refresh
+    </button>
+  </header>
+
+  @if (isLoading()) {
+    <p class="status-message" role="status">Loading popular destinations…</p>
+  } @else if (loadError()) {
+    <div class="status-message error-message" role="alert">
+      <span>Unable to load popular destinations. Please try again.</span>
+      <button type="button" (click)="fetchDestinations()">Try again</button>
+    </div>
+  } @else if (destinations().length === 0) {
+    <section class="empty-state">
+      <span class="material-symbols-outlined" aria-hidden="true">location_city</span>
+      <h3>No destinations yet</h3>
+      <p>Add destinations to travel itineraries to see the most popular cities here.</p>
+    </section>
+  } @else {
+    <div class="list-summary">
+      <span>Top {{ destinations().length }} destinations</span>
+      <span>Ranked by itinerary visits</span>
+    </div>
+
+    <ol class="destination-list">
+      @for (destination of destinations(); track destination.name; let index = $index) {
+        <li class="destination-card">
+          <span class="rank" aria-label="Rank {{ index + 1 }}">{{ index + 1 }}</span>
+          <span class="city-icon material-symbols-outlined" aria-hidden="true">location_on</span>
+          <div class="destination-details">
+            <div class="destination-heading">
+              <h3>{{ destination.name }}</h3>
+              <span class="visit-count">
+                {{ destination.total }} {{ destination.total === 1 ? 'itinerary' : 'itineraries' }}
+              </span>
+            </div>
+            <div
+              class="popularity-track"
+              role="img"
+              [attr.aria-label]="destination.total + ' itineraries'"
+            >
+              <span class="popularity-bar" [style.width.%]="popularityPercent(destination.total)"></span>
+            </div>
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</section>

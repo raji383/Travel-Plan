@@ -17,8 +17,8 @@
 - [x] Neo4j runs in a container with persistent data volume.
 - [x] PostgreSQL and Neo4j data volumes are configured.
 - [x] `.env.example` documents the required local environment variables.
-- [ ] Decide and document the responsibility of Neo4j, its graph model, and which service owns it.
-- [ ] Integrate Neo4j into an application service (currently it is only started as a container).
+- [x] Travel service owns Neo4j's `Travel` and `City` nodes and `VISITS` relationships; PostgreSQL remains the source of truth.
+- [x] Travel service synchronizes graph data on travel/destination changes, deletes graph data with deleted travels, and exposes the five most-visited cities.
 - [ ] Document service boundaries, database ownership, API contracts, and request flow.
 - [ ] Add architecture and deployment diagrams.
 - [ ] Configure multiple replicas for stateless services and verify load balancing.
