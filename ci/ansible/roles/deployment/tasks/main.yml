@@ -15,6 +15,29 @@
       - environment_file.stat.exists
     fail_msg: "Production Compose file or .env file is missing."
 
+- name: Build production application images from this checkout
+  ansible.builtin.command:
+    argv:
+      - docker
+      - build
+      - --file
+      - "{{ item.context }}/Dockerfile"
+      - --tag
+      - "{{ item.image }}:prod"
+      - "{{ item.context }}"
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - { image: travel-plan-eureka, context: backend/eureka }
+    - { image: travel-plan-users, context: backend/users }
+    - { image: travel-plan-travel, context: backend/Travel }
+    - { image: travel-plan-payment, context: backend/Payment }
+    - { image: travel-plan-api-gateway, context: backend/api-gateway }
+    - { image: travel-plan-frontend, context: frontend }
+  loop_control:
+    label: "{{ item.image }}:prod"
+  when: deployment_build_images | bool
+
 - name: Deploy Travel Plan production stack
   community.docker.docker_compose_v2:
     project_src: "{{ project_root }}"

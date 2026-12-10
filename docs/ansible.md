@@ -20,7 +20,10 @@ rootless Docker daemon owned by the current user; no `sudo` is required.
 - `setup-docker.yml` performs non-destructive rootless Docker prerequisites
   verification.
 - `deploy.yml` deploys `compose.prod.yaml`, waits for PostgreSQL and Neo4j
-  readiness, and verifies the complete production service set.
+  readiness, and verifies the complete production service set. Direct
+  playbook runs build the `:prod` application images from this checkout.
+  Jenkins disables that build step and deploys its already-built, verified
+  release images.
 - `backup.yml` creates consistent normal backups in
   `~/backups/travel-plan/<timestamp>`.
 - `recovery.yml` creates independent recovery snapshots in
@@ -155,9 +158,11 @@ ansible-galaxy collection install community.docker
 
 ## Idempotency
 
-Deployment uses Compose state and `build: never`, so the second run makes no
-Compose changes when the stack already matches the configuration. Readiness
-and running-service checks are verification-only.
+Direct playbook runs rebuild application images from the checkout so source
+changes (including frontend Nginx configuration) are deployed. Jenkins passes
+`deployment_build_images=false` and uses its verified release images instead.
+Compose uses `build: never`; readiness and running-service checks are
+verification-only.
 
 ## Known limitations
 

@@ -1,4 +1,5 @@
 project_root: "{{ playbook_dir }}/../../.."
+deployment_build_images: true
 app_services:
   - frontend
   - api-gateway

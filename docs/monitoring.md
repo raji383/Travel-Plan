@@ -21,12 +21,60 @@ should be verified against the running Compose network.
 ## Loki and Alloy
 
 Alloy reads Docker container output through the Docker socket and forwards it
-to Loki. The development Compose bind mount supports a configurable Docker
-socket, but production Compose currently uses
-`/var/run/docker.sock:/var/run/docker.sock:ro`.
+to Loki. Both Compose files mount the host socket at `/var/run/docker.sock`
+inside Alloy. The host-side path is selected in this order:
 
-For a Rootless Docker host, verify that the configured socket belongs to the
-deployment user and that Alloy has read access.
+1. `DOCKER_SOCKET`, if set in the project `.env` file.
+2. `$XDG_RUNTIME_DIR/docker.sock`, when `XDG_RUNTIME_DIR` is set (the usual
+   Rootless Docker socket).
+3. `/var/run/docker.sock` otherwise (the usual system Docker socket).
+
+You normally do not need to change the Compose file when moving between
+machines. If the automatic path does not match the active engine, set the
+host's socket path in the project-root `.env` file. For example:
+
+```dotenv
+DOCKER_SOCKET=/run/user/1000/docker.sock
+```
+
+Find the Docker Engine endpoint for the active context with:
+
+```sh
+docker context inspect "$(docker context show)" \
+  --format '{{.Endpoints.docker.Host}}'
+```
+
+The command prints a value such as `unix:///var/run/docker.sock` or
+`unix:///run/user/1000/docker.sock`. For `DOCKER_SOCKET`, use the filesystem
+path after `unix://`.
+
+For Rootless Docker, check the usual socket directly:
+
+```sh
+printf '%s\n' "$XDG_RUNTIME_DIR"
+ls -l "$XDG_RUNTIME_DIR/docker.sock"
+```
+
+For Podman, start its user socket and ask Podman for the socket path:
+
+```sh
+systemctl --user enable --now podman.socket
+podman info --format '{{.Host.RemoteSocket.Path}}'
+```
+
+Set the reported path as `DOCKER_SOCKET` in `.env`. A rootless Podman socket
+is commonly `$XDG_RUNTIME_DIR/podman/podman.sock`; a system-level Podman socket
+is commonly `/run/podman/podman.sock`. Make sure the socket is accessible to
+the user running Compose and that the engine provides the Docker-compatible
+API Alloy needs.
+
+After changing `.env`, recreate Alloy so the bind mount is updated:
+
+```sh
+docker compose -f compose.prod.yaml up -d --force-recreate alloy
+```
+
+Use `compose.dev.yaml` instead when applying the development stack.
 
 ## Grafana
 
