@@ -13,6 +13,7 @@ services:
       JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/azraji/jenkins-workspaces/$${ITEM_FULL_NAME}"
     group_add:
       - "0"
+      - "55297"
     volumes:
       - jenkins_home:/var/jenkins_home
       - ${DOCKER_SOCK:-/run/user/68568/docker.sock}:/var/run/docker.sock

@@ -63,9 +63,13 @@ Deactivate/reactivate routes exist only as commented code.
 | PATCH | `/api/travels/{id}/discount` | Set a discount |
 | PATCH | `/api/travels/{id}/status` | Set status |
 | DELETE | `/api/travels/{id}` | Delete a travel |
+| GET | `/api/travels/destinations/popular` | Return the five most visited destinations from Neo4j |
 
 Related entities use routes beneath `/api/travels`, including destinations,
 activities, accommodations, transportation, and media.
+
+The popular-destinations route is backed by the Travel service's Neo4j graph.
+Travel and destination changes are mirrored to that graph.
 
 An example travel payload collection is available in
 [testTravel.json](testTravel.json).

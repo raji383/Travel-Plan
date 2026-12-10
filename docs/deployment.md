@@ -23,6 +23,19 @@ flowchart LR
 - Compose runs PostgreSQL, Neo4j, Eureka, application services, frontend,
   Loki, Alloy, Prometheus, and Grafana.
 
+## Neo4j
+
+The Travel service uses Neo4j for itinerary graph data and the popular
+destinations endpoint. Configure `NEO4J_PASSWORD` in the project `.env`;
+`NEO4J_USERNAME` defaults to `neo4j`. Production Compose waits for Neo4j to
+start before starting Travel, persists its data in `neo4j_data` and logs in
+`neo4j_logs`, and checks database readiness. Neo4j ports are not published to
+the production host. Development Compose publishes the browser and Bolt ports
+on localhost (`7474` and `7687`).
+
+Use the [Ansible operations](ansible.md) backup and restore procedures to
+protect and recover Neo4j data.
+
 ## Jenkins setup
 
 Start Jenkins and SonarQube:
@@ -47,6 +60,8 @@ Configure Jenkins:
 
 The Jenkins scripts live in `ci/jenkins/scripts/`. The Jenkinsfile delegates
 build, test, image, release, and deployment shell operations to those scripts.
+For host workspace mount permissions and Git's safe-directory setting, see
+[Jenkins CI/CD](jenkins.md#start-jenkins-and-sonarqube).
 
 ## Jenkins stages
 

@@ -20,8 +20,29 @@ Jenkins is published on `127.0.0.1:8080`; SonarQube is published on
 `127.0.0.1:9000`.
 
 The Compose configuration uses a Docker socket and Jenkins workspace mount.
-Verify the socket path and host workspace ownership before starting it on a
-different machine.
+The Jenkins container receives supplemental groups `0` and `55297`; `55297`
+must match the host group that can write to the workspace mount. If the host
+uses a different group ID, update `group_add` in `ci/compose.yaml` accordingly.
+Existing workspace files must also be group-writable by that group. For
+example:
+
+```sh
+chmod -R g+rwX /home/azraji/jenkins-workspaces/<job-workspace>
+```
+
+Git also needs to trust the mounted workspace because host and container user
+IDs may differ. This rule is stored in Jenkins's persistent
+`/var/jenkins_home/.gitconfig` and trusts only repositories below the workspace
+directory:
+
+```sh
+docker exec --user jenkins jenkins \
+  git config --global --add safe.directory \
+  '/home/azraji/jenkins-workspaces/*'
+```
+
+Verify the Docker socket path and host workspace group before starting Jenkins
+on a different machine.
 
 ## Jenkins credentials
 

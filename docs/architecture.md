@@ -33,6 +33,7 @@ flowchart TB
         Users --> UsersDB
         Travel --> TravelDB
         Payment --> PaymentDB
+        Travel --> Neo4j
     end
 
     subgraph Observability["Observability"]
@@ -98,9 +99,15 @@ PostgreSQL initializes three application databases and owners using
 ### Neo4j
 
 Neo4j runs in development and production Compose stacks and has persisted
-volumes plus backup/restore automation. It is not currently referenced by
-application source code, so it should not be described as an active domain
-dependency until an owning service integrates it.
+volumes plus backup/restore automation. The Travel service owns the graph
+integration: it mirrors travel IDs and titles as `Travel` nodes, destination
+names as `City` nodes, and their ordered itinerary as `VISITS` relationships.
+Travel creation and updates, destination changes, and travel deletion update
+the graph. `GET /api/travels/destinations/popular` reads the five most visited
+cities from Neo4j.
+
+PostgreSQL remains the Travel service's primary relational store; Neo4j
+supports the graph query and is not a replacement for `travel_db`.
 
 ## Request flow
 
@@ -136,7 +143,8 @@ sequenceDiagram
 6. The gateway validates the JWT, applies route authorization, and forwards
    the request to a discovered service.
 7. The downstream service processes the request against its own PostgreSQL
-   database.
+   database; the Travel service also uses Neo4j for graph-backed destination
+   queries.
 
 ## Network boundaries
 
