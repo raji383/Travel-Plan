@@ -1,5 +1,16 @@
 # Travel-Plan Ansible Operations
 
+```mermaid
+flowchart LR
+    Backup["Backup"] --> Snapshot["Timestamped snapshot"]
+    Snapshot --> Restore["Isolated restore test"]
+    Restore --> Validate["PostgreSQL + Neo4j validation"]
+    Validate --> Activate["Production activation"]
+    Activate --> Rollback["Volume rollback"]
+
+    Snapshot -.-> Recovery["Independent recovery snapshot"]
+```
+
 Run all commands from `ci/ansible`. The inventory is local and uses the
 rootless Docker daemon owned by the current user; no `sudo` is required.
 

@@ -1,0 +1,149 @@
+# Architecture
+
+## System view
+
+```mermaid
+flowchart TB
+    subgraph Edge["External entry"]
+        Browser["Browser"]
+        Frontend["Angular + Nginx"]
+        Browser -->|HTTPS| Frontend
+    end
+
+    subgraph Core["Application services"]
+        Gateway["API Gateway"]
+        Eureka["Eureka"]
+        Users["Users"]
+        Travel["Travel"]
+        Payment["Payment"]
+
+        Frontend -->|/api/**| Gateway
+        Gateway <--> Eureka
+        Gateway --> Users
+        Gateway --> Travel
+        Gateway --> Payment
+    end
+
+    subgraph Data["Data layer"]
+        UsersDB[("users_db")]
+        TravelDB[("travel_db")]
+        PaymentDB[("payment_db")]
+        Neo4j[("Neo4j")]
+
+        Users --> UsersDB
+        Travel --> TravelDB
+        Payment --> PaymentDB
+    end
+
+    subgraph Observability["Observability"]
+        Alloy["Grafana Alloy"]
+        Loki["Loki"]
+        Prometheus["Prometheus"]
+        Grafana["Grafana"]
+
+        Alloy --> Loki
+        Prometheus --> Grafana
+        Loki --> Grafana
+    end
+```
+
+## Components
+
+### Eureka
+
+The Eureka server is a service registry. It does not itself authenticate
+clients. Downstream services register through Eureka, and the gateway uses
+load-balanced service names.
+
+### API Gateway
+
+The gateway is the external backend entry point. It routes:
+
+- `/api/auth/**` to Users
+- `/api/users/**` to Users
+- `/api/travels/**` to Travel
+- `/api/payments/**` to Payment
+- `/api/payment-gateway/**` to Payment
+
+The gateway validates JWT tokens and removes caller-supplied identity headers
+before forwarding claims to downstream services.
+
+### Users
+
+The Users service manages authentication and user records. It owns
+`users_db`, creates an administrator from environment variables, and
+generates JWT tokens for login.
+
+### Travel
+
+The Travel service manages travel records and related destinations,
+accommodations, activities, transportation, and media. It owns `travel_db`.
+Cloudinary credentials are read from environment variables.
+
+### Payment
+
+The Payment service currently exposes Payment Gateway configuration CRUD.
+It owns `payment_db`. No real provider transaction or card-processing flow is
+implemented unless added and documented separately.
+
+### PostgreSQL
+
+PostgreSQL initializes three application databases and owners using
+`scripts/init-databases.sh`:
+
+- `users_db` / `users_user`
+- `travel_db` / `travel_user`
+- `payment_db` / `payment_user`
+
+### Neo4j
+
+Neo4j runs in development and production Compose stacks and has persisted
+volumes plus backup/restore automation. It is not currently referenced by
+application source code, so it should not be described as an active domain
+dependency until an owning service integrates it.
+
+## Request flow
+
+```mermaid
+sequenceDiagram
+    actor User as Browser user
+    participant UI as Angular
+    participant GW as API Gateway
+    participant USR as Users service
+    participant DB as PostgreSQL
+
+    User->>UI: Open application
+    UI->>GW: POST /api/auth/login
+    GW->>USR: Route login request
+    USR->>DB: Validate credentials
+    DB-->>USR: User record
+    USR-->>GW: JWT
+    GW-->>UI: JWT response
+    UI->>GW: API request with Bearer token
+    GW->>GW: Validate JWT and authorization
+    GW->>USR: Forward sanitized request
+    USR->>DB: Read or update data
+    DB-->>USR: Result
+    USR-->>GW: API response
+    GW-->>UI: API response
+```
+
+1. The browser loads the Angular application.
+2. Login calls `/api/auth/login`.
+3. The users service returns a JWT.
+4. Angular stores the token and adds it to API requests.
+5. Nginx or direct development Gateway routing forwards `/api/**`.
+6. The gateway validates the JWT, applies route authorization, and forwards
+   the request to a discovered service.
+7. The downstream service processes the request against its own PostgreSQL
+   database.
+
+## Network boundaries
+
+- Development and production application containers share private Compose
+  networks.
+- Production Compose does not publish PostgreSQL, Neo4j, Eureka, or backend
+  service ports to the host.
+- The frontend is the production browser entry point.
+- Direct access to backend containers must not be treated as a trusted user
+  authorization boundary.
