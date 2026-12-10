@@ -34,8 +34,8 @@
 - [x] Neo4j runs in the deployed container stack and passed the database-online check.
 - [x] PostgreSQL and Neo4j persistent data volumes are configured in production Compose.
 - [x] `.env.example` documents the required environment variables.
-- [ ] Decide and document Neo4j's responsibility, graph model, and owning service.
-- [ ] Integrate Neo4j into an application service; it is currently deployed and backed up but no application-level Neo4j integration was found.
+- [x] Document Neo4j's graph role and owning service: the Travel service mirrors itineraries and queries popular destinations.
+- [~] Integrate and verify Neo4j in the Travel service: graph synchronization and the popular-destinations endpoint exist; end-to-end consistency and failure behavior still need verification.
 - [ ] Document service boundaries, database ownership, API contracts, and request flow.
 - [ ] Add architecture and deployment diagrams.
 - [ ] Configure multiple replicas for stateless services and verify load balancing.
@@ -224,7 +224,7 @@
 - [x] Evaluation checklist document exists (`docs/todo.md`).
 - [x] User service documentation exists (`docs/user-service.md`).
 - [x] Write a complete root README with prerequisites, environment setup, startup, shutdown, test, and troubleshooting commands.
-- [ ] Document PostgreSQL schemas, Neo4j graph model, migrations, and ownership boundaries.
+- [~] Document data ownership and the Neo4j graph model; PostgreSQL schemas and formal migrations still need documentation.
 - [~] API example material exists (`docs/testTravel.json` and source DTOs), but complete API documentation with request/response examples is still needed.
 - [~] Ansible operations are documented and Docker/Jenkins/SonarQube setup is described in the documentation index and deployment guide.
 - [~] Deployment, backup, restore, and rollback procedures are partly documented in `ci/ansible/README.md`; update them after successful runtime backup/restore tests.
@@ -237,14 +237,14 @@
 ## 12. Recommended implementation order — updated
 
 1. [~] Complete runtime functional verification of Users, Travel, and Payment Gateway CRUD, including Admin/USER/unauthenticated access. Payment Gateway CRUD has runtime evidence; Travel and Users still need full end-to-end verification.
-2. [ ] Decide Neo4j's concrete business purpose, document its graph model, and integrate it into an application service (or formally remove it from the required architecture if permitted).
+2. [~] Document Neo4j's role and verify the existing Travel-service integration, especially data consistency and failure behavior.
 3. [ ] Confirm the Payment requirement: Payment Gateway configuration only, or actual Stripe/PayPal transaction processing.
 4. [~] Execute and validate Ansible Backup and Recovery; only then test Restore and database-volume Rollback safely with disposable/test data.
 5. [~] Run Ansible syntax checks for every playbook and a second deployment run to demonstrate idempotency.
 6. [~] Make monitoring work with the current Rootless Docker socket and decide whether monitoring services belong in production Compose.
 7. [ ] Add/verify replicas, load balancing, service failure handling, and database recovery behavior.
 8. [~] Finish security hardening: live TLS verification, renewal/redirect decision, least privilege, credential review, and security scans.
-9. [ ] Write the root README, architecture diagrams, API docs, and PostgreSQL/Neo4j schema documentation.
+9. [~] Keep the root README, architecture diagrams, API docs, and database documentation aligned with the implementation; PostgreSQL schema and migration docs remain outstanding.
 10. [ ] Verify PR workflows, branch protection, review evidence, and final evaluation demonstrations.
 
 ## Notes for the evaluation

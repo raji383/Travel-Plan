@@ -14,6 +14,7 @@ travel offers and an administrator dashboard.
 - Eureka service discovery
 - Spring Cloud Gateway routing and JWT enforcement
 - PostgreSQL databases owned separately by Users, Travel, and Payment
+- Neo4j graph storage for Travel itineraries and popular-destination queries
 - Neo4j and PostgreSQL Docker volumes
 - Docker Compose development and production stacks
 - Jenkins build/test/quality/deploy pipeline
@@ -42,15 +43,15 @@ travel offers and an administrator dashboard.
 - Travel service owns `travel_db`.
 - Payment service owns `payment_db`.
 - PostgreSQL initialization creates the databases and service users.
-- Neo4j is currently deployed and backed up, but no source code integration
-  has been found.
+- The Travel service mirrors itinerary data to Neo4j: `Travel` nodes connect
+  to `City` nodes through ordered `VISITS` relationships. PostgreSQL remains
+  the primary store for Travel records.
 
 ## Current limitations
 
 - Public registration is commented out.
 - Payment functionality currently represents gateway configuration, not a
   confirmed real transaction integration.
-- Neo4j has no application-domain model or application API in this repository.
 - JPA uses `ddl-auto: update`; formal Flyway/Liquibase migrations are not
   configured.
 - A browser end-to-end suite is not integrated into the Jenkins `npm test`

@@ -15,7 +15,7 @@ flowchart LR
     Users --> Postgres[("PostgreSQL")]
     Travel --> Postgres
     Payment --> Postgres
-    Neo4j[("Neo4j")]:::backup
+    Travel --> Neo4j[("Neo4j")]:::backup
     Alloy["Grafana Alloy"] --> Loki["Loki"]
     Loki --> Grafana["Grafana"]
     Prometheus["Prometheus"] --> Grafana
@@ -59,7 +59,7 @@ flowchart LR
 | Travel | 8082 container port | Travels and related destinations, media, etc. |
 | Payment | 8083 container port | Payment Gateway configuration |
 | PostgreSQL | 5432 bound to localhost in development | Application data |
-| Neo4j | 7474/7687 bound to localhost in development | Deployed database; no application integration currently found |
+| Neo4j | 7474/7687 bound to localhost in development | Travel itinerary graph and popular-destination queries; not published in production |
 
 ## Prerequisites
 
