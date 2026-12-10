@@ -21,13 +21,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
-@RequestMapping("/api/travels")
+@RequestMapping("api/travels")
 @RequiredArgsConstructor
 public class DestinationController {
     private final DestinationService destinationService;
 
     @PostMapping("{travelId}/destinations")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DestinationResponse> postMethodName(@RequestBody @Valid CreateDestinationRequest request,
             @PathVariable UUID travelId) {
         DestinationResponse response = destinationService.addDestination(travelId, request);
@@ -35,14 +34,12 @@ public class DestinationController {
     }
 
     @PutMapping("{id}/destinations")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DestinationResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateDestinationRequest request) {
         return ResponseEntity.ok(destinationService.updateDestination(id, request));
     }
 
     @DeleteMapping("{id}/destinations")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         destinationService.deleteDestination(id);
         return ResponseEntity.noContent().build(); 

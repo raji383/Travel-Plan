@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -57,6 +58,8 @@ class TravelItemServicesTest {
     private TravelRepository travelRepository;
     @Mock
     private EntityManager entityManager;
+    @Mock
+    private TravelGraphService travelGraphService;
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
 
@@ -203,6 +206,7 @@ class TravelItemServicesTest {
         assertThat(response.position()).isEqualTo(1);
         assertThat(response.city()).isEqualTo("Rabat");
         verify(entityManager).persist(any(Destination.class));
+        verify(travelGraphService).syncTravel(travel);
         assertThatThrownBy(() -> destinationService.addDestination(travelId,
                 new CreateDestinationRequest("Fez", "Morocco", date(4), date(5), 1)))
                 .isInstanceOf(ApiException.class);
@@ -229,6 +233,7 @@ class TravelItemServicesTest {
         destinationService.deleteDestination(destinationId);
         assertThat(travel.getDestinations()).isEmpty();
         assertThat(destination.getTravel()).isNull();
+        verify(travelGraphService, times(2)).syncTravel(travel);
     }
 
     @Test

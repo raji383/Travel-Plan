@@ -28,7 +28,7 @@
 .section-tabs a {
   display: inline-flex;
   min-height: 42px;
-  flex: 1;
+  flex: 1 1 160px;
   align-items: center;
   justify-content: center;
   gap: 8px;

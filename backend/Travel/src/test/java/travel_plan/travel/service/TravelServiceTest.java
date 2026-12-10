@@ -34,6 +34,7 @@ import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.MediaResponse;
+import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
 import travel_plan.travel.exceptions.ApiException;
@@ -61,6 +62,9 @@ class TravelServiceTest {
 
     @Mock
     private MediaRepository mediaRepository;
+
+    @Mock
+    private TravelGraphService travelGraphService;
 
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
@@ -178,6 +182,15 @@ class TravelServiceTest {
     }
 
     @Test
+    void getPopularDestinationsDelegatesToGraphService() {
+        List<PopularDestinationResponse> popularDestinations = List.of(
+                new PopularDestinationResponse("Rabat", 4));
+        when(travelGraphService.getPopularDestinations()).thenReturn(popularDestinations);
+
+        assertThat(travelService.getPopularDestinations()).isEqualTo(popularDestinations);
+    }
+
+    @Test
     void createSetsDraftAndCreatorBeforeSaving() {
         CreateTravelRequest request = new CreateTravelRequest(
                 "  New trip  ", "Description",
@@ -193,6 +206,8 @@ class TravelServiceTest {
         verify(travelRepository)
                 .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.getCreatedBy().equals("admin-1")
                         && saved.getDiscountPercent().compareTo(BigDecimal.ZERO) == 0));
+        verify(travelGraphService).syncTravel(org.mockito.ArgumentMatchers.argThat(saved ->
+                saved.getTitle().equals("New trip")));
     }
 
     @Test
@@ -212,6 +227,7 @@ class TravelServiceTest {
         assertThat(existing.getDescription()).isEqualTo("Updated description");
         assertThat(existing.getUpdatedBy()).isEqualTo("admin-2");
         assertThat(response.basePrice()).isEqualByComparingTo("300");
+        verify(travelGraphService).syncTravel(existing);
     }
 
     @Test
@@ -333,6 +349,7 @@ class TravelServiceTest {
         travelService.deleteTravel(travelId, "admin");
 
         verify(travelRepository).delete(draft);
+        verify(travelGraphService).deleteTravel(travelId);
 
         draft.setStatus(TravelStatus.PUBLISHED);
 

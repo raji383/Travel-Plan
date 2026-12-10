@@ -21,6 +21,7 @@ import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
+import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
@@ -44,6 +45,7 @@ public class TravelService {
         private final DestinationRepository destinationRepository;
         private final TravelMapper travelMapper;
         private final MediaRepository mediaRepository;
+        private final TravelGraphService travelGraphService;
 
         @Transactional(readOnly = true)
         public PageResponse<TravelSummaryDto> getTravels(
@@ -134,6 +136,11 @@ public class TravelService {
                                 mediaRepository.findByTravelIdOrderByIdAsc(travel.getId()));
         }
 
+        @Transactional(readOnly = true)
+        public List<PopularDestinationResponse> getPopularDestinations() {
+                return travelGraphService.getPopularDestinations();
+        }
+
         @Transactional
         public TravelResponse create(CreateTravelRequest request, String adminId) {
                 Travel travel = travelMapper.toEntity(request);
@@ -141,7 +148,9 @@ public class TravelService {
                 travel.setCreatedBy(adminId);
                 // add entityManager.persist(travel); // Persist the travel entity to generate
 
-                return travelMapper.toResponse(travelRepository.save(travel));
+                Travel savedTravel = travelRepository.save(travel);
+                travelGraphService.syncTravel(savedTravel);
+                return travelMapper.toResponse(savedTravel);
         }
 
         @Transactional
@@ -150,7 +159,9 @@ public class TravelService {
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
                 travelMapper.updateEntity(travel, request);
                 travel.setUpdatedBy(adminId);
-                return travelMapper.toResponse(travelRepository.save(travel));
+                Travel updatedTravel = travelRepository.save(travel);
+                travelGraphService.syncTravel(updatedTravel);
+                return travelMapper.toResponse(updatedTravel);
         }
 
         @Transactional
@@ -239,5 +250,6 @@ public class TravelService {
                 }
 
                 travelRepository.delete(travel);
+                travelGraphService.deleteTravel(id);
         }
 }

@@ -200,6 +200,44 @@ class FilterTest {
 	}
 
 	@Test
+	void enforcesTravelPrivilegesForCollectionAndPatchEndpoints() {
+		Claims userClaims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "USER")
+				.build();
+		MockServerWebExchange denied = exchange("/api/travels", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean userDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(userClaims))
+				.filter(denied, chain -> {
+					userDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, denied.getResponse().getStatusCode());
+		assertFalse(userDownstreamCalled.get());
+
+		Claims adminClaims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange allowed = exchange(
+				"/api/travels/123/status", HttpMethod.PATCH, "Bearer valid");
+		AtomicBoolean adminDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(adminClaims))
+				.filter(allowed, chain -> {
+					adminDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(allowed.getResponse().getStatusCode());
+		assertTrue(adminDownstreamCalled.get());
+	}
+
+	@Test
 	void rejectsAdministrationMethodsWithoutAMappedPrivilege() {
 		Claims claims = Jwts.claims()
 				.subject("admin-123")
