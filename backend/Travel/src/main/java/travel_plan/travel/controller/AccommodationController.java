@@ -21,13 +21,13 @@ import travel_plan.travel.dto.response.AccommodationResponse;
 import travel_plan.travel.service.AccommodationService;
 
 @RestController
-@RequestMapping("/api/travels")
+@RequestMapping("api/travels")
 @RequiredArgsConstructor
 public class AccommodationController {
     private final AccommodationService accommodationService;
 
     @PostMapping("{destinationId}/accommodations")
-    @PreAuthorize("hasRole('ADMIN')")
+    
     public ResponseEntity<AccommodationResponse> create(@PathVariable UUID destinationId,
             @Valid @RequestBody CreateAccommodationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -35,14 +35,14 @@ public class AccommodationController {
     }
 
     @PutMapping("{id}/accommodations")
-    @PreAuthorize("hasRole('ADMIN')")
+    
     public ResponseEntity<AccommodationResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateAccommodationRequest request) {
         return ResponseEntity.ok(accommodationService.updateAccommodation(id, request));
     }
 
     @DeleteMapping("{id}/accommodations")
-    @PreAuthorize("hasRole('ADMIN')")
+    
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         accommodationService.deleteAccommodation(id);
         return ResponseEntity.noContent().build();

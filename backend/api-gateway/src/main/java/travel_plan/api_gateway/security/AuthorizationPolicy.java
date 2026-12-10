@@ -13,38 +13,38 @@ import travel_plan.api_gateway.model.Privilege;
 @Component
 public class AuthorizationPolicy {
 
-    private final PathPattern usersCollection =
-        PathPatternParser.defaultInstance.parse("/api/users");
+    private final PathPattern usersCollection = PathPatternParser.defaultInstance.parse("/api/users");
 
-    private final PathPattern userResource =
-        PathPatternParser.defaultInstance.parse("/api/users/{id}");
+    private final PathPattern userResource = PathPatternParser.defaultInstance.parse("/api/users/{id}");
 
-    private final PathPattern paymentGatewayCollection =
-        PathPatternParser.defaultInstance.parse("/api/payment-gateway");
+    private final PathPattern paymentGatewayCollection = PathPatternParser.defaultInstance
+            .parse("/api/payment-gateway");
 
-    private final PathPattern paymentGatewayResource =
-        PathPatternParser.defaultInstance.parse("/api/payment-gateway/{id}");
+    private final PathPattern paymentGatewayResource = PathPatternParser.defaultInstance
+            .parse("/api/payment-gateway/{id}");
+    private final PathPattern travelsCollection = PathPatternParser.defaultInstance.parse("/api/travels");
+    private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
-            || path.startsWith("/api/users/")
-            || path.equals("/api/payment-gateway")
-            || path.startsWith("/api/payment-gateway/");
+                || path.startsWith("/api/users/")
+                || path.equals("/api/payment-gateway")
+                || path.startsWith("/api/payment-gateway/")
+                || path.equals("/api/travels")
+                || path.startsWith("/api/travels/");
     }
 
     public Optional<Privilege> requiredPrivilege(
-        HttpMethod method,
-        String path
-    ) {
+            HttpMethod method,
+            String path) {
         PathContainer pathContainer = PathContainer.parsePath(path);
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
-        boolean paymentGatewayCollectionMatch =
-            paymentGatewayCollection.matches(pathContainer);
-        boolean paymentGatewayResourceMatch =
-            paymentGatewayResource.matches(pathContainer);
-
+        boolean paymentGatewayCollectionMatch = paymentGatewayCollection.matches(pathContainer);
+        boolean paymentGatewayResourceMatch = paymentGatewayResource.matches(pathContainer);
+        boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
+        boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
         if (method == HttpMethod.GET && (collection || resource)) {
             return Optional.of(Privilege.USER_READ_ALL);
         }
@@ -61,10 +61,8 @@ public class AuthorizationPolicy {
             return Optional.of(Privilege.USER_DELETE);
         }
 
-        if (
-            method == HttpMethod.GET
-                && (paymentGatewayCollectionMatch || paymentGatewayResourceMatch)
-        ) {
+        if (method == HttpMethod.GET
+                && (paymentGatewayCollectionMatch || paymentGatewayResourceMatch)) {
             return Optional.of(Privilege.PAYMENT_GATEWAY_READ);
         }
 
@@ -80,6 +78,22 @@ public class AuthorizationPolicy {
             return Optional.of(Privilege.PAYMENT_GATEWAY_DELETE);
         }
 
+        if (travelsCollectionMatch || travelsSubpathMatch) {
+            if (method == HttpMethod.GET) {
+                return Optional.of(Privilege.TRAVEL_READ);
+            }
+            if (method == HttpMethod.POST) {
+                return Optional.of(path.endsWith("/cancel")
+                        ? Privilege.TRAVEL_UPDATE
+                        : Privilege.TRAVEL_CREATE);
+            }
+            if (method == HttpMethod.PUT || method == HttpMethod.PATCH) {
+                return Optional.of(Privilege.TRAVEL_UPDATE);
+            }
+            if (method == HttpMethod.DELETE) {
+                return Optional.of(Privilege.TRAVEL_DELETE);
+            }
+        }
         return Optional.empty();
     }
 }

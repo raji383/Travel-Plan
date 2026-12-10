@@ -87,6 +87,11 @@ export interface TravelSummaryDto {
   mediaUrl: string | null;
 }
 
+export interface PopularDestination {
+  name: string;
+  total: number;
+}
+
 export interface travelSearchParams {
   q?: string;
   status?: TravelStatus;
