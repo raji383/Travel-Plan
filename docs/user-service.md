@@ -1,30 +1,58 @@
-# User service database migration
+# User Service
 
-The user service currently uses Hibernate schema updates and does not have
-Flyway or Liquibase configured. Before deploying the account-deactivation
-change, run `src/main/resources/db/manual/001_add_enabled_to_users.sql` against
-the `users_db` PostgreSQL database. The script sets existing accounts to
-enabled, then applies the database default and `NOT NULL` constraint.
+The Users Spring Boot service owns authentication and user administration.
 
-For a local Docker Compose database, run from the repository root:
+## Data
+
+- PostgreSQL database: `users_db`
+- PostgreSQL owner/user: `users_user`
+- JPA uses `ddl-auto: update`
+- Eureka application name: `users`
+- Default development container port: `8081`
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+| `SPRING_DATASOURCE_URL` | PostgreSQL JDBC URL |
+| `SPRING_DATASOURCE_USERNAME` | Database username |
+| `SPRING_DATASOURCE_PASSWORD` | Database password |
+| `EUREKA_SERVER_URL` | Eureka service URL |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRATION_MINUTES` | Token lifetime in minutes |
+| `ADMIN_EMAIL` | Initial administrator email |
+| `ADMIN_PASSWORD` | Initial administrator password |
+
+## Endpoints
+
+| Method | Route | Intended access |
+|---|---|---|
+| POST | `/api/auth/login` | Public |
+| GET | `/api/auth/me` | Authenticated |
+| GET | `/api/users` | Admin |
+| GET | `/api/users/{id}` | Admin |
+| POST | `/api/users` | Admin |
+| PUT | `/api/users/{id}` | Admin |
+| DELETE | `/api/users/{id}` | Admin |
+
+Public registration is present as commented code and is not enabled.
+
+## Security
+
+- Passwords are stored using BCrypt.
+- JWTs are signed using `JWT_SECRET`.
+- The API Gateway validates JWTs and removes caller-supplied identity headers.
+- Admin-only operations require ADMIN authorization.
+- Admin seeding should be reviewed on a clean database before use.
+
+## Tests
+
+Run the service suite:
 
 ```sh
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d users_db' \
-  < backend/users/src/main/resources/db/manual/001_add_enabled_to_users.sql
+cd backend/users
+./mvnw --batch-mode --no-transfer-progress verify
 ```
 
-Configure both `ADMIN_EMAIL` and `ADMIN_PASSWORD` to seed an admin account.
-Set neither to skip admin seeding. The password must contain at least 12
-characters and no more than 72 UTF-8 bytes.
-Configure `JWT_SECRET` with the same value for the User Service and API Gateway.
-
-## Admin account lifecycle
-
-All `/api/users` endpoints require an `ADMIN` JWT. `DELETE /api/users/{id}`
-remains available as a compatibility alias for deactivation; explicit
-operations are `PATCH /api/users/{id}/deactivate` and
-`PATCH /api/users/{id}/reactivate`. They return `204` on success and `409` if
-the account is already in the requested state or deactivation would remove the
-last active admin. The API Gateway validates the JWT and supplies the trusted
-identity headers. Do not publish the user service port; expose the Gateway
-instead.
+Test categories include authentication, user CRUD, password handling,
+JWT behavior, and authorization.

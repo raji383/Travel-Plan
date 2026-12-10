@@ -1,17 +1,24 @@
 def backendServices = ['eureka', 'users', 'Travel', 'Payment', 'api-gateway']
+def deployServices = ['eureka', 'users', 'travel', 'payment', 'api-gateway', 'frontend']
+def releaseDir = '/var/jenkins_home/travel-plan-releases'
 
 def sonarServer = 'SonarQube'
 def sonarTimeoutMinutes = 5
-// SonarQube configuration
 def sonarProjectPrefix = 'travel-plan'
 def frontendSonarProjectKey = 'travel-plan-frontend'
 def frontendLcovPath = 'coverage/frontend/lcov.info'
-
-// Maven plugins (pinned)
 def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
-def envCredentialId = 'travel-plan-env'
+
 pipeline {
     agent any
+
+    parameters {
+        choice(
+            name: 'ACTION',
+            choices: ['DEPLOY', 'ROLLBACK'],
+            description: 'Choose deployment operation'
+        )
+    }
 
     options {
         disableConcurrentBuilds()
@@ -19,76 +26,55 @@ pipeline {
         timeout(time: 60, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
-  
-    stages {
-        
-          stage('Prepare Secrets') {
-            steps {
-                withCredentials([
-                    file(
-                        credentialsId: envCredentialId,
-                        variable: 'ENV_FILE'
-                    )
-                ]) {
-                    sh '''
-                        cp "$ENV_FILE" .env
 
-                    '''
-                }
-            }
-        }
+    stages {
+        //CI
         stage('Build') {
             when {
-                anyOf {
-                    branch 'main'
-                    changeRequest target: 'main'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                        changeRequest()
+                    }
+                    expression { params.ACTION == 'DEPLOY' }
                 }
             }
             steps {
                 script {
                     backendServices.each { service ->
-                        dir("backend/${service}") {
-                            sh 'chmod +x mvnw'
-                            sh './mvnw --batch-mode --no-transfer-progress clean package -DskipTests'
-                        }
+                        sh "ci/jenkins/scripts/build-backend.sh '${service}'"
                     }
-
-                    dir('frontend') {
-                        sh 'npm ci'
-                        sh 'npm run build'
-                    }
+                    sh 'ci/jenkins/scripts/build-frontend.sh'
                 }
             }
         }
 
         stage('Test') {
             when {
-                anyOf {
-                    branch 'main'
-                    changeRequest target: 'main'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                        changeRequest()
+                    }
+                    expression { params.ACTION == 'DEPLOY' }
                 }
             }
             steps {
                 script {
                     backendServices.each { service ->
-                        dir("backend/${service}") {
-                            sh './mvnw --batch-mode --no-transfer-progress verify'
-                        }
+                        sh "ci/jenkins/scripts/test-backend.sh '${service}'"
                     }
-
-                    dir('frontend') {
-                        sh 'npm test -- --watch=false --coverage --coverage-reporters=lcov --coverage-reporters=text'
-                    }
+                    sh 'ci/jenkins/scripts/test-frontend.sh'
                 }
             }
-
             post {
                 always {
                     junit(
                         testResults: 'backend/**/target/surefire-reports/*.xml',
                         allowEmptyResults: true
                     )
-
                     junit(
                         testResults: 'frontend/test-results/*.xml',
                         allowEmptyResults: true
@@ -99,76 +85,260 @@ pipeline {
 
         stage('SonarQube') {
             when {
-                anyOf {
-                    branch 'main'
-                    changeRequest target: 'main'
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        branch 'Ansible'
+                        changeRequest()
+                    }
+                    expression { params.ACTION == 'DEPLOY' }
                 }
             }
             steps {
                 script {
-                    // Backend SonarQube Analysis
                     backendServices.each { service ->
                         dir("backend/${service}") {
                             withSonarQubeEnv(sonarServer) {
-                                sh """
-                                    echo "Analyzing backend service: ${service}"
-
-                                    echo "Checking JaCoCo report..."
-                                    test -f target/site/jacoco/jacoco.xml
-
-                                    echo "Checking Surefire reports..."
-                                    ls target/surefire-reports
-
-                                    ./mvnw --batch-mode --no-transfer-progress \
-                                        ${sonarMaven}:sonar \
-                                        -Dsonar.projectKey=${sonarProjectPrefix}-${service.toLowerCase()} \
-                                        -Dsonar.projectName=${sonarProjectPrefix}-${service.toLowerCase()} \
-                                        -Dsonar.host.url=\$SONAR_HOST_URL \
-                                        -Dsonar.token=\$SONAR_AUTH_TOKEN \
-                                        -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                                """
+                                sh "../../ci/jenkins/scripts/sonar-backend.sh '${service}' '${sonarMaven}' '${sonarProjectPrefix}'"
                             }
 
                             echo "Waiting for Quality Gate: ${service}"
-
-                            timeout(
-                                time: sonarTimeoutMinutes,
-                                unit: 'MINUTES'
-                            ) {
+                            timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
                                 waitForQualityGate abortPipeline: true
                             }
                         }
                     }
 
-                    // Frontend SonarQube Analysis
                     dir('frontend') {
                         withSonarQubeEnv(sonarServer) {
-                            sh """
-                                echo "Checking frontend coverage..."
-                                test -f ${frontendLcovPath}
-
-                                npx --yes @sonar/scan@4.3.8 \
-                                    -Dsonar.host.url=\$SONAR_HOST_URL \
-                                    -Dsonar.projectKey=${frontendSonarProjectKey} \
-                                    -Dsonar.projectName=${frontendSonarProjectKey} \
-                                    -Dsonar.sources=src \
-                                    -Dsonar.tests=src \
-                                    -Dsonar.test.inclusions="**/*.spec.ts,**/*.test.ts" \
-                                    -Dsonar.coverage.exclusions="**/*.spec.ts,**/*.test.ts" \
-                                    -Dsonar.token=\$SONAR_AUTH_TOKEN \
-                                    -Dsonar.javascript.lcov.reportPaths=${frontendLcovPath}
-                            """
+                            sh "../ci/jenkins/scripts/sonar-frontend.sh '${frontendLcovPath}' '${frontendSonarProjectKey}'"
                         }
 
                         echo 'Waiting for Frontend Quality Gate'
-
-                        timeout(
-                            time: sonarTimeoutMinutes,
-                            unit: 'MINUTES'
-                        ) {
+                        timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
                             waitForQualityGate abortPipeline: true
                         }
                     }
+                }
+            }
+        }
+        
+        // Build release images only from main; development branches run CI without release images.
+        stage('Docker Build') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { params.ACTION == 'DEPLOY' }
+                }
+            }
+            steps {
+                script {
+                    def imageTag = sh(
+                        script: 'ci/jenkins/scripts/get-image-tag.sh',
+                        returnStdout: true
+                    ).trim()
+
+                    withCredentials([
+                        file(credentialsId: 'cert.pem', variable: 'FRONTEND_CERT'),
+                        file(credentialsId: 'key.pem', variable: 'FRONTEND_KEY'),
+                        file(credentialsId: 'gateway', variable: 'GATEWAY_KEYSTORE')
+                    ]) {
+                        sh 'ci/jenkins/scripts/prepare-docker-secrets.sh'
+
+                        def images = [
+                            [name: 'travel-plan-eureka', context: 'backend/eureka'],
+                            [name: 'travel-plan-users', context: 'backend/users'],
+                            [name: 'travel-plan-travel', context: 'backend/Travel'],
+                            [name: 'travel-plan-payment', context: 'backend/Payment'],
+                            [name: 'travel-plan-api-gateway', context: 'backend/api-gateway'],
+                            [name: 'travel-plan-frontend', context: 'frontend']
+                        ]
+
+                        images.each { img ->
+                            echo "Building ${img.name}:${imageTag}"
+                            sh "ci/jenkins/scripts/build-docker-image.sh '${img.name}' '${img.context}' '${imageTag}'"
+                        }
+
+                        def safeJobName = env.JOB_NAME.replaceAll(/[^A-Za-z0-9_.-]/, '-')
+                        def nginxTestContainer = "frontend-nginx-test-${safeJobName}-${env.BUILD_NUMBER}"
+                        sh "ci/jenkins/scripts/validate-nginx-image.sh '${imageTag}' '${nginxTestContainer}'"
+
+                        echo "All Docker images built and frontend Nginx configuration validated with tag: ${imageTag}"
+                    }
+                }
+            }
+        }
+        //CD
+        // Production deployment is allowed only from the protected main branch.
+        stage('Production Deploy') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { params.ACTION == 'DEPLOY' }
+                }
+            }
+            steps {
+                script {
+                    def imageTag = sh(
+                        script: 'ci/jenkins/scripts/get-image-tag.sh',
+                        returnStdout: true
+                    ).trim()
+
+                    def currentTag = sh(
+                        script: "ci/jenkins/scripts/read-current-release.sh '${releaseDir}'",
+                        returnStdout: true
+                    ).trim()
+
+                    if (!(currentTag ==~ /[0-9a-f]{12}/)) {
+                        error("Invalid current production release tag: ${currentTag}")
+                    }
+
+                    sh "ci/jenkins/scripts/inspect-images.sh '${imageTag}' ${deployServices.join(' ')}"
+                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
+                    echo 'All new and recovery images are available.'
+
+                    withCredentials([
+                        file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
+                    ]) {
+                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
+
+                        try {
+                            echo "Deploying release: ${imageTag}"
+                            sh "ci/jenkins/scripts/tag-images.sh '${imageTag}' prod ${deployServices.join(' ')}"
+                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                            sh "ci/jenkins/scripts/record-release.sh deploy '${releaseDir}' '${imageTag}'"
+                            echo "Production release recorded: ${imageTag}"
+                        } catch (Exception deployError) {
+                            echo "Deployment failed. Recovering previous release: ${currentTag}"
+
+                            try {
+                                sh "ci/jenkins/scripts/tag-images.sh '${currentTag}' prod ${deployServices.join(' ')}"
+                                sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                                sh "ci/jenkins/scripts/record-release.sh rollback '${releaseDir}' '${currentTag}'"
+                            } catch (Exception recoveryError) {
+                                error(
+                                    'CRITICAL: Deployment failed and automatic recovery ' +
+                                    "to ${currentTag} also failed. Manual production recovery is required. " +
+                                    "Recovery error: ${recoveryError.message}"
+                                )
+                            }
+
+                            error(
+                                "Deployment of ${imageTag} failed, but recovery to ${currentTag} succeeded. " +
+                                "Original error: ${deployError.message}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Production rollback is also restricted to the protected main branch.
+        stage('Rollback') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { params.ACTION == 'ROLLBACK' }
+                }
+            }
+            steps {
+                script {
+                    def currentTag = sh(
+                        script: "ci/jenkins/scripts/read-current-release.sh '${releaseDir}'",
+                        returnStdout: true
+                    ).trim()
+
+                    if (!(currentTag ==~ /[0-9a-f]{12}/)) {
+                        error("Invalid current production release tag: ${currentTag}")
+                    }
+
+                    def historyText = sh(
+                        script: "ci/jenkins/scripts/list-releases.sh '${releaseDir}'",
+                        returnStdout: true
+                    )
+
+                    def knownReleases = historyText
+                        .readLines()
+                        .collect { it.trim() }
+                        .findAll { it ==~ /[0-9a-f]{12}/ }
+                        .unique()
+
+                    if (!knownReleases.contains(currentTag)) {
+                        error('Current release is missing from release history.')
+                    }
+
+                    def rollbackChoices = knownReleases.findAll { it != currentTag }
+                    if (rollbackChoices.isEmpty()) {
+                        error('No previous successful production release is available.')
+                    }
+
+                    def selectedTag = input(
+                        message: "Current release: ${currentTag}. Select a previous release.",
+                        ok: 'Continue',
+                        parameters: [
+                            choice(
+                                name: 'RELEASE_TAG',
+                                choices: rollbackChoices.join('\n'),
+                                description: 'Previous successful production releases'
+                            )
+                        ]
+                    ).toString().trim()
+
+                    if (!rollbackChoices.contains(selectedTag)) {
+                        error('Selected release is not in the trusted release history.')
+                    }
+
+                    def confirmed = input(
+                        message: "Confirm rollback to ${selectedTag}?",
+                        ok: 'Confirm',
+                        parameters: [
+                            booleanParam(
+                                name: 'CONFIRM_ROLLBACK',
+                                defaultValue: false,
+                                description: 'Confirm production application rollback.'
+                            )
+                        ]
+                    )
+
+                    if (confirmed != true) {
+                        error('Rollback cancelled by user.')
+                    }
+
+                    sh "ci/jenkins/scripts/inspect-images.sh '${selectedTag}' ${deployServices.join(' ')}"
+                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
+
+                    withCredentials([
+                        file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
+                    ]) {
+                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
+
+                        try {
+                            sh "ci/jenkins/scripts/tag-images.sh '${selectedTag}' prod ${deployServices.join(' ')}"
+                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                        } catch (Exception rollbackError) {
+                            echo "Rollback deployment failed. Attempting recovery to ${currentTag}..."
+
+                            try {
+                                sh "ci/jenkins/scripts/tag-images.sh '${currentTag}' prod ${deployServices.join(' ')}"
+                                sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                            } catch (Exception recoveryError) {
+                                error(
+                                    'CRITICAL: Rollback and recovery both failed. ' +
+                                    'Production may be partially deployed. Manual intervention is required. ' +
+                                    "Original release: ${currentTag}. Selected release: ${selectedTag}. " +
+                                    "Recovery error: ${recoveryError.message}"
+                                )
+                            }
+
+                            error(
+                                "Rollback failed, but recovery to ${currentTag} succeeded. " +
+                                "Original error: ${rollbackError.message}"
+                            )
+                        }
+                    }
+
+                    sh "ci/jenkins/scripts/record-release.sh rollback '${releaseDir}' '${selectedTag}'"
+                    echo "Rollback completed successfully: ${selectedTag}"
                 }
             }
         }

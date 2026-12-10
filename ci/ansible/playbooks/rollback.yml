@@ -1,0 +1,21 @@
+- name: Roll back Travel Plan database volumes
+  hosts: local
+  become: false
+  gather_facts: false
+
+  vars_prompt:
+    - name: restore_timestamp
+      prompt: "Timestamp of the restore source containing rollback files"
+      private: false
+    - name: rollback_source
+      prompt: "Rollback source: normal or recovery"
+      private: false
+      default: "normal"
+
+  vars:
+    project_root: "{{ playbook_dir }}/../../.."
+    backup_root: "{{ lookup('env', 'HOME') }}/backups/travel-plan"
+    recovery_root: "{{ lookup('env', 'HOME') }}/recovery/travel-plan"
+
+  roles:
+    - rollback

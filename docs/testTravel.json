@@ -9,7 +9,6 @@
     "discountPercent": 20.0,
     "status": "PUBLISHED"
   },
-
   {
     "id": "67fb16b1-2dc5-4dcb-906d-4a4a09d2b3c7",
     "city": "oujda",
@@ -20,7 +19,6 @@
     "activities": [],
     "accommodations": []
   },
-
   {
     "id": "e43b1984-7059-4408-98a7-3e745a48e786",
     "type": "FLIGHT",

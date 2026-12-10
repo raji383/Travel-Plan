@@ -5,22 +5,29 @@ services:
       context: ./jenkins
       dockerfile: Dockerfile
     container_name: jenkins
-    networks:
-      - jenkins
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
-    restart: unless-stopped
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+      JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/azraji/jenkins-workspaces/$${ITEM_FULL_NAME}"
+    group_add:
+      - "0"
     volumes:
       - jenkins_home:/var/jenkins_home
+      - ${DOCKER_SOCK:-/run/user/68568/docker.sock}:/var/run/docker.sock
+      - /home/azraji/jenkins-workspaces:/home/azraji/jenkins-workspaces
     depends_on:
       - sonarqube
+    networks:
+      - jenkins
 
   sonarqube:
     image: sonarqube:community
     container_name: sonarqube
     restart: unless-stopped
     ports:
-      - "9000:9000"
+      - "127.0.0.1:9000:9000"
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
     ulimits:
@@ -28,9 +35,9 @@ services:
         soft: 131072
         hard: 131072
     volumes:
-      - sonar269_data:/opt/sonarqube/data
-      - sonar269_extensions:/opt/sonarqube/extensions
-      - sonar269_logs:/opt/sonarqube/logs
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
     networks:
       - jenkins
 
@@ -45,11 +52,11 @@ services:
 volumes:
   jenkins_home:
     name: travel-plan_jenkins_home
-  sonar269_data:
+  sonar_data:
     name: travel-plan_sonar269_data
-  sonar269_extensions:
+  sonar_extensions:
     name: travel-plan_sonar269_extensions
-  sonar269_logs:
+  sonar_logs:
     name: travel-plan_sonar269_logs
   neo4j_data:
 

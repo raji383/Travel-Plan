@@ -4,6 +4,7 @@
   gather_facts: true
 
   vars:
+    project_root: "{{ playbook_dir }}/../../.."
     backup_timestamp: "{{ ansible_facts['date_time']['iso8601_basic_short'] }}"
     backup_root: "{{ lookup('env', 'HOME') }}/backups/travel-plan"
     backup_dir: "{{ backup_root }}/{{ backup_timestamp }}"

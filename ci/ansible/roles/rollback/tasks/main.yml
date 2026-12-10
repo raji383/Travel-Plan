@@ -1,0 +1,158 @@
+- name: Validate rollback request
+  ansible.builtin.assert:
+    that:
+      - restore_timestamp is match('^20[0-9]{6}T[0-9]{6}$')
+      - rollback_source in ['normal', 'recovery']
+    fail_msg: "Rollback cancelled. Use YYYYMMDDTHHMMSS and source normal or recovery."
+
+- name: Require exact rollback confirmation
+  ansible.builtin.pause:
+    prompt: "Type ROLLBACK {{ restore_timestamp }} to continue"
+  register: rollback_confirmation
+
+- name: Validate rollback confirmation
+  ansible.builtin.assert:
+    that:
+      - rollback_confirmation.user_input == 'ROLLBACK ' ~ restore_timestamp
+    fail_msg: "Rollback cancelled."
+
+- name: Select rollback source directory
+  ansible.builtin.set_fact:
+    rollback_dir: >-
+      {{
+        (recovery_root ~ '/' ~ restore_timestamp)
+        if rollback_source == 'recovery'
+        else (backup_root ~ '/' ~ restore_timestamp)
+      }}
+
+- name: Verify rollback source directory
+  ansible.builtin.stat:
+    path: "{{ rollback_dir }}"
+  register: rollback_source_directory
+
+- name: Require rollback source directory
+  ansible.builtin.assert:
+    that:
+      - rollback_source_directory.stat.exists
+      - rollback_source_directory.stat.isdir
+    fail_msg: "Rollback source does not exist: {{ rollback_dir }}"
+
+- name: Read rollback volume names
+  ansible.builtin.slurp:
+    src: "{{ rollback_dir }}/{{ item }}"
+  loop:
+    - rollback-postgres-volume.txt
+    - rollback-neo4j-volume.txt
+  register: rollback_volume_files
+
+- name: Validate rollback volume names
+  ansible.builtin.assert:
+    that:
+      - (rollback_volume_files.results[0].content | b64decode | trim | length) > 0
+      - (rollback_volume_files.results[1].content | b64decode | trim | length) > 0
+    fail_msg: "Rollback source has missing database volume names."
+
+- name: Verify original PostgreSQL volume exists
+  ansible.builtin.command:
+    argv:
+      - docker
+      - volume
+      - inspect
+      - "{{ rollback_volume_files.results[0].content | b64decode | trim }}"
+  changed_when: false
+
+- name: Verify original Neo4j volume exists
+  ansible.builtin.command:
+    argv:
+      - docker
+      - volume
+      - inspect
+      - "{{ rollback_volume_files.results[1].content | b64decode | trim }}"
+  changed_when: false
+
+- name: Activate original database volumes
+  ansible.builtin.lineinfile:
+    path: "{{ project_root }}/.env"
+    regexp: "^{{ item.key }}="
+    line: "{{ item.key }}={{ item.value }}"
+    create: false
+  loop:
+    - key: POSTGRES_DATA_VOLUME
+      value: "{{ rollback_volume_files.results[0].content | b64decode | trim }}"
+    - key: NEO4J_DATA_VOLUME
+      value: "{{ rollback_volume_files.results[1].content | b64decode | trim }}"
+
+- name: Stop application and database services
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, stop, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - frontend
+    - api-gateway
+    - payment
+    - travel
+    - users
+    - eureka
+    - neo4j
+    - postgres
+
+- name: Remove database containers only
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, rm, --force, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - postgres
+    - neo4j
+
+- name: Recreate original database services
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, up, -d, --force-recreate, postgres, neo4j]
+  args:
+    chdir: "{{ project_root }}"
+
+- name: Wait for PostgreSQL rollback readiness
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, exec, "-T", postgres, pg_isready]
+  args:
+    chdir: "{{ project_root }}"
+  register: rollback_postgres
+  until: rollback_postgres.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+- name: Restart application services
+  ansible.builtin.command:
+    argv: [docker, compose, -f, compose.prod.yaml, up, -d, "{{ item }}"]
+  args:
+    chdir: "{{ project_root }}"
+  loop:
+    - eureka
+    - users
+    - travel
+    - payment
+    - api-gateway
+    - frontend
+
+- name: Verify Neo4j databases after rollback
+  ansible.builtin.shell: |
+    set -euo pipefail
+    auth="$(docker inspect --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}' travel-plan-neo4j-1 \
+      | sed -n 's/^NEO4J_AUTH=//p')"
+    username="${auth%%/*}"
+    password="${auth#*/}"
+    docker compose -f compose.prod.yaml exec -T neo4j \
+      cypher-shell -u "$username" -p "$password" \
+      "SHOW DATABASES YIELD name, currentStatus WHERE name IN ['system','neo4j'] AND currentStatus='online' RETURN count(*)" \
+      >/dev/null
+  args:
+    executable: /bin/bash
+    chdir: "{{ project_root }}"
+  register: rollback_neo4j
+  until: rollback_neo4j.rc == 0
+  retries: 30
+  delay: 3
+  changed_when: false
+  no_log: true
