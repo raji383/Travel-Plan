@@ -34,7 +34,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
@@ -55,7 +54,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
@@ -88,7 +86,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
