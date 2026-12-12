@@ -122,8 +122,15 @@ Ansible, and records the successful release. If deployment fails, it retags
 the current release and reruns Ansible as a recovery attempt.
 
 Rollback is interactive. Jenkins reads trusted release history, asks for a
-release tag, confirms the action, verifies images, deploys the selected tag,
-and records the selected tag as current.
+release tag, confirms the action, verifies both the selected and current
+images, and runs `rollback-production.sh`.
+
+The rollback script retags the selected images as `prod`, redeploys them
+through the remaining `deploy.yml` Ansible playbook, and automatically retags
+and redeploys the current release if the rollback deployment fails. If both
+attempts fail, the pipeline reports a critical manual-intervention condition.
+Rollback is application-only: database content and schema are not restored
+because no database restore or rollback playbooks are part of this project.
 
 ## Validation
 

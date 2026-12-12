@@ -13,7 +13,6 @@ flowchart TD
     Deploy --> Jenkins["Jenkins"]
     Deploy --> Ansible["Ansible"]
     Deploy --> Monitoring["Monitoring"]
-    Deploy --> Recovery["Backup and recovery"]
 ```
 
 ## Getting started

@@ -31,7 +31,7 @@ flowchart LR
 | **Development** | [Local setup and commands](docs/development.md) |
 | **API** | [Routes and authentication](docs/api.md) |
 | **Deployment** | [Docker, Jenkins, and Ansible](docs/deployment.md) |
-| **Operations** | [Backup, monitoring, and recovery](docs/ansible.md) |
+| **Operations** | [Ansible and monitoring](docs/ansible.md) |
 
 ## Technology stack
 
@@ -67,7 +67,7 @@ flowchart LR
 - Docker Engine and Docker Compose v2
 - Java 17 and Maven wrapper use only when running services outside Compose
 - Node.js 24 and npm 11 for direct frontend runs
-- Ansible 2.18+ for deployment and disaster-recovery playbooks
+- Ansible 2.18+ for deployment automation
 
 ## Quick start
 
@@ -178,5 +178,4 @@ For Jenkins and Ansible deployment, see [Deployment](docs/deployment.md).
 - The gateway removes caller-supplied identity headers and derives identity
   from the validated JWT.
 - Internal service ports should not be exposed on an untrusted network.
-- Backup and restore procedures are documented in [Ansible operations](docs/ansible.md).
 - Never run destructive Compose volume commands during normal operations.

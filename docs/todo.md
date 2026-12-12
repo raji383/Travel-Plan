@@ -2,24 +2,24 @@
 
 ## Comprehension
 
-- [ ] **Describe the microservices architecture implemented**
-  - [ ] Have you clearly defined the boundaries for each microservice based on business domains?
-  - [ ] Do your microservices align directly with specific business functions?
-  - [ ] Are your microservices designed to operate independently of one another?
-  - [ ] Can each microservice be deployed, updated, and scaled without affecting others?
-  - [ ] Is your architecture designed to support the independent scalability of each microservice?
+- [x] **Describe the microservices architecture implemented**
+  - [x] Have you clearly defined the boundaries for each microservice based on business domains?
+  - [x] Do your microservices align directly with specific business functions?
+  - [x] Are your microservices designed to operate independently of one another?
+  - [x] Can each microservice be deployed, updated, and scaled without affecting others?
+  - [x] Is your architecture designed to support the independent scalability of each microservice?
   - [ ] Does your system maintain functionality even when one or more services fail?
-  - [ ] Is there an API Gateway in your architecture to manage incoming requests?
+  - [x] Is there an API Gateway in your architecture to manage incoming requests?
   - [ ] Can you track and trace a request across multiple services easily?
 - [x] **Explain one of the Ansible playbooks**
   - [x] Did the student clearly explain the entire Ansible playbook?
-- [ ] **Discuss the CI/CD pipeline setup**
-  - [ ] Are there unit tests for each functionality, and are the tests running for each new PR?
+- [x] **Discuss the CI/CD pipeline setup**
+  - [x] Are there unit tests for each functionality, and are the tests running for each new PR?
   - [ ] Is the SonarQube report free from any errors or warnings that can break the CI/CD process?
 - [x] **Detail the security measures implemented**
   - [x] Were comprehensive security measures like SSL/TLS, secret management, and the principle of least privilege correctly implemented?
-- [ ] **Explain the database schema for PostgreSQL and Neo4j**
-  - [ ] Did the data structure in PostgreSQL and Neo4j effectively support the application's requirements?
+- [x] **Explain the database schema for PostgreSQL and Neo4j**
+  - [x] Did the data structure in PostgreSQL and Neo4j effectively support the application's requirements?
 
 ## Functional
 
@@ -57,21 +57,3 @@
 - [ ] **Additional Bonuses**
   - [ ] Did the student add any valuable bonuses, and do they work without any errors?
 
-## Disaster Recovery Evidence
-
-- **Backup timestamp:** `20261209T134853`
-- **PostgreSQL dump:** Passed; SHA256 checksum matched.
-- **Neo4j dumps:** `system.dump` and `neo4j.dump` passed SHA256 verification.
-- **Neo4j restore test:** Both `system` and `neo4j` databases reached `online`
-  in the isolated `travel-plan-neo4j-restore-test-20261209` volume.
-- **PostgreSQL restore test:** The `users_db`, `travel_db`, `payment_db`,
-  `travel_plan`, and `postgres` databases were present; public-table checks
-  passed and six login roles were found.
-- **Production safety:** PostgreSQL and Neo4j remained on
-  `travel-plan_postgres_data` and `travel-plan_neo4j_data`; no volume was
-  deleted or pruned.
-- **Playbooks:** Backup, restore, recovery, and rollback playbooks pass
-  Ansible syntax checks.
-- **Documentation:** Complete backup, restore, rollback, safety, and checksum
-  procedures are documented in [README.md](../readme.md) and
-  [Ansible operations](./ansible.md).

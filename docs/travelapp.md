@@ -18,7 +18,7 @@ travel offers and an administrator dashboard.
 - Neo4j and PostgreSQL Docker volumes
 - Docker Compose development and production stacks
 - Jenkins build/test/quality/deploy pipeline
-- Ansible deployment and database snapshot/restore automation
+- Ansible deployment automation
 - Prometheus, Grafana, Loki, and Grafana Alloy monitoring configuration
 
 ## Roles
