@@ -33,9 +33,6 @@ start before starting Travel, persists its data in `neo4j_data` and logs in
 the production host. Development Compose publishes the browser and Bolt ports
 on localhost (`7474` and `7687`).
 
-Use the [Ansible operations](ansible.md) backup and restore procedures to
-protect and recover Neo4j data.
-
 ## Jenkins setup
 
 Start Jenkins and SonarQube:
@@ -112,20 +109,8 @@ Rollback requires:
 - confirmation in Jenkins
 
 For application-only rollback, Jenkins retags the selected images as `prod`
-and reruns Ansible. Database rollback is a separate Ansible volume restore
-operation.
+and reruns the `deploy.yml` Ansible playbook. If deployment fails, Jenkins
+automatically retags and redeploys the current release. Database rollback is
+not performed; database restore playbooks are intentionally not included.
 
-## Database backup
-
-See [Ansible operations](ansible.md) for complete backup, restore, recovery,
-and rollback procedures.
-
-At a minimum:
-
-```sh
-cd ci/ansible
-ansible-playbook -i inventory/hosts.ini playbooks/backup.yml
-```
-
-Never use `docker compose down -v` or prune volumes as part of backup or
-rollback.
+Never use `docker compose down -v` or prune volumes during deployment.

@@ -34,7 +34,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
@@ -55,7 +54,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
@@ -88,7 +86,6 @@ pipeline {
                 allOf {
                     anyOf {
                         branch 'main'
-                        branch 'Ansible'
                         changeRequest()
                     }
                     expression { params.ACTION == 'DEPLOY' }
@@ -304,35 +301,18 @@ pipeline {
                         error('Rollback cancelled by user.')
                     }
 
-                    sh "ci/jenkins/scripts/inspect-images.sh '${selectedTag}' ${deployServices.join(' ')}"
-                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
-
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
                     ]) {
                         sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
 
                         try {
-                            sh "ci/jenkins/scripts/tag-images.sh '${selectedTag}' prod ${deployServices.join(' ')}"
-                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                            sh "ci/jenkins/scripts/rollback-production.sh '${selectedTag}' '${currentTag}' ${deployServices.join(' ')}"
                         } catch (Exception rollbackError) {
-                            echo "Rollback deployment failed. Attempting recovery to ${currentTag}..."
-
-                            try {
-                                sh "ci/jenkins/scripts/tag-images.sh '${currentTag}' prod ${deployServices.join(' ')}"
-                                sh 'ci/jenkins/scripts/deploy-ansible.sh'
-                            } catch (Exception recoveryError) {
-                                error(
-                                    'CRITICAL: Rollback and recovery both failed. ' +
-                                    'Production may be partially deployed. Manual intervention is required. ' +
-                                    "Original release: ${currentTag}. Selected release: ${selectedTag}. " +
-                                    "Recovery error: ${recoveryError.message}"
-                                )
-                            }
-
                             error(
-                                "Rollback failed, but recovery to ${currentTag} succeeded. " +
-                                "Original error: ${rollbackError.message}"
+                                "Rollback failed and was not completed successfully. " +
+                                "Original release: ${currentTag}. Selected release: ${selectedTag}. " +
+                                "Rollback output: ${rollbackError.message}"
                             )
                         }
                     }

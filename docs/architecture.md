@@ -99,7 +99,7 @@ PostgreSQL initializes three application databases and owners using
 ### Neo4j
 
 Neo4j runs in development and production Compose stacks and has persisted
-volumes plus backup/restore automation. The Travel service owns the graph
+volumes. The Travel service owns the graph
 integration: it mirrors travel IDs and titles as `Travel` nodes, destination
 names as `City` nodes, and their ordered itinerary as `VISITS` relationships.
 Travel creation and updates, destination changes, and travel deletion update
