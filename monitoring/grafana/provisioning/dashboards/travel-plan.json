@@ -368,7 +368,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[1m]))",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -504,7 +504,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum(rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])), 0.001)",
+          "expr": "sum(rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[5m])), 0.001)",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
@@ -655,7 +655,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
+          "expr": "sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[1m]))",
           "legendFormat": "{{job}}",
           "refId": "A",
           "editorMode": "code",
@@ -720,7 +720,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job) (rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[5m]))",
+          "expr": "sum by (job) (rate(http_server_requests_seconds_sum{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[5m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[5m]))",
           "legendFormat": "{{job}}",
           "refId": "A",
           "editorMode": "code",
@@ -785,7 +785,7 @@
             "type": "prometheus",
             "uid": "${ds_prometheus}"
           },
-          "expr": "sum by (job, status) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:regex}\"}[1m]))",
+          "expr": "sum by (job, status) (rate(http_server_requests_seconds_count{job=~\"${service:regex}\", uri!~\"/actuator.*\", method=~\"${http_method:regex}\", status=~\"${status_class:raw}\"}[1m]))",
           "legendFormat": "{{job}} {{status}}",
           "refId": "A",
           "editorMode": "code",
@@ -1221,7 +1221,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service=~\"${service:regex}\"} |= \"http_request_completed\" |= \"$search\" | json | __error__=\"\" | status=~\"${status_class:regex}\" | method=~\"${http_method:regex}\" | level=~\"${log_level:regex}\" | duration_ms >= ${min_duration_ms} | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms level={{.level}} source={{.trace_id_source}}\"",
+          "expr": "{service=~\"${service:regex}\"} |= \"http_request_completed\" |= \"$search\" | json | __error__=\"\" | status=~\"${status_class:raw}\" | method=~\"${http_method:regex}\" | level=~\"${log_level:regex}\" | duration_ms >= ${min_duration_ms} | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms level={{.level}} source={{.trace_id_source}}\"",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
