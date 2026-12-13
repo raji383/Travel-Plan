@@ -12,22 +12,27 @@
 ## Start Jenkins and SonarQube
 
 ```sh
-cd ci
-docker compose up -d --build
+cd ci/jenkins
+docker compose --env-file ../../.env up -d --build
 ```
 
 Jenkins is published on `127.0.0.1:8080`; SonarQube is published on
 `127.0.0.1:9000`.
 
-The Compose configuration uses a Docker socket and Jenkins workspace mount.
+The Compose configuration uses the host Docker socket configured by
+`DOCKER_SOCKET` and host workspace directory configured by
+`JENKINS_WORKSPACE_DIR` in the repository-root `.env` file. Set
+`JENKINS_WORKSPACE_DIR` to a directory under your host user's home; for
+example, `/home/ranniz/jenkins-workspaces`. Pass `--env-file ../.env` when
+running Compose from `ci` so it loads these paths.
 The Jenkins container receives supplemental groups `0` and `55297`; `55297`
 must match the host group that can write to the workspace mount. If the host
 uses a different group ID, update `group_add` in `ci/compose.yaml` accordingly.
-Existing workspace files must also be group-writable by that group. For
-example:
+Existing workspace files must also be group-writable by that group. Use your
+configured host path in commands like:
 
 ```sh
-chmod -R g+rwX /home/azraji/jenkins-workspaces/<job-workspace>
+chmod -R g+rwX /home/your-user/jenkins-workspaces/job-workspace
 ```
 
 Git also needs to trust the mounted workspace because host and container user

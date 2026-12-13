@@ -16,8 +16,8 @@ services:
       - "55297"
     volumes:
       - jenkins_home:/var/jenkins_home
-      - ${DOCKER_SOCK:-/run/user/68568/docker.sock}:/var/run/docker.sock
-      - /home/azraji/jenkins-workspaces:/home/azraji/jenkins-workspaces
+      - ${DOCKER_SOCKET:?Set DOCKER_SOCKET in ../.env}:/var/run/docker.sock
+      - ${JENKINS_WORKSPACE_DIR:?Set JENKINS_WORKSPACE_DIR in ../.env}:/home/azraji/jenkins-workspaces
     depends_on:
       - sonarqube
     networks:
@@ -42,13 +42,6 @@ services:
     networks:
       - jenkins
 
-  neo4j:
-    image: neo4j:5
-    ports: ["7474:7474", "7687:7687"]
-    environment:
-      NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
-    volumes:
-      - neo4j_data:/data
 
 volumes:
   jenkins_home:
@@ -59,7 +52,7 @@ volumes:
     name: travel-plan_sonar269_extensions
   sonar_logs:
     name: travel-plan_sonar269_logs
-  neo4j_data:
+
 
 networks:
   jenkins:
