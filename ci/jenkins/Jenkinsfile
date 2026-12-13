@@ -331,7 +331,7 @@ pipeline {
 
         success {
             mail(
-                to: 'zdine30@gmail.com',
+                to: 'zdine30@gmail.com , annizreda07@gmail.com',
                 subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: """Build succeeded.
 
@@ -344,7 +344,7 @@ Logs: ${env.BUILD_URL}"""
 
         failure {
             mail(
-                to: 'zdine30@gmail.com',
+                to: 'zdine30@gmail.com,annizreda07@gmail.com',
                 subject: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: """Build failed during pipeline execution.
 
