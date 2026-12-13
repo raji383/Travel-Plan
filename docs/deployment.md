@@ -108,6 +108,23 @@ Rollback requires:
 - Docker images for every deployed service
 - confirmation in Jenkins
 
+Production deployment fails closed if this state is missing or inconsistent.
+Before the first Jenkins-managed deployment, or after restoring Jenkins without
+its release state, verify the tag currently deployed in production and confirm
+that all six `travel-plan-*:<tag>` images are available to Jenkins' Docker
+engine. From the checked-out repository inside the Jenkins container, initialize
+the state with:
+
+```sh
+ci/jenkins/scripts/record-release.sh deploy \
+  /var/jenkins_home/travel-plan-releases <verified-12-character-tag>
+```
+
+Do not initialize the state with the candidate build tag unless that release is
+already the one deployed in production. If release state is lost, restore it
+from backup or verify the deployed tag before initializing; the pipeline will
+not guess a rollback target.
+
 For application-only rollback, Jenkins retags the selected images as `prod`
 and reruns the `deploy.yml` Ansible playbook. If deployment fails, Jenkins
 automatically retags and redeploys the current release. Database rollback is

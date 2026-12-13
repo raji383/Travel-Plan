@@ -1,9 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-RELEASE_DIR="$1"
+if [[ "$#" -ne 1 ]]; then
+  echo "Usage: $0 RELEASE_DIR" >&2
+  exit 2
+fi
 
-test -s "${RELEASE_DIR}/current.txt"
-test -s "${RELEASE_DIR}/history.txt"
-grep -Fxq "$(cat "${RELEASE_DIR}/current.txt")" "${RELEASE_DIR}/history.txt"
-cat "${RELEASE_DIR}/current.txt"
+RELEASE_DIR="$1"
+CURRENT_FILE="${RELEASE_DIR}/current.txt"
+HISTORY_FILE="${RELEASE_DIR}/history.txt"
+
+if [[ ! -d "${RELEASE_DIR}" ]]; then
+  echo "Release state directory is missing: ${RELEASE_DIR}" >&2
+  echo "Refusing deployment without a verified current production release." >&2
+  echo "Restore the Jenkins release state or initialize it from the verified production tag." >&2
+  exit 1
+fi
+
+if [[ ! -s "${CURRENT_FILE}" ]]; then
+  echo "Current release file is missing or empty: ${CURRENT_FILE}" >&2
+  echo "Refusing deployment without a verified current production release." >&2
+  exit 1
+fi
+
+if [[ ! -s "${HISTORY_FILE}" ]]; then
+  echo "Release history file is missing or empty: ${HISTORY_FILE}" >&2
+  echo "Refusing deployment without a verified current production release." >&2
+  exit 1
+fi
+
+CURRENT_TAG="$(cat "${CURRENT_FILE}")"
+if [[ ! "${CURRENT_TAG}" =~ ^[0-9a-f]{12}$ ]]; then
+  echo "Invalid current release tag in ${CURRENT_FILE}: ${CURRENT_TAG}" >&2
+  exit 1
+fi
+
+if ! grep -Fxq "${CURRENT_TAG}" "${HISTORY_FILE}"; then
+  echo "Current release tag ${CURRENT_TAG} is absent from ${HISTORY_FILE}" >&2
+  exit 1
+fi
+
+printf '%s\n' "${CURRENT_TAG}"
