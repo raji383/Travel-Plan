@@ -48,6 +48,8 @@ services:
     restart: unless-stopped
     environment:
       REGISTRY_PORT: 8761
+    ports:
+      - "8761:8761"
     networks:
       - travel-network
 

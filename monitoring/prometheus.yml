@@ -4,10 +4,21 @@ global:
 scrape_configs:
   - job_name: api-gateway
     metrics_path: /actuator/prometheus
-    dns_sd_configs:
-      - names: [api-gateway]
-        type: A
-        port: 8080
+    scheme: https
+    tls_config:
+      # The gateway uses its bundled self-signed certificate inside the
+      # Compose network. Prometheus can reach it directly without public TLS.
+      insecure_skip_verify: true
+    eureka_sd_configs:
+      - server: http://eureka:8761/eureka
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        regex: API-GATEWAY
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_status]
+        regex: UP
+        action: keep
 
   - job_name: eureka
     metrics_path: /actuator/prometheus
@@ -18,21 +29,39 @@ scrape_configs:
 
   - job_name: users
     metrics_path: /actuator/prometheus
-    dns_sd_configs:
-      - names: [users]
-        type: A
-        port: 8081
+    eureka_sd_configs:
+      - server: http://eureka:8761/eureka
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        regex: USERS
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_status]
+        regex: UP
+        action: keep
 
   - job_name: travel
     metrics_path: /actuator/prometheus
-    dns_sd_configs:
-      - names: [travel]
-        type: A
-        port: 8082
+    eureka_sd_configs:
+      - server: http://eureka:8761/eureka
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        regex: TRAVEL
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_status]
+        regex: UP
+        action: keep
 
   - job_name: payment
     metrics_path: /actuator/prometheus
-    dns_sd_configs:
-      - names: [payment]
-        type: A
-        port: 8083
+    eureka_sd_configs:
+      - server: http://eureka:8761/eureka
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        regex: PAYMENT
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_status]
+        regex: UP
+        action: keep
