@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "$#" -ne 1 ]]; then
-  echo "Usage: $0 RELEASE_DIR" >&2
+ALLOW_MISSING=false
+if [[ "$#" -eq 2 && "$1" == "--allow-missing" ]]; then
+  ALLOW_MISSING=true
+  shift
+elif [[ "$#" -ne 1 ]]; then
+  echo "Usage: $0 [--allow-missing] RELEASE_DIR" >&2
   exit 2
 fi
 
@@ -11,6 +15,9 @@ CURRENT_FILE="${RELEASE_DIR}/current.txt"
 HISTORY_FILE="${RELEASE_DIR}/history.txt"
 
 if [[ ! -d "${RELEASE_DIR}" ]]; then
+  if [[ ! -e "${RELEASE_DIR}" && ! -L "${RELEASE_DIR}" && "${ALLOW_MISSING}" == true ]]; then
+    exit 0
+  fi
   echo "Release state directory is missing: ${RELEASE_DIR}" >&2
   echo "Refusing deployment without a verified current production release." >&2
   echo "Restore the Jenkins release state or initialize it from the verified production tag." >&2

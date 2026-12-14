@@ -122,9 +122,11 @@ current and historical release tags in:
 /var/jenkins_home/travel-plan-releases
 ```
 
-The production deploy stage verifies new and recovery images, deploys with
-Ansible, and records the successful release. If deployment fails, it retags
-the current release and reruns Ansible as a recovery attempt.
+The production deploy stage verifies new images, deploys with Ansible, and
+records the successful release. When a current release is recorded, it also
+verifies that release and uses it for recovery if deployment fails. An initial
+deployment with no recorded release is allowed, but a failure has no automatic
+recovery target and requires manual production recovery.
 
 Rollback is interactive. Jenkins reads trusted release history, asks for a
 release tag, confirms the action, verifies both the selected and current

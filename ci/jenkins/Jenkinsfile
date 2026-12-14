@@ -182,17 +182,22 @@ pipeline {
                     ).trim()
 
                     def currentTag = sh(
-                        script: "ci/jenkins/scripts/read-current-release.sh '${releaseDir}'",
+                        script: "ci/jenkins/scripts/read-current-release.sh --allow-missing '${releaseDir}'",
                         returnStdout: true
                     ).trim()
+                    def hasCurrentRelease = !currentTag.isEmpty()
 
-                    if (!(currentTag ==~ /[0-9a-f]{12}/)) {
+                    if (hasCurrentRelease && !(currentTag ==~ /[0-9a-f]{12}/)) {
                         error("Invalid current production release tag: ${currentTag}")
                     }
 
                     sh "ci/jenkins/scripts/inspect-images.sh '${imageTag}' ${deployServices.join(' ')}"
-                    sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
-                    echo 'All new and recovery images are available.'
+                    if (hasCurrentRelease) {
+                        sh "ci/jenkins/scripts/inspect-images.sh '${currentTag}' ${deployServices.join(' ')}"
+                        echo 'All new and recovery images are available.'
+                    } else {
+                        echo 'No previous release is recorded. Initial deployment has no automatic recovery target.'
+                    }
 
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
@@ -206,6 +211,14 @@ pipeline {
                             sh "ci/jenkins/scripts/record-release.sh deploy '${releaseDir}' '${imageTag}'"
                             echo "Production release recorded: ${imageTag}"
                         } catch (Exception deployError) {
+                            if (!hasCurrentRelease) {
+                                error(
+                                    "Initial deployment of ${imageTag} failed. No previous release is recorded " +
+                                    "for automatic recovery; manual production recovery is required. " +
+                                    "Original error: ${deployError.message}"
+                                )
+                            }
+
                             echo "Deployment failed. Recovering previous release: ${currentTag}"
 
                             try {

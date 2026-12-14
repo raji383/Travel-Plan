@@ -108,12 +108,15 @@ Rollback requires:
 - Docker images for every deployed service
 - confirmation in Jenkins
 
-Production deployment fails closed if this state is missing or inconsistent.
-Before the first Jenkins-managed deployment, or after restoring Jenkins without
-its release state, verify the tag currently deployed in production and confirm
-that all six `travel-plan-*:<tag>` images are available to Jenkins' Docker
-engine. From the checked-out repository inside the Jenkins container, initialize
-the state with:
+When a current release is recorded, production deployment verifies it and
+automatically recovers to it if deployment fails. If no release state exists,
+Jenkins permits an initial deployment, but there is no automatic recovery
+target if that deployment fails. After a successful deployment, Jenkins records
+the new release. If Jenkins release state was lost while production is already
+running, restore it from backup or verify the deployed tag and confirm that all
+six `travel-plan-*:<tag>` images are available to Jenkins' Docker engine. From
+the checked-out repository inside the Jenkins container, initialize the state
+with:
 
 ```sh
 ci/jenkins/scripts/record-release.sh deploy \
