@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+NGINX_DNS_RESOLVER="$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)"
+if [ -z "${NGINX_DNS_RESOLVER}" ]; then
+    echo "No DNS resolver is configured in /etc/resolv.conf." >&2
+    exit 1
+fi
+
+export NGINX_DNS_RESOLVER

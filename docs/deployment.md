@@ -22,6 +22,8 @@ flowchart LR
 - Ansible deploys `compose.prod.yaml`.
 - Compose runs PostgreSQL, Neo4j, Eureka, application services, frontend,
   Loki, Alloy, Prometheus, and Grafana.
+- The frontend Nginx proxy reads its DNS resolver from the container's
+  `/etc/resolv.conf`, supporting Docker's embedded DNS and Podman's network DNS.
 
 ## Neo4j
 
