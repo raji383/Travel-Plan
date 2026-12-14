@@ -21,6 +21,16 @@
     state: directory
     mode: "0700"
 
+- name: Create production runtime asset directories
+  ansible.builtin.file:
+    path: "{{ deployment_root }}/{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - scripts
+    - frontend/certs
+    - monitoring
+
 - name: Stage production Compose file
   ansible.builtin.copy:
     src: "{{ project_root }}/compose.prod.yaml"
