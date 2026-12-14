@@ -1261,7 +1261,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service=~\"${service:regex}\"} |= \"\\\"level\\\"\" | json | __error__=\"\" | level=~\"ERROR|WARN\" |= \"$search\" | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms {{.message}}\"",
+          "expr": "{service=~\"${service:regex}\"} |= \"\\\"level\\\"\" |= \"$search\" | json | __error__=\"\" | level=~\"ERROR|WARN\" | line_format \"trace={{.trace_id}} request={{.request_id}} {{.method}} {{.path}} status={{.status}} duration={{.duration_ms}}ms {{.message}}\"",
           "legendFormat": "",
           "refId": "A",
           "editorMode": "code",
