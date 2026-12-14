@@ -15,6 +15,43 @@
       - environment_file.stat.exists
     fail_msg: "Production Compose file or .env file is missing."
 
+- name: Create persistent production runtime directory
+  ansible.builtin.file:
+    path: "{{ deployment_root }}"
+    state: directory
+    mode: "0700"
+
+- name: Stage production Compose file
+  ansible.builtin.copy:
+    src: "{{ project_root }}/compose.prod.yaml"
+    dest: "{{ deployment_root }}/compose.prod.yaml"
+    mode: "0644"
+
+- name: Stage production environment file
+  ansible.builtin.copy:
+    src: "{{ project_root }}/.env"
+    dest: "{{ deployment_root }}/.env"
+    mode: "0600"
+  no_log: true
+
+- name: Stage database initialization script
+  ansible.builtin.copy:
+    src: "{{ project_root }}/scripts/init-databases.sh"
+    dest: "{{ deployment_root }}/scripts/init-databases.sh"
+    mode: preserve
+
+- name: Stage frontend certificates
+  ansible.builtin.copy:
+    src: "{{ project_root }}/frontend/certs/"
+    dest: "{{ deployment_root }}/frontend/certs/"
+    mode: preserve
+
+- name: Stage monitoring configuration
+  ansible.builtin.copy:
+    src: "{{ project_root }}/monitoring/"
+    dest: "{{ deployment_root }}/monitoring/"
+    mode: preserve
+
 - name: Build production application images from this checkout
   ansible.builtin.command:
     argv:
@@ -40,7 +77,7 @@
 
 - name: Deploy Travel Plan production stack
   community.docker.docker_compose_v2:
-    project_src: "{{ project_root }}"
+    project_src: "{{ deployment_root }}"
     files:
       - compose.prod.yaml
     state: present
@@ -54,7 +91,7 @@
   ansible.builtin.command:
     argv: [docker, compose, -f, compose.prod.yaml, exec, "-T", postgres, pg_isready]
   args:
-    chdir: "{{ project_root }}"
+    chdir: "{{ deployment_root }}"
   register: postgres_ready
   until: postgres_ready.rc == 0
   retries: 30
@@ -79,7 +116,7 @@
       >/dev/null
   args:
     executable: /bin/bash
-    chdir: "{{ project_root }}"
+    chdir: "{{ deployment_root }}"
   register: neo4j_ready
   until: neo4j_ready.rc == 0
   retries: 30
@@ -100,7 +137,7 @@
       - -q
       - "{{ item.name }}"
   args:
-    chdir: "{{ project_root }}"
+    chdir: "{{ deployment_root }}"
   loop:
     - { name: postgres, expected: 1 }
     - { name: neo4j, expected: 1 }

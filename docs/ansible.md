@@ -14,6 +14,12 @@ Direct playbook runs build the `:prod` application images from this checkout.
 Jenkins disables that build step and deploys already-built, verified release
 images.
 
+Compose and its bind-mounted runtime files are staged under the persistent
+`travel-plan-runtime` directory beside the Jenkins workspace. This keeps
+container mounts valid after Jenkins cleans the checkout. The directory
+contains the production `.env` and frontend certificates; keep it restricted
+and do not remove it while the stack is deployed.
+
 ## Inventory and variables
 
 `inventory/hosts.ini` defines a local-only `localhost` target. Global variables
