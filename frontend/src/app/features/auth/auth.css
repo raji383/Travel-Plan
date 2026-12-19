@@ -156,6 +156,23 @@ input[aria-invalid='true'] {
   font-size: 12px;
 }
 
+.register-prompt {
+  margin: 16px 0 0;
+  color: #68758a;
+  font-size: 13px;
+  text-align: center;
+}
+
+.register-prompt a {
+  color: #2563eb;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.register-prompt a:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 480px) {
   .login-card {
     padding: 30px 24px;

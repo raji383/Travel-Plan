@@ -11,9 +11,12 @@ import { Travels } from './shared/components/travels/travels';
 import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
 import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
+import { Register } from './features/register/register';
 
 export const routes: Routes = [
     { path: 'login', component: Auth, canActivate: [guestGuard] },
+    { path: 'register', component: Register, canActivate: [guestGuard] },
+
     { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     {
         path: '',

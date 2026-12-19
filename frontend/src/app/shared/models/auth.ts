@@ -8,11 +8,20 @@ export interface LoginRequest {
 }
 
 export interface RegisterRequest {
-    firstName: String;
-    lastName: String;
-    email: String;
-    password: String;
-    confirmPassword: String;
-    phone: String;
+    username: string;
+    lastName: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+    phone: string;
+}
 
+export interface RegisterResponse {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+    lastName: string | null;
+    phone: string | null;
+    enabled: boolean;
 }

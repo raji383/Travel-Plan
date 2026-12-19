@@ -4,7 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AuthResponse, LoginRequest } from '../../shared/models/auth';
+import { AuthResponse, LoginRequest, RegisterRequest, RegisterResponse } from '../../shared/models/auth';
 
 @Injectable({
     providedIn: 'root'
@@ -30,6 +30,10 @@ export class AuthService {
                 }
             })
         );
+    }
+
+    register(request: RegisterRequest): Observable<RegisterResponse> {
+        return this.http.post<RegisterResponse>(`${this.apiUrl}/register`, request);
     }
 
     logout(): void {
