@@ -13,7 +13,7 @@ describe('AdminService', () => {
     id: 'user-id',
     username: 'jordan',
     email: 'jordan@example.com',
-    role: UserRole.USER,
+    role: UserRole.TRAVELER,
     lastName: 'Jordan',
     phone: '5550100',
   };
@@ -47,7 +47,7 @@ describe('AdminService', () => {
       confirmPassword: 'TravelPass1',
       lastName: 'Jordan',
       phone: '5550100',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     };
     let response: User | undefined;
     service.createUser(newUser).subscribe((createdUser) => (response = createdUser));

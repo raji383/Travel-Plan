@@ -5,6 +5,7 @@ package travel_plan.users.model;
  */
 public enum Role {
     ADMIN,
-    USER
+    TRAVEL_MANAGER,
+    TRAVELER
 
 }

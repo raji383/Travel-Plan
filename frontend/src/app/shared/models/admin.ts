@@ -29,5 +29,6 @@ export interface UpdateUserRequest {
 
 export enum UserRole {
     ADMIN = 'ADMIN',
-    USER = 'USER'
+    TRAVEL_MANAGER = 'TRAVEL_MANAGER',
+    TRAVELER = 'TRAVELER'
 }

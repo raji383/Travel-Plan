@@ -38,12 +38,12 @@ class UserResponseTest {
 
     @Test
     void convenienceConstructorUsesSafeDefaults() {
-        UserResponse response = new UserResponse("Ada", "ada@example.com", "USER");
+        UserResponse response = new UserResponse("Ada", "ada@example.com", "TRAVELER");
 
         assertThat(response.id()).isNull();
         assertThat(response.username()).isEqualTo("Ada");
         assertThat(response.email()).isEqualTo("ada@example.com");
-        assertThat(response.role()).isEqualTo("USER");
+        assertThat(response.role()).isEqualTo("TRAVELER");
         assertThat(response.lastName()).isNull();
         assertThat(response.phone()).isNull();
         assertThat(response.enabled()).isTrue();

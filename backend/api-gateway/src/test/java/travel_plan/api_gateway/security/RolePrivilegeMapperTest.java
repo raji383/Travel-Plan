@@ -21,13 +21,19 @@ class RolePrivilegeMapperTest {
     @Test
     void deniesPrivilegesToUsersAndUnknownRoles() {
         assertFalse(mapper.hasPrivilege("USER", Privilege.USER_READ_ALL));
-        assertFalse(mapper.hasPrivilege("USER", Privilege.PAYMENT_GATEWAY_READ));
+        assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.USER_READ_ALL));
+        assertTrue(mapper.hasPrivilege("TRAVELER", Privilege.PAYMENT_READ));
+        assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.PAYMENT_GATEWAY_READ));
+        assertFalse(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.PAYMENT_GATEWAY_CREATE));
         assertFalse(mapper.hasPrivilege("SUPPORT", Privilege.USER_READ_ALL));
     }
 
     @Test
     void matchesRoleNamesWithoutCaseSensitivity() {
         assertTrue(mapper.hasPrivilege("admin", Privilege.USER_CREATE));
+        assertTrue(mapper.hasPrivilege("travel_manager", Privilege.TRAVEL_CREATE));
+        assertTrue(mapper.hasPrivilege("traveler", Privilege.TRAVEL_READ));
+        assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.TRAVEL_CREATE));
     }
 
     @Test

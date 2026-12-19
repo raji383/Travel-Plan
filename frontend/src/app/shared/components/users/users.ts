@@ -62,7 +62,7 @@ export class Users implements OnInit {
         nonNullable: true,
         validators: [Validators.maxLength(32)],
       }),
-      role: new FormControl<UserRole>(UserRole.USER, { nonNullable: true }),
+      role: new FormControl<UserRole>(UserRole.TRAVELER, { nonNullable: true }),
     },
     { validators: this.passwordsMatch },
   );
@@ -114,7 +114,12 @@ export class Users implements OnInit {
       confirmPassword: '',
       lastName: user.lastName ?? '',
       phone: user.phone ?? '',
-      role: user.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.USER,
+      role:
+        user.role === UserRole.ADMIN
+          ? UserRole.ADMIN
+          : user.role === UserRole.TRAVEL_MANAGER
+            ? UserRole.TRAVEL_MANAGER
+            : UserRole.TRAVELER,
     });
     this.showCreateForm.set(true);
   }
@@ -130,7 +135,7 @@ export class Users implements OnInit {
       confirmPassword: '',
       lastName: '',
       phone: '',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     });
     this.showCreateForm.set(true);
   }

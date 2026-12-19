@@ -41,14 +41,14 @@ describe('roleGuard', () => {
   });
 
   it('redirects when the token does not include an allowed role', () => {
-    localStorage.setItem('jwtToken', tokenForRoles(['USER']));
+    localStorage.setItem('jwtToken', tokenForRoles(['TRAVELER']));
 
     expect(executeGuard(['ADMIN'])).toBe(false);
     expect(notifications.show).toHaveBeenCalledWith(
       'You do not have permission to view this page.',
     );
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
-    expect(localStorage.getItem('jwtToken')).toBe(tokenForRoles(['USER']));
+    expect(localStorage.getItem('jwtToken')).toBe(tokenForRoles(['TRAVELER']));
   });
 
   it('redirects to login when there is no token', () => {

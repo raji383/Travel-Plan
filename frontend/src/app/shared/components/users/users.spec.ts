@@ -37,7 +37,7 @@ describe('Users', () => {
       confirmPassword: 'TravelPass1',
       lastName: 'Jordan',
       phone: '5550100',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     });
 
     component.submitCreateUser();
@@ -51,13 +51,13 @@ describe('Users', () => {
       confirmPassword: 'TravelPass1',
       lastName: 'Jordan',
       phone: '5550100',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     });
     request.flush({
       id: 'user-id',
       username: 'jordan',
       email: 'jordan@example.com',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     });
 
     expect(component.users()).toHaveLength(1);
@@ -74,7 +74,7 @@ describe('Users', () => {
       confirmPassword: 'DifferentPass2',
       lastName: '',
       phone: '',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
     });
 
     component.submitCreateUser();
@@ -88,7 +88,7 @@ describe('Users', () => {
       id: 'user-id',
       username: 'jordan',
       email: 'jordan@example.com',
-      role: UserRole.USER,
+      role: UserRole.TRAVELER,
       lastName: 'Jordan',
       phone: '5550100',
     };
@@ -114,7 +114,7 @@ describe('Users', () => {
       email: 'jordan-new@example.com',
       lastName: 'New',
       phone: '5550100',
-      role: 'USER',
+      role: 'TRAVELER',
     });
     request.flush({
       ...existingUser,

@@ -49,7 +49,7 @@ class UsersServiceTest {
         assertThat(users).hasSize(1);
         assertThat(users.get(0).id()).isEqualTo(user.getId());
         assertThat(users.get(0).username()).isEqualTo("reda");
-        assertThat(users.get(0).role()).isEqualTo("USER");
+        assertThat(users.get(0).role()).isEqualTo("TRAVELER");
     }
 
     @Test
@@ -66,12 +66,12 @@ class UsersServiceTest {
 
         assertThat(response.username()).isEqualTo("reda");
         assertThat(response.email()).isEqualTo("reda@test.com");
-        assertThat(response.role()).isEqualTo("USER");
+        assertThat(response.role()).isEqualTo("TRAVELER");
         assertThat(response.enabled()).isTrue();
         assertThat(response.id()).isNotNull();
         verify(userRepository).save(org.mockito.ArgumentMatchers.argThat(saved ->
                 saved.getPassword().equals("hashed-password")
-                        && saved.getRole() == Role.USER));
+                        && saved.getRole() == Role.TRAVELER));
     }
 
     @Test
@@ -98,20 +98,32 @@ class UsersServiceTest {
     }
 
     @Test
-    void createUser_mapsOptionalProfileFieldsAndExplicitRole() {
+    void createUser_mapsOptionalProfileFieldsAndKeepsTravelerRole() {
         when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
         when(passwordEncoder.encode("Passw0rd!")).thenReturn("hashed-password");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         CreateUserRequest request = createRequest("reda", "reda@test.com");
         request.setLastName("User");
         request.setPhone("555-0100");
-        request.setRole(Role.ADMIN);
+        request.setRole(Role.TRAVELER);
 
         var response = usersService.createUser(request);
 
         assertThat(response.lastName()).isEqualTo("User");
         assertThat(response.phone()).isEqualTo("555-0100");
-        assertThat(response.role()).isEqualTo("ADMIN");
+        assertThat(response.role()).isEqualTo("TRAVELER");
+    }
+
+    @Test
+    void createUser_rejectsCreatingUsersWithElevatedRoles() {
+        CreateUserRequest request = createRequest("reda", "reda@test.com");
+        request.setRole(Role.TRAVEL_MANAGER);
+
+        assertThatThrownBy(() -> usersService.createUser(request))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -169,9 +181,25 @@ class UsersServiceTest {
         var response = usersService.updateUser(id, request);
 
         assertThat(current.getPassword()).isEqualTo("hashed");
-        assertThat(current.getRole()).isEqualTo(Role.USER);
-        assertThat(response.role()).isEqualTo("USER");
+        assertThat(current.getRole()).isEqualTo(Role.TRAVELER);
+        assertThat(response.role()).isEqualTo("TRAVELER");
         verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void updateUser_rejectsPromotingUsersToAdmin() {
+        UUID id = UUID.randomUUID();
+        User current = user(id, "reda", "reda@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(current));
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(current));
+        UpdateUserRequest request = updateRequest("reda", "reda@test.com");
+        request.setRole(Role.ADMIN);
+
+        assertThatThrownBy(() -> usersService.updateUser(id, request))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -265,7 +293,7 @@ class UsersServiceTest {
         request.setPhone("555-0100");
         request.setPassword("Newpass1!");
         request.setConfirmPassword("Newpass1!");
-        request.setRole(Role.ADMIN);
+        request.setRole(Role.TRAVEL_MANAGER);
 
         var response = usersService.updateUser(id, request);
 
@@ -273,7 +301,7 @@ class UsersServiceTest {
         assertThat(response.email()).isEqualTo("reda@test.com");
         assertThat(response.lastName()).isEqualTo("User");
         assertThat(response.phone()).isEqualTo("555-0100");
-        assertThat(response.role()).isEqualTo("ADMIN");
+        assertThat(response.role()).isEqualTo("TRAVEL_MANAGER");
         assertThat(current.getPassword()).isEqualTo("new-hash");
     }
 
@@ -408,7 +436,7 @@ class UsersServiceTest {
         user.setFirstName(username);
         user.setEmail(email);
         user.setPassword("hashed");
-        user.setRole(Role.USER);
+        user.setRole(Role.TRAVELER);
         return user;
     }
 }

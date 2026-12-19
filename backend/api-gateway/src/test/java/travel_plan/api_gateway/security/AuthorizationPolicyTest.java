@@ -23,10 +23,13 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123/unknown"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payments"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payments/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
@@ -93,6 +96,25 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.PAYMENT_GATEWAY_DELETE),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/payment-gateway/123"));
+    }
+
+    @Test
+    void mapsPaymentOperationsToTravelerPaymentPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payments"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payments"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payments/123"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payments/123/confirm"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/payments/123"));
     }
 
     @Test

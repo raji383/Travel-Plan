@@ -142,11 +142,18 @@
             </div>
 
             <div class="form-field">
-              <label for="create-role">Role</label>
-              <select id="create-role" formControlName="role">
-                <option value="USER">User</option>
-                <option value="ADMIN">Admin</option>
-              </select>
+              @if (editingUserId() === null) {
+                <p><strong>Role:</strong> New users start as Travelers. Their role can be changed after creation.</p>
+              } @else {
+                <label for="create-role">Role</label>
+                <select id="create-role" formControlName="role">
+                  <option value="TRAVELER">Traveler</option>
+                  <option value="TRAVEL_MANAGER">Travel manager</option>
+                  @if (createUserForm.controls.role.value === 'ADMIN') {
+                    <option value="ADMIN">Admin</option>
+                  }
+                </select>
+              }
             </div>
           </div>
 

@@ -1,40 +1,68 @@
 package travel_plan.api_gateway.security;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
 import travel_plan.api_gateway.model.Privilege;
+import travel_plan.api_gateway.model.Role;
 
 @Component
 public class RolePrivilegeMapper {
 
-    private static final Map<String, Set<Privilege>> ROLE_PRIVILEGES = Map.of(
-            "ADMIN", Set.of(
-                    Privilege.USER_READ_ALL,
-                    Privilege.USER_CREATE,
-                    Privilege.USER_UPDATE,
-                    Privilege.USER_DELETE,
-                    Privilege.PAYMENT_GATEWAY_READ,
-                    Privilege.PAYMENT_GATEWAY_CREATE,
-                    Privilege.PAYMENT_GATEWAY_UPDATE,
-                    Privilege.PAYMENT_GATEWAY_DELETE,
-                    Privilege.TRAVEL_CREATE,
-                    Privilege.TRAVEL_READ,
-                    Privilege.TRAVEL_DELETE,
-                    Privilege.TRAVEL_UPDATE
+    private static final Set<Privilege> TRAVELER_PRIVILEGES = EnumSet.of(
+            Privilege.TRAVEL_READ,
+            Privilege.SUBSCRIPTION_CREATE,
+            Privilege.SUBSCRIPTION_READ,
+            Privilege.SUBSCRIPTION_DELETE,
+            Privilege.PAYMENT_CREATE,
+            Privilege.PAYMENT_READ,
+            Privilege.FEEDBACK_CREATE,
+            Privilege.REPORT_CREATE,
+            Privilege.RECOMMENDATION_READ);
 
-            ),
-            "USER", Set.of());
+    private static final Set<Privilege> MANAGER_PRIVILEGES = EnumSet.of(
+            Privilege.TRAVEL_CREATE,
+            Privilege.TRAVEL_UPDATE,
+            Privilege.TRAVEL_DELETE,
+            Privilege.MANAGER_DASHBOARD_READ,
+            Privilege.MANAGER_TRAVELERS_READ,
+            Privilege.FEEDBACK_READ,
+            Privilege.ANALYTICS_READ);
+
+    private static final Map<Role, Set<Privilege>> ROLE_PRIVILEGES = Map.of(
+            Role.ADMIN, EnumSet.allOf(Privilege.class),
+
+            Role.TRAVEL_MANAGER, combine(
+                    TRAVELER_PRIVILEGES,
+                    MANAGER_PRIVILEGES),
+
+            Role.TRAVELER, TRAVELER_PRIVILEGES);
+
+    private static Set<Privilege> combine(
+            Set<Privilege> first,
+            Set<Privilege> second) {
+        Set<Privilege> result = EnumSet.copyOf(first);
+        result.addAll(second);
+        return Collections.unmodifiableSet(result);
+    }
 
     public boolean hasPrivilege(String role, Privilege privilege) {
         if (role == null || privilege == null) {
             return false;
         }
 
-        return ROLE_PRIVILEGES
-                .getOrDefault(role.toUpperCase(), Set.of())
-                .contains(privilege);
+        Role parsedRole;
+        try {
+            parsedRole = Role.valueOf(role.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        return ROLE_PRIVILEGES.getOrDefault(parsedRole, Set.of()).contains(privilege);
     }
 }

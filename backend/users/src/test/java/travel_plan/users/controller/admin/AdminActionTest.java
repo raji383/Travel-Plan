@@ -50,7 +50,7 @@ class AdminActionTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Admin access required"));
 
-        mockMvc.perform(get("/api/users").header("X-Authenticated-Role", "USER"))
+        mockMvc.perform(get("/api/users").header("X-Authenticated-Role", "TRAVELER"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(usersService);
@@ -59,7 +59,7 @@ class AdminActionTest {
     @Test
     void adminCanUseUserCrudEndpoints() throws Exception {
         UUID id = UUID.randomUUID();
-        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "USER", null, null, true);
+        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "TRAVELER", null, null, true);
         when(usersService.getAllUsers()).thenReturn(List.of(response));
         when(usersService.getUser(id)).thenReturn(response);
         when(usersService.createUser(any(CreateUserRequest.class))).thenReturn(response);
