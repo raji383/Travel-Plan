@@ -17,6 +17,9 @@ public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecif
   @Query("select t from Travel t left join fetch t.destinations where t.id = :id")
   Optional<Travel> findDetailById(@Param("id") UUID id);
 
+  @Query("select t from Travel t left join fetch t.transportations where t.id = :id")
+  Optional<Travel> findWithTransportationsById(@Param("id") UUID id);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select t from Travel t where t.id = :id")
   Optional<Travel> findByIdForUpdate(@Param("id") UUID id);
