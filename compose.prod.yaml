@@ -121,6 +121,8 @@ services:
         condition: service_started
       neo4j:
         condition: service_started
+      elasticsearch:
+        condition: service_healthy
     networks:
       - travel-network
 
