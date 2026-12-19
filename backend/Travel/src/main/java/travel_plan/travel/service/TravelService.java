@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,7 @@ import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.search.event.TravelIndexingEvent;
 import travel_plan.travel.specification.TravelSpecification;
 
 @Service
@@ -46,6 +48,7 @@ public class TravelService {
         private final TravelMapper travelMapper;
         private final MediaRepository mediaRepository;
         private final TravelGraphService travelGraphService;
+        private final ApplicationEventPublisher eventPublisher;
 
         @Transactional(readOnly = true)
         public PageResponse<TravelSummaryDto> getTravels(
@@ -150,6 +153,7 @@ public class TravelService {
 
                 Travel savedTravel = travelRepository.save(travel);
                 travelGraphService.syncTravel(savedTravel);
+                eventPublisher.publishEvent(new TravelIndexingEvent(savedTravel.getId()));
                 return travelMapper.toResponse(savedTravel);
         }
 
@@ -161,6 +165,7 @@ public class TravelService {
                 travel.setUpdatedBy(adminId);
                 Travel updatedTravel = travelRepository.save(travel);
                 travelGraphService.syncTravel(updatedTravel);
+                eventPublisher.publishEvent(new TravelIndexingEvent(updatedTravel.getId()));
                 return travelMapper.toResponse(updatedTravel);
         }
 
