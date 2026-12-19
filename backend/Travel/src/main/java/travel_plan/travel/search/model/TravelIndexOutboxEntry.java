@@ -17,7 +17,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "travel_index_outbox", indexes = @Index(name = "idx_travel_index_outbox_pending", columnList = "next_attempt_at, created_at"))
+@Table(name = "travel_index_outbox", indexes = {
+        @Index(name = "idx_travel_index_outbox_pending", columnList = "next_attempt_at, lease_until, created_at, id"),
+        @Index(name = "idx_travel_index_outbox_travel_order", columnList = "travel_id, created_at, id")
+})
 @Getter
 @NoArgsConstructor
 public class TravelIndexOutboxEntry {
@@ -50,6 +53,12 @@ public class TravelIndexOutboxEntry {
     @Column(name = "last_error", length = 2000)
     private String lastError;
 
+    @Column(name = "claim_token")
+    private UUID claimToken;
+
+    @Column(name = "lease_until")
+    private Instant leaseUntil;
+
     public static TravelIndexOutboxEntry index(UUID travelId) {
         return newEntry(travelId, Operation.INDEX);
     }
@@ -76,12 +85,8 @@ public class TravelIndexOutboxEntry {
         }
     }
 
-    public void recordFailure(Exception exception) {
-        attempts++;
-        long delaySeconds = Math.min(300, 1L << Math.min(attempts, 8));
-        nextAttemptAt = Instant.now().plusSeconds(delaySeconds);
-        String message = exception.getMessage();
-        lastError = message == null ? exception.getClass().getSimpleName()
-                : message.substring(0, Math.min(message.length(), 2000));
+    public void claim(UUID token, Instant expiresAt) {
+        claimToken = token;
+        leaseUntil = expiresAt;
     }
 }

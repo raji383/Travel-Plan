@@ -73,19 +73,27 @@ public class TravelSearchService {
 
         BoolQuery.Builder bool = new BoolQuery.Builder();
         if (text != null && !text.isBlank()) {
-            bool.must(query -> query.multiMatch(match -> match
-                    .query(text.trim())
-                    .fields(
-                            "title^3",
-                            "description",
-                            "destinationCities",
-                            "destinationCountries",
-                            "transportOrigins",
-                            "transportDestinations",
-                            "activityNames",
-                            "activityDescriptions",
-                            "accommodationNames",
-                            "accommodationAddresses")));
+            String normalizedText = text.trim();
+            String transportTypePattern = "*" + escapeWildcard(normalizedText) + "*";
+            bool.must(query -> query.bool(textQuery -> textQuery
+                    .should(clause -> clause.multiMatch(match -> match
+                            .query(normalizedText)
+                            .fields(
+                                    "title^3",
+                                    "description",
+                                    "destinationCities",
+                                    "destinationCountries",
+                                    "transportOrigins",
+                                    "transportDestinations",
+                                    "activityNames",
+                                    "activityDescriptions",
+                                    "accommodationNames",
+                                    "accommodationAddresses")))
+                    .should(clause -> clause.wildcard(wildcard -> wildcard
+                            .field("transportTypes")
+                            .value(transportTypePattern)
+                            .caseInsensitive(true)))
+                    .minimumShouldMatch("1")));
         }
         if (status != null) {
             bool.filter(query -> query.term(term -> term
@@ -206,5 +214,11 @@ public class TravelSearchService {
                         destinationCounts.getOrDefault(travel.getId(), 0L),
                         mediaUrls.get(travel.getId())))
                 .toList();
+    }
+
+    private static String escapeWildcard(String text) {
+        return text.replace("\\", "\\\\")
+                .replace("*", "\\*")
+                .replace("?", "\\?");
     }
 }

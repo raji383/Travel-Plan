@@ -1,51 +1,61 @@
 package travel_plan.travel.search.service;
 
-import java.time.Instant;
+import java.util.List;
 
-import org.springframework.data.domain.PageRequest;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import travel_plan.travel.search.model.TravelIndexOutboxEntry;
-import travel_plan.travel.search.repository.TravelIndexOutboxRepository;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(prefix = "travel.elasticsearch.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class TravelIndexOutboxProcessor {
 
-    private final TravelIndexOutboxRepository outboxRepository;
+    private final TravelIndexOutboxClaimService claimService;
     private final TravelIndexingService travelIndexingService;
     private final TravelIndexInitializer travelIndexInitializer;
 
-    @Scheduled(fixedDelayString = "${travel.elasticsearch.outbox-poll-delay:5000}")
-    @Transactional
+    @Scheduled(fixedDelayString = "${travel.elasticsearch.outbox.poll-delay:5000}")
     public void processPending() {
-        var pending = outboxRepository.lockPending(Instant.now(), PageRequest.of(0, 50));
-        if (pending.isEmpty()) {
+        List<TravelIndexOutboxClaimService.ClaimedOperation> operations = claimService.claimPending();
+        if (operations.isEmpty()) {
             return;
         }
+
         try {
             travelIndexInitializer.ensureIndex();
         } catch (Exception exception) {
-            log.warn("Elasticsearch is unavailable; pending travel indexing events will be retried", exception);
+            log.warn("Elasticsearch is unavailable; claimed travel events will be retried", exception);
+            operations.forEach(operation -> claimService.recordFailure(operation, exception));
             return;
         }
-        for (TravelIndexOutboxEntry entry : pending) {
+
+        for (TravelIndexOutboxClaimService.ClaimedOperation operation : operations) {
+            if (!claimService.renew(operation)) {
+                log.warn("Travel index claim expired before processing; entry {} will be reclaimed", operation.id());
+                continue;
+            }
+
             try {
-                if (entry.getOperation() == TravelIndexOutboxEntry.Operation.DELETE) {
-                    travelIndexingService.delete(entry.getTravelId());
+                if (operation.operation() == TravelIndexOutboxEntry.Operation.DELETE) {
+                    travelIndexingService.delete(operation.travelId());
                 } else {
-                    travelIndexingService.index(entry.getTravelId());
+                    travelIndexingService.index(operation.travelId());
                 }
-                outboxRepository.delete(entry);
+                if (!claimService.complete(operation)) {
+                    log.warn("Could not complete stale travel index claim {}", operation.id());
+                }
             } catch (Exception exception) {
-                entry.recordFailure(exception);
-                log.error("Elasticsearch {} failed for travel {}; retry {} scheduled",
-                        entry.getOperation(), entry.getTravelId(), entry.getAttempts(), exception);
+                if (!claimService.recordFailure(operation, exception)) {
+                    log.warn("Could not record failure for stale travel index claim {}", operation.id());
+                }
+                log.error("Elasticsearch {} failed for travel {}; retry scheduled",
+                        operation.operation(), operation.travelId(), exception);
             }
         }
     }

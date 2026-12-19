@@ -11,13 +11,16 @@ import lombok.RequiredArgsConstructor;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.model.TravelIndexOutboxEntry;
+import travel_plan.travel.search.model.TravelIndexState;
 import travel_plan.travel.search.repository.TravelIndexOutboxRepository;
+import travel_plan.travel.search.repository.TravelIndexStateRepository;
 
 @Service
 @RequiredArgsConstructor
 public class TravelIndexOutboxService {
 
     private final TravelIndexOutboxRepository outboxRepository;
+    private final TravelIndexStateRepository indexStateRepository;
     private final TravelRepository travelRepository;
 
     @Transactional
@@ -31,7 +34,14 @@ public class TravelIndexOutboxService {
     }
 
     @Transactional
-    public void enqueueReindexAll() {
+    public void enqueueInitialReindexIfNeeded() {
+        indexStateRepository.insertIfMissing(TravelIndexState.INDEX_NAME);
+        TravelIndexState state = indexStateRepository.lockByIndexName(TravelIndexState.INDEX_NAME)
+                .orElseThrow(() -> new IllegalStateException("Travel index state row was not created"));
+        if (state.isReindexEnqueued()) {
+            return;
+        }
+
         int pageNumber = 0;
         Page<Travel> page;
         do {
@@ -41,5 +51,6 @@ public class TravelIndexOutboxService {
                     .map(TravelIndexOutboxEntry::index)
                     .toList());
         } while (page.hasNext());
+        state.markReindexEnqueued();
     }
 }

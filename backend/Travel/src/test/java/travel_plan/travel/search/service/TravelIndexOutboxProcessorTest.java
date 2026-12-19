@@ -1,14 +1,10 @@
 package travel_plan.travel.search.service;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,73 +12,84 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageRequest;
 
 import travel_plan.travel.search.model.TravelIndexOutboxEntry;
-import travel_plan.travel.search.repository.TravelIndexOutboxRepository;
 
 @ExtendWith(MockitoExtension.class)
 class TravelIndexOutboxProcessorTest {
 
     @Mock
-    private TravelIndexOutboxRepository outboxRepository;
+    private TravelIndexOutboxClaimService claimService;
     @Mock
     private TravelIndexingService travelIndexingService;
     @Mock
     private TravelIndexInitializer travelIndexInitializer;
 
     @Test
-    void processesAndRemovesSuccessfulIndexRequests() {
-        UUID travelId = UUID.randomUUID();
-        TravelIndexOutboxEntry entry = TravelIndexOutboxEntry.index(travelId);
-        when(outboxRepository.lockPending(org.mockito.ArgumentMatchers.any(Instant.class),
-                org.mockito.ArgumentMatchers.any(PageRequest.class)))
-                .thenReturn(List.of(entry));
-        TravelIndexOutboxProcessor processor = new TravelIndexOutboxProcessor(
-                outboxRepository, travelIndexingService, travelIndexInitializer);
+    void processesAndCompletesSuccessfullyClaimedIndexOperations() {
+        var operation = operation(TravelIndexOutboxEntry.Operation.INDEX);
+        when(claimService.claimPending()).thenReturn(List.of(operation));
+        when(claimService.renew(operation)).thenReturn(true);
+        when(claimService.complete(operation)).thenReturn(true);
+        TravelIndexOutboxProcessor processor = processor();
 
         processor.processPending();
 
-        verify(travelIndexingService).index(travelId);
-        verify(outboxRepository).delete(entry);
+        verify(travelIndexingService).index(operation.travelId());
+        verify(claimService).complete(operation);
     }
 
     @Test
-    void retainsFailedIndexRequestsAndRecordsRetryInformation() {
-        UUID travelId = UUID.randomUUID();
-        TravelIndexOutboxEntry entry = TravelIndexOutboxEntry.index(travelId);
-        when(outboxRepository.lockPending(org.mockito.ArgumentMatchers.any(Instant.class),
-                org.mockito.ArgumentMatchers.any(PageRequest.class)))
-                .thenReturn(List.of(entry));
+    void leavesFailedOperationsRetryable() {
+        var operation = operation(TravelIndexOutboxEntry.Operation.INDEX);
+        when(claimService.claimPending()).thenReturn(List.of(operation));
+        when(claimService.renew(operation)).thenReturn(true);
         doThrow(new IllegalStateException("Elasticsearch unavailable"))
-                .when(travelIndexingService).index(travelId);
-        TravelIndexOutboxProcessor processor = new TravelIndexOutboxProcessor(
-                outboxRepository, travelIndexingService, travelIndexInitializer);
+                .when(travelIndexingService).index(operation.travelId());
+        TravelIndexOutboxProcessor processor = processor();
 
         processor.processPending();
 
-        assertThat(entry.getAttempts()).isEqualTo(1);
-        assertThat(entry.getLastError()).contains("Elasticsearch unavailable");
-        assertThat(entry.getNextAttemptAt()).isNotNull();
-        verify(outboxRepository, never()).delete(entry);
+        verify(claimService).recordFailure(
+                org.mockito.ArgumentMatchers.eq(operation),
+                org.mockito.ArgumentMatchers.any(IllegalStateException.class));
     }
 
     @Test
-    void leavesPendingRequestsUntouchedWhenElasticsearchIsUnavailable() {
-        TravelIndexOutboxEntry entry = TravelIndexOutboxEntry.index(UUID.randomUUID());
-        when(outboxRepository.lockPending(org.mockito.ArgumentMatchers.any(Instant.class),
-                org.mockito.ArgumentMatchers.any(PageRequest.class)))
-                .thenReturn(List.of(entry));
-        org.mockito.Mockito.doThrow(new IllegalStateException("offline"))
+    void retainsClaimedOperationsWhenElasticsearchIsUnavailable() {
+        var operation = operation(TravelIndexOutboxEntry.Operation.DELETE);
+        when(claimService.claimPending()).thenReturn(List.of(operation));
+        doThrow(new IllegalStateException("offline"))
                 .when(travelIndexInitializer).ensureIndex();
-        TravelIndexOutboxProcessor processor = new TravelIndexOutboxProcessor(
-                outboxRepository, travelIndexingService, travelIndexInitializer);
+        TravelIndexOutboxProcessor processor = processor();
 
         processor.processPending();
 
-        verify(outboxRepository).lockPending(org.mockito.ArgumentMatchers.any(Instant.class),
-                org.mockito.ArgumentMatchers.any(PageRequest.class));
-        verifyNoMoreInteractions(outboxRepository);
+        verify(claimService).recordFailure(
+                org.mockito.ArgumentMatchers.eq(operation),
+                org.mockito.ArgumentMatchers.any(Exception.class));
         verifyNoInteractions(travelIndexingService);
+    }
+
+    @Test
+    void doesNotProcessAnOperationWhoseClaimWasLost() {
+        var operation = operation(TravelIndexOutboxEntry.Operation.DELETE);
+        when(claimService.claimPending()).thenReturn(List.of(operation));
+        when(claimService.renew(operation)).thenReturn(false);
+        TravelIndexOutboxProcessor processor = processor();
+
+        processor.processPending();
+
+        verifyNoInteractions(travelIndexingService);
+    }
+
+    private TravelIndexOutboxProcessor processor() {
+        return new TravelIndexOutboxProcessor(claimService, travelIndexingService, travelIndexInitializer);
+    }
+
+    private static TravelIndexOutboxClaimService.ClaimedOperation operation(
+            TravelIndexOutboxEntry.Operation operation) {
+        return new TravelIndexOutboxClaimService.ClaimedOperation(
+                UUID.randomUUID(), UUID.randomUUID(), operation, 0, UUID.randomUUID());
     }
 }

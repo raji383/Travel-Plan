@@ -65,6 +65,18 @@ Deactivate/reactivate routes exist only as commented code.
 | DELETE | `/api/travels/{id}` | Delete a travel |
 | GET | `/api/travels/destinations/popular` | Return the five most visited destinations from Neo4j |
 
+Travel list/search also accepts optional `q`, `status`, `startDate`,
+`endDate`, `transportType`, `page`, and `size` query parameters. For example:
+
+```http
+GET /api/travels?q=Rabat&status=PUBLISHED&startDate=2026-08-01&page=0&size=20
+```
+
+Keyword matching includes travel details and destination, transport, activity,
+and accommodation fields. Results are sorted by creation time descending.
+Elasticsearch serves search when available; PostgreSQL provides the search
+fallback.
+
 Related entities use routes beneath `/api/travels`, including destinations,
 activities, accommodations, transportation, and media.
 
