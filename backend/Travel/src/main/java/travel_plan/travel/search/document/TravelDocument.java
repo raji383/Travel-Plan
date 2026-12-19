@@ -1,6 +1,7 @@
 package travel_plan.travel.search.document;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -51,6 +52,9 @@ public class TravelDocument {
 
     @Field(type = FieldType.Keyword)
     private String currency;
+
+    @Field(type = FieldType.Date)
+    private Instant createdAt;
 
     @MultiField(
             mainField = @Field(type = FieldType.Text),

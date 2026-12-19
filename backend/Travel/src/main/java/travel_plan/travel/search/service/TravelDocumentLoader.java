@@ -37,6 +37,8 @@ public class TravelDocumentLoader {
             return Optional.empty();
         }
 
+        // Load each collection separately to avoid fetching multiple bags together.
+        // The persistence context reuses the same managed Travel and Destination instances.
         travelRepository.findWithTransportationsById(travelId);
         destinationRepository.findWithActivitiesByTravelId(travelId);
         destinationRepository.findWithAccommodationsByTravelId(travelId);

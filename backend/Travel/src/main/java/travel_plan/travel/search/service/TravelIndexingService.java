@@ -22,10 +22,13 @@ public class TravelIndexingService {
 
     public void index(UUID travelId) {
         travelDocumentLoader.load(travelId)
-                .ifPresent(travelDocumentRepository::save);
+                .ifPresentOrElse(
+                        travelDocumentRepository::save,
+                        () -> travelDocumentRepository.deleteById(travelId));
     }
 
     public void delete(UUID travelId) {
         travelDocumentRepository.deleteById(travelId);
     }
+
 }

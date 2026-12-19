@@ -98,8 +98,8 @@ public class TravelController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteTravel(Principal principal, @PathVariable UUID id) {
-        travelService.deleteTravel(id, principal.getName());
+    public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
+        travelService.deleteTravel(id);
         return ResponseEntity.ok().body("Travel deleted successfully");
     }
 }

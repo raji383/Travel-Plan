@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.request.CreateActivityRequest;
@@ -20,6 +20,7 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.ActivityRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.search.event.TravelIndexingEvent;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +30,7 @@ public class ActivityService {
     private final TravelRepository travelRepository;
     private final DestinationRepository destinationRepository;
     private final TravelMapper travelMapper;
-    private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ActivityResponse addActivity(UUID destinationId, CreateActivityRequest req) {
@@ -50,8 +51,9 @@ public class ActivityService {
         Activity a = new Activity();
         applyActivity(a, req.name(), req.description(), req.activityDate(), req.price(), req.optional());
         destination.addActivity(a);
-        entityManager.persist(a);
-        return travelMapper.toActivity(activityRepository.save(a));
+        Activity savedActivity = activityRepository.save(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        return travelMapper.toActivity(savedActivity);
     }
 
     @Transactional
@@ -62,7 +64,9 @@ public class ActivityService {
         Activity a = findActivity(travel, id);
         validateActivityDate(travel, a.getDestination(), req.activityDate());
         applyActivity(a, req.name(), req.description(), req.activityDate(), req.price(), req.optional());
-        return travelMapper.toActivity(activityRepository.save(a));
+        Activity updatedActivity = activityRepository.save(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        return travelMapper.toActivity(updatedActivity);
     }
 
     @Transactional
@@ -72,6 +76,7 @@ public class ActivityService {
 
         Activity a = findActivity(travel, id);
         a.getDestination().removeActivity(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 
     private Destination findDestination(Travel travel, UUID destinationId) {

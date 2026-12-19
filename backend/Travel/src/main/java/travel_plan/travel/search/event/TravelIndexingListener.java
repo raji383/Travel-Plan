@@ -5,22 +5,21 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import travel_plan.travel.search.service.TravelIndexingService;
+import travel_plan.travel.search.service.TravelIndexOutboxService;
 
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class TravelIndexingListener {
 
-    private final TravelIndexingService travelIndexingService;
+    private final TravelIndexOutboxService travelIndexOutboxService;
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handleTravelIndexing(TravelIndexingEvent event) {
-        try {
-            travelIndexingService.index(event.travelId());
-        } catch (Exception exception) {
-            log.error("Failed to index travel with id: {}", event.travelId(), exception);
-        }
+        travelIndexOutboxService.enqueueIndex(event.travelId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void handleTravelDeleted(TravelDeletedEvent event) {
+        travelIndexOutboxService.enqueueDelete(event.travelId());
     }
 }

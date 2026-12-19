@@ -101,12 +101,12 @@ class ControllerDelegationTest {
         travelController.postMethodName(principal, travelId.toString());
         travelController.discountTravel(principal, travelId.toString(), new UpdateDiscountRequest(BigDecimal.TEN));
         travelController.changeStatus(principal, travelId, new ChangeTravelStatusRequest(TravelStatus.PUBLISHED));
-        travelController.deleteTravel(principal, travelId);
+        travelController.deleteTravel(travelId);
 
         verify(travelService).update(travelId.toString(),
                 new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin");
         verify(travelService).changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
-        verify(travelService).deleteTravel(travelId, "admin");
+        verify(travelService).deleteTravel(travelId);
         verify(travelService).getPopularDestinations();
     }
 

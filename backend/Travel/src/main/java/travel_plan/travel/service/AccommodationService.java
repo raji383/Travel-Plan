@@ -4,38 +4,33 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.request.CreateAccommodationRequest;
-import travel_plan.travel.dto.request.CreateActivityRequest;
 import travel_plan.travel.dto.request.UpdateAccommodationRequest;
-import travel_plan.travel.dto.request.UpdateActivityRequest;
 import travel_plan.travel.dto.response.AccommodationResponse;
-import travel_plan.travel.dto.response.ActivityResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
 import travel_plan.travel.model.Accommodation;
-import travel_plan.travel.model.Activity;
 import travel_plan.travel.model.Destination;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.AccommodationRepository;
-import travel_plan.travel.repository.ActivityRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.search.event.TravelIndexingEvent;
 
 @Service
 @RequiredArgsConstructor
-
 public class AccommodationService {
     private static final int MAX_ACCOMMODATIONS_PER_DESTINATION = 5;
     private final AccommodationRepository accommodationRepository;
     private final TravelRepository travelRepository;
     private final DestinationRepository destinationRepository;
     private final TravelMapper travelMapper;
-    private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public AccommodationResponse addAccommodation(UUID destinationId, CreateAccommodationRequest req) {
@@ -56,27 +51,32 @@ public class AccommodationService {
         Accommodation a = new Accommodation();
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
         destination.addAccommodation(a);
-        return travelMapper.toAccommodation(accommodationRepository.save(a));
+        Accommodation savedAccommodation = accommodationRepository.save(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        return travelMapper.toAccommodation(savedAccommodation);
     }
 
     @Transactional
     public AccommodationResponse updateAccommodation(UUID id, UpdateAccommodationRequest req) {
-        Travel travel = lockTravelOfActivity(id);
+        Travel travel = lockTravelOfAccommodation(id);
         travel.assertEditable();
 
         Accommodation a = findAccommodation(travel, id);
         validateAccommodationDates(travel, a.getDestination(), req.checkIn(), req.checkOut());
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
-        return travelMapper.toAccommodation(accommodationRepository.save(a));
+        Accommodation updatedAccommodation = accommodationRepository.save(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        return travelMapper.toAccommodation(updatedAccommodation);
     }
 
     @Transactional
     public void deleteAccommodation(UUID id) {
-        Travel travel = lockTravelOfActivity(id);
+        Travel travel = lockTravelOfAccommodation(id);
         travel.assertEditable();
 
         Accommodation a = findAccommodation(travel, id);
         a.getDestination().removeAccommodation(a);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 
     private Destination findDestination(Travel travel, UUID destinationId) {
@@ -115,7 +115,7 @@ public class AccommodationService {
         a.setPrice(price);
     }
 
-    private Travel lockTravelOfActivity(UUID accommodationId) {
+    private Travel lockTravelOfAccommodation(UUID accommodationId) {
         UUID travelId = accommodationRepository.findTravelIdById(accommodationId)
                 .orElseThrow(() -> ApiException.notFound("Accommodation not found"));
         return travelRepository.findByIdForUpdate(travelId)

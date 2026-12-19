@@ -39,6 +39,7 @@ public class TravelDocumentMapper {
         document.setDiscountPercent(travel.getDiscountPercent());
         document.setFinalPrice(travel.getFinalPrice());
         document.setCurrency(travel.getCurrency());
+        document.setCreatedAt(travel.getCreatedAt());
 
         // Destinations
         List<Destination> destinations = safeStream(
