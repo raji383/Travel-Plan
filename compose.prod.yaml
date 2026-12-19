@@ -43,6 +43,31 @@ services:
     networks:
       - travel-network
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    networks:
+      - travel-network
+
   eureka:
     image: travel-plan-eureka:prod
     restart: unless-stopped
@@ -220,6 +245,7 @@ volumes:
   neo4j_data:
     name: ${NEO4J_DATA_VOLUME:-travel-plan_neo4j_data}
   neo4j_logs:
+  elasticsearch_data:
   loki_data:
   alloy_data:
   prometheus_data:
