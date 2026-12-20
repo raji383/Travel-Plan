@@ -17,6 +17,15 @@ public class AuthorizationPolicy {
 
     private final PathPattern userResource = PathPatternParser.defaultInstance.parse("/api/users/{id}");
 
+    private final PathPattern roleChangeRequests = PathPatternParser.defaultInstance
+            .parse("/api/users/role-requests");
+    private final PathPattern roleChangeRequestApprove = PathPatternParser.defaultInstance
+            .parse("/api/users/role-requests/{id}/approve");
+    private final PathPattern roleChangeRequestReject = PathPatternParser.defaultInstance
+            .parse("/api/users/role-requests/{id}/reject");
+    private final PathPattern travelerRoleRequest = PathPatternParser.defaultInstance
+            .parse("/api/traveler/role-request");
+
     private final PathPattern paymentGatewayCollection = PathPatternParser.defaultInstance
             .parse("/api/payment-gateway");
 
@@ -35,7 +44,8 @@ public class AuthorizationPolicy {
                 || path.equals("/api/payments")
                 || path.startsWith("/api/payments/")
                 || path.equals("/api/travels")
-                || path.startsWith("/api/travels/");
+                || path.startsWith("/api/travels/")
+                || path.equals("/api/traveler/role-request");
     }
 
     public Optional<Privilege> requiredPrivilege(
@@ -45,12 +55,34 @@ public class AuthorizationPolicy {
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
+        boolean roleChangeRequestsMatch = roleChangeRequests.matches(pathContainer);
+        boolean roleChangeRequestApproveMatch = roleChangeRequestApprove.matches(pathContainer);
+        boolean roleChangeRequestRejectMatch = roleChangeRequestReject.matches(pathContainer);
+        boolean travelerRoleRequestMatch = travelerRoleRequest.matches(pathContainer);
         boolean paymentGatewayCollectionMatch = paymentGatewayCollection.matches(pathContainer);
         boolean paymentGatewayResourceMatch = paymentGatewayResource.matches(pathContainer);
         boolean paymentsCollectionMatch = paymentsCollection.matches(pathContainer);
         boolean paymentsSubpathMatch = paymentsSubpath.matches(pathContainer);
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
+
+        if (roleChangeRequestsMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ);
+        }
+
+        if ((roleChangeRequestApproveMatch || roleChangeRequestRejectMatch)
+                && method == HttpMethod.POST) {
+            return Optional.of(Privilege.ROLE_CHANGE_REQUEST_REVIEW);
+        }
+
+        if (travelerRoleRequestMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ_OWN);
+        }
+
+        if (travelerRoleRequestMatch && method == HttpMethod.POST) {
+            return Optional.of(Privilege.ROLE_CHANGE_REQUEST_CREATE);
+        }
+
         if (method == HttpMethod.GET && (collection || resource)) {
             return Optional.of(Privilege.USER_READ_ALL);
         }

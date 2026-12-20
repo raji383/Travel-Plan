@@ -27,10 +27,12 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/payments/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/traveler/role-request-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
@@ -150,6 +152,28 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.TRAVEL_UPDATE),
                 policy.requiredPrivilege(HttpMethod.POST, "/api/travels/123/cancel"));
+    }
+
+    @Test
+    void mapsRoleChangeRequestOperationsToDedicatedPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ_OWN),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/traveler/role-request"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/traveler/role-request"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/users/role-requests"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_REVIEW),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/users/role-requests/123/approve"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_REVIEW),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/users/role-requests/123/reject"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/traveler/role-request"));
     }
 
     @Test

@@ -8,6 +8,12 @@ public enum Privilege {
     USER_UPDATE,
     USER_DELETE,
 
+    // Role change requests
+    ROLE_CHANGE_REQUEST_CREATE,
+    ROLE_CHANGE_REQUEST_READ,
+    ROLE_CHANGE_REQUEST_READ_OWN,
+    ROLE_CHANGE_REQUEST_REVIEW,
+
     // Travels
     TRAVEL_CREATE,
     TRAVEL_READ,

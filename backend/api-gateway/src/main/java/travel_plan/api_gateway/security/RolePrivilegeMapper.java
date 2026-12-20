@@ -34,6 +34,10 @@ public class RolePrivilegeMapper {
             Privilege.FEEDBACK_READ,
             Privilege.ANALYTICS_READ);
 
+    private static final Set<Privilege> TRAVELER_ROLE_REQUEST_PRIVILEGES = EnumSet.of(
+            Privilege.ROLE_CHANGE_REQUEST_CREATE,
+            Privilege.ROLE_CHANGE_REQUEST_READ_OWN);
+
     private static final Map<Role, Set<Privilege>> ROLE_PRIVILEGES = Map.of(
             Role.ADMIN, EnumSet.allOf(Privilege.class),
 
@@ -41,7 +45,9 @@ public class RolePrivilegeMapper {
                     TRAVELER_PRIVILEGES,
                     MANAGER_PRIVILEGES),
 
-            Role.TRAVELER, TRAVELER_PRIVILEGES);
+            Role.TRAVELER, combine(
+                    TRAVELER_PRIVILEGES,
+                    TRAVELER_ROLE_REQUEST_PRIVILEGES));
 
     private static Set<Privilege> combine(
             Set<Privilege> first,

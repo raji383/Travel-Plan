@@ -35,6 +35,11 @@ spring:
               predicates:
                 - Path=/api/users/**
 
+            - id: user-traveler
+              uri: lb://users
+              predicates:
+                - Path=/api/traveler/**
+
             - id: travel-service
               uri: lb://travel
               predicates:

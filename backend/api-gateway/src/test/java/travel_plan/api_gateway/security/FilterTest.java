@@ -259,6 +259,69 @@ class FilterTest {
 	}
 
 	@Test
+	void authorizesRoleRequestSubmissionForTravelersAndReviewForAdminsOnly() {
+		Claims travelerClaims = Jwts.claims()
+				.subject("traveler-123")
+				.add("role", "TRAVELER")
+				.build();
+		MockServerWebExchange submit = exchange(
+				"/api/traveler/role-request", HttpMethod.POST, "Bearer valid");
+		AtomicBoolean travelerDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(submit, chain -> {
+					travelerDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(submit.getResponse().getStatusCode());
+		assertTrue(travelerDownstreamCalled.get());
+
+		MockServerWebExchange travelerList = exchange(
+				"/api/users/role-requests", HttpMethod.GET, "Bearer valid");
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(travelerList, chain -> Mono.empty())
+				.block();
+		assertEquals(HttpStatus.FORBIDDEN, travelerList.getResponse().getStatusCode());
+
+		Claims managerClaims = Jwts.claims()
+				.subject("manager-123")
+				.add("role", "TRAVEL_MANAGER")
+				.build();
+		MockServerWebExchange managerSubmit = exchange(
+				"/api/traveler/role-request", HttpMethod.POST, "Bearer valid");
+		filter(new StubJwtUtil(managerClaims))
+				.filter(managerSubmit, chain -> Mono.empty())
+				.block();
+		assertEquals(HttpStatus.FORBIDDEN, managerSubmit.getResponse().getStatusCode());
+
+		MockServerWebExchange travelerReview = exchange(
+				"/api/users/role-requests/request-123/approve", HttpMethod.POST, "Bearer valid");
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(travelerReview, chain -> Mono.empty())
+				.block();
+		assertEquals(HttpStatus.FORBIDDEN, travelerReview.getResponse().getStatusCode());
+
+		Claims adminClaims = Jwts.claims()
+				.subject("admin-123")
+				.add("role", "ADMIN")
+				.build();
+		MockServerWebExchange adminReview = exchange(
+				"/api/users/role-requests/request-123/approve", HttpMethod.POST, "Bearer valid");
+		AtomicBoolean adminDownstreamCalled = new AtomicBoolean();
+		filter(new StubJwtUtil(adminClaims))
+				.filter(adminReview, chain -> {
+					adminDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(adminReview.getResponse().getStatusCode());
+		assertTrue(adminDownstreamCalled.get());
+	}
+
+	@Test
 	void rejectsAdministrationMethodsWithoutAMappedPrivilege() {
 		Claims claims = Jwts.claims()
 				.subject("admin-123")
