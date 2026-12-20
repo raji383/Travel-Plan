@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       DOCKER_HOST: unix:///var/run/docker.sock
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: ${DOCKER_SOCKET:?Set DOCKER_SOCKET in ../.env}
       JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/azraji/jenkins-workspaces/$${ITEM_FULL_NAME}"
     group_add:
       - "0"
