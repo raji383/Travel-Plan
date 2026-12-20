@@ -74,7 +74,7 @@ class AuthServiceTest {
         user.setFirstName("reda");
         user.setEmail("reda@test.com");
         user.setPassword("hashed");
-        user.setRole(Role.USER);
+        user.setRole(Role.TRAVELER);
         return user;
     }
 
@@ -146,6 +146,21 @@ class AuthServiceTest {
     //             .satisfies(error -> assertApiError(
     //                     error, HttpStatus.CONFLICT, "Email is already registered"));
     // }
+
+    @Test
+    void register_createsTravelerAccountsByDefault() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserResponse response = authService.register(
+                registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD));
+
+        assertThat(response.role()).isEqualTo("TRAVELER");
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getRole()).isEqualTo(Role.TRAVELER);
+    }
 
     // ---------- login ----------
 

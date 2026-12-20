@@ -41,6 +41,9 @@ public class UsersService {
         if (!request.getPassword().equals(request.getConfirmPassword())) {
             throw ApiException.badRequest("Passwords do not match");
         }
+        if (request.getRole() != null && request.getRole() != Role.TRAVELER) {
+            throw ApiException.badRequest("New users must have the TRAVELER role");
+        }
 
         String email = normalizeEmail(request.getEmail());
         ensureEmailAvailable(email);
@@ -51,7 +54,7 @@ public class UsersService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setPhone(request.getPhone());
-        user.setRole(request.getRole() == null ? Role.USER : request.getRole());
+        user.setRole(Role.TRAVELER);
 
         return saveUser(user);
     }
@@ -67,6 +70,9 @@ public class UsersService {
         user.setEmail(email);
         user.setPhone(request.getPhone());
         if (request.getRole() != null) {
+            if (request.getRole() == Role.ADMIN && user.getRole() != Role.ADMIN) {
+                throw ApiException.badRequest("User role cannot be changed to ADMIN");
+            }
             user.setRole(request.getRole());
         }
 
@@ -87,30 +93,33 @@ public class UsersService {
 
     // @Transactional
     // public void deactivateUser(UUID id, UUID authenticatedUserId) {
-    //     List<User> activeAdmins = userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
-    //     User user = findUser(id);
-    //     if (!user.isEnabled()) {
-    //         throw ApiException.conflict("User account is already deactivated");
-    //     }
-    //     if (user.getRole() == Role.ADMIN && activeAdmins.size() <= 1) {
-    //         if (id.equals(authenticatedUserId)) {
-    //             throw ApiException.conflict("Cannot deactivate your last active admin account");
-    //         }
-    //         throw ApiException.conflict("Cannot deactivate the last active admin account");
-    //     }
+    // List<User> activeAdmins =
+    // userRepository.findByRoleAndEnabledTrueOrderById(Role.ADMIN);
+    // User user = findUser(id);
+    // if (!user.isEnabled()) {
+    // throw ApiException.conflict("User account is already deactivated");
+    // }
+    // if (user.getRole() == Role.ADMIN && activeAdmins.size() <= 1) {
+    // if (id.equals(authenticatedUserId)) {
+    // throw ApiException.conflict("Cannot deactivate your last active admin
+    // account");
+    // }
+    // throw ApiException.conflict("Cannot deactivate the last active admin
+    // account");
+    // }
 
-    //     user.setEnabled(false);
-    //     saveUser(user);
+    // user.setEnabled(false);
+    // saveUser(user);
     // }
 
     // public void reactivateUser(UUID id) {
-    //     User user = findUser(id);
-    //     if (user.isEnabled()) {
-    //         throw ApiException.conflict("User account is already active");
-    //     }
+    // User user = findUser(id);
+    // if (user.isEnabled()) {
+    // throw ApiException.conflict("User account is already active");
+    // }
 
-    //     user.setEnabled(true);
-    //     saveUser(user);
+    // user.setEnabled(true);
+    // saveUser(user);
     // }
 
     private User findUser(UUID id) {

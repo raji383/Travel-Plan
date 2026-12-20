@@ -23,11 +23,16 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123/unknown"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payments"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/payments/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/traveler/role-request-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
@@ -96,6 +101,25 @@ class AuthorizationPolicyTest {
     }
 
     @Test
+    void mapsPaymentOperationsToTravelerPaymentPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payments"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payments"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payments/123"));
+        assertEquals(
+                Optional.of(Privilege.PAYMENT_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/payments/123/confirm"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/payments/123"));
+    }
+
+    @Test
     void mapsTravelCollectionAndResourcePrivileges() {
         assertEquals(
                 Optional.of(Privilege.TRAVEL_READ),
@@ -128,6 +152,28 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.TRAVEL_UPDATE),
                 policy.requiredPrivilege(HttpMethod.POST, "/api/travels/123/cancel"));
+    }
+
+    @Test
+    void mapsRoleChangeRequestOperationsToDedicatedPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ_OWN),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/traveler/role-request"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/traveler/role-request"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/users/role-requests"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_REVIEW),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/users/role-requests/123/approve"));
+        assertEquals(
+                Optional.of(Privilege.ROLE_CHANGE_REQUEST_REVIEW),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/users/role-requests/123/reject"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/traveler/role-request"));
     }
 
     @Test

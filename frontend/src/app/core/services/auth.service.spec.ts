@@ -33,4 +33,32 @@ describe('AuthService', () => {
 
     expect(localStorage.getItem('jwtToken')).toBe('signed-in-token');
   });
+
+  it('sends registration details to the registration endpoint without signing in', () => {
+    const registration = {
+      username: 'Taylor',
+      lastName: 'Traveler',
+      email: 'taylor@example.com',
+      phone: '555-0100',
+      password: 'password123',
+      confirmPassword: 'password123',
+    };
+
+    service.register(registration).subscribe();
+
+    const request = httpTestingController.expectOne(`${environment.apiUrl}/api/auth/register`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(registration);
+    request.flush({
+      id: 'user-id',
+      username: 'Taylor',
+      email: 'taylor@example.com',
+      role: 'TRAVELER',
+      lastName: 'Traveler',
+      phone: '555-0100',
+      enabled: true,
+    });
+
+    expect(localStorage.getItem('jwtToken')).toBeNull();
+  });
 });

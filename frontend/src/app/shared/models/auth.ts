@@ -1,18 +1,36 @@
 export interface AuthResponse {
-    token: string;
+  token: string;
 }
 
 export interface LoginRequest {
-    username: string;
-    password: string;
+  username: string;
+  password: string;
 }
 
 export interface RegisterRequest {
-    firstName: String;
-    lastName: String;
-    email: String;
-    password: String;
-    confirmPassword: String;
-    phone: String;
+  username: string;
+  lastName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  phone: string;
+}
 
+export interface RegisterResponse {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+  lastName: string | null;
+  phone: string | null;
+  enabled: boolean;
+}
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  role: string;
+  lastName: string;
+  phone: string;
+  enabled: boolean;
 }

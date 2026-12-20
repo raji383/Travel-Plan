@@ -1,5 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
+import { User } from '../../models/auth';
 
 interface MenuItem {
   label: string;
@@ -13,13 +15,25 @@ interface MenuItem {
   styleUrl: './sidebar.css',
   templateUrl: './sidebar.html',
 })
-export class Sedbar {
+export class Sidebar {
   readonly collapsed = signal(false);
-
-  readonly menuItems: readonly MenuItem[] = [
-    // { label: 'Home', route: '/home', icon: 'home' },
-    { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
-  ];
+  readonly userService = inject(AuthService)
+   user = signal<User | null>(null);
+  constructor() {
+    this.userService.getMe().subscribe({
+      next: (user: User) => {
+        this.user.set(user);
+      },
+      error: (error) => {
+        console.error('Failed to fetch current user:', error);
+        this.user.set(null);
+      }
+    });
+  }
+    readonly menuItems: readonly MenuItem[] = [
+      { label: 'Home', route: '/home', icon: 'home' },
+      { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
+    ];
 
   toggleSidebar(): void {
     this.collapsed.update((collapsed) => !collapsed);

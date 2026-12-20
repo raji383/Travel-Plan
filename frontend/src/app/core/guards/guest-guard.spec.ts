@@ -39,6 +39,6 @@ describe('guestGuard', () => {
 
     expect(executeGuard()).toBe(urlTree);
     expect(notifications.show).toHaveBeenCalledWith('You are already logged in.');
-    expect(router.createUrlTree).toHaveBeenCalledWith(['/']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/home']);
   });
 });

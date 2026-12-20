@@ -2,6 +2,7 @@ package travel_plan.users.controller.admin;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,8 +27,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
+import travel_plan.users.dto.response.RoleChangeRequestResponse;
 import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.GlobalExceptionHandler;
+import travel_plan.users.model.RoleChangeRequest;
+import travel_plan.users.service.RoleChangeRequestService;
 import travel_plan.users.service.UsersService;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,11 +40,14 @@ class AdminActionTest {
     @Mock
     private UsersService usersService;
 
+    @Mock
+    private RoleChangeRequestService roleChangeRequestService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminAction(usersService))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AdminAction(usersService, roleChangeRequestService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -50,16 +58,20 @@ class AdminActionTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Admin access required"));
 
-        mockMvc.perform(get("/api/users").header("X-Authenticated-Role", "USER"))
+        mockMvc.perform(get("/api/users").header("X-Authenticated-Role", "TRAVELER"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/users/role-requests").header("X-Authenticated-Role", "TRAVELER"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(usersService);
+        verifyNoInteractions(roleChangeRequestService);
     }
 
     @Test
     void adminCanUseUserCrudEndpoints() throws Exception {
         UUID id = UUID.randomUUID();
-        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "USER", null, null, true);
+        UserResponse response = new UserResponse(id, "reda", "reda@test.com", "TRAVELER", null, null, true);
         when(usersService.getAllUsers()).thenReturn(List.of(response));
         when(usersService.getUser(id)).thenReturn(response);
         when(usersService.createUser(any(CreateUserRequest.class))).thenReturn(response);
@@ -97,5 +109,29 @@ class AdminActionTest {
                 .andExpect(status().isNoContent());
 
         // Deactivate/reactivate assertions are disabled with their controller routes.
+    }
+
+    @Test
+    void adminCanReviewRoleChangeRequests() throws Exception {
+        UUID requestId = UUID.randomUUID();
+        UUID travelerId = UUID.randomUUID();
+        RoleChangeRequestResponse response = new RoleChangeRequestResponse(
+                requestId, travelerId, "Ada", "Lovelace", "ada@test.com",
+                RoleChangeRequest.Status.APPROVED, Instant.EPOCH, Instant.EPOCH);
+        when(roleChangeRequestService.getAll()).thenReturn(List.of(response));
+        when(roleChangeRequestService.review(requestId, true)).thenReturn(response);
+        String roleHeader = "X-Authenticated-Role";
+
+        mockMvc.perform(get("/api/users/role-requests").header(roleHeader, "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(requestId.toString()));
+
+        mockMvc.perform(post("/api/users/role-requests/{id}/approve", requestId)
+                .header(roleHeader, "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        verify(roleChangeRequestService).getAll();
+        verify(roleChangeRequestService).review(requestId, true);
     }
 }

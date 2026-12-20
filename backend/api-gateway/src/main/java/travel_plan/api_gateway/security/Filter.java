@@ -127,6 +127,7 @@ public class Filter implements GlobalFilter, Ordered {
 
         if (method == HttpMethod.POST && (
             path.equals("/api/auth/login")
+            || path.equals("/api/auth/register")
             || path.equals("/api/auth/2fa/verify")
             || path.equals("/api/auth/2fa/email/verify")
         )) {

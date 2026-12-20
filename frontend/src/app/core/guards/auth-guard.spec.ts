@@ -4,9 +4,12 @@ import { ErrorMessage } from '../services/error-message';
 import { authGuard } from './auth-guard';
 
 describe('authGuard', () => {
-  const router = { navigate: vi.fn() };
+  const urlTree = {} as import('@angular/router').UrlTree;
+  const router = {
+    createUrlTree: vi.fn(() => urlTree),
+  };
   const route = {} as ActivatedRouteSnapshot;
-  const state = {} as RouterStateSnapshot;
+  const state = { url: '' } as RouterStateSnapshot;
   let notifications: ErrorMessage;
 
   const executeGuard = () =>
@@ -14,7 +17,7 @@ describe('authGuard', () => {
 
   beforeEach(() => {
     localStorage.removeItem('jwtToken');
-    router.navigate.mockClear();
+    router.createUrlTree.mockClear();
     TestBed.configureTestingModule({
       providers: [{ provide: Router, useValue: router }],
     });
@@ -31,14 +34,17 @@ describe('authGuard', () => {
     localStorage.setItem('jwtToken', 'token');
 
     expect(executeGuard()).toBe(true);
-    expect(router.navigate).not.toHaveBeenCalled();
+    expect(router.createUrlTree).not.toHaveBeenCalled();
   });
 
   it('notifies and redirects when no token exists', () => {
-    expect(executeGuard()).toBe(false);
+    expect(executeGuard()).toBe(urlTree);
     expect(notifications.show).toHaveBeenCalledWith(
       'You must be logged in to access this page.',
     );
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/login'],
+      { queryParams: { returnUrl: '' } },
+    );
   });
 });
