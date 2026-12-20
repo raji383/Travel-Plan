@@ -24,3 +24,10 @@ cloudinary:
   cloud-name: test
   api-key: test
   api-secret: test
+
+travel:
+  elasticsearch:
+    index-initialization:
+      enabled: false
+    outbox:
+      enabled: false

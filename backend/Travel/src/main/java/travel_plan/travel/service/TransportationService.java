@@ -5,11 +5,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.dto.request.CreateTransportationRequest;
 import travel_plan.travel.dto.request.UpdateTransportationRequest;
@@ -20,15 +20,16 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.repository.TransportationRepository;
+import travel_plan.travel.search.event.TravelIndexingEvent;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class TransportationService {
     private static final int MAX_TRANSPORTATIONS = 30;
     private final TransportationRepository transportationRepository;
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
-    private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public TransportationResponse addTransportation(UUID travelId, CreateTransportationRequest req) {
@@ -46,8 +47,9 @@ public class TransportationService {
         apply(t, req.type(), req.origin(), req.destination(),
                 req.departureTime(), req.arrivalTime(), req.price());
         travel.addTransportation(t);
-        entityManager.persist(t);
-        return travelMapper.toTransportation(transportationRepository.save(t));
+        Transportation savedTransportation = transportationRepository.save(t);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        return travelMapper.toTransportation(savedTransportation);
     }
 
     private void validateTimes(Travel travel, LocalDateTime departure, LocalDateTime arrival) {
@@ -83,6 +85,7 @@ public class TransportationService {
         validateTimes(travel, req.departureTime(), req.arrivalTime());
         apply(t, req.type(), req.origin(), req.destination(),
                 req.departureTime(), req.arrivalTime(), req.price());
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
         return travelMapper.toTransportation(t);
     }
 
@@ -105,5 +108,6 @@ public class TransportationService {
         Travel travel = lockTravelOfTransportation(id);
         travel.assertEditable();
         travel.removeTransportation(findTransportation(travel, id));
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 }

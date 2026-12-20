@@ -11,6 +11,7 @@ describe('Travels', () => {
   let fixture: ComponentFixture<Travels>;
   const travelService = {
     search: vi.fn(),
+    suggestions: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),
   };
@@ -34,6 +35,7 @@ describe('Travels', () => {
       totalElements: 1,
       totalPages: 1,
     }));
+    travelService.suggestions.mockReset().mockReturnValue(of([]));
     travelService.create.mockReset().mockReturnValue(of({}));
     travelService.delete.mockReset().mockReturnValue(of('deleted'));
 
@@ -163,5 +165,23 @@ describe('Travels', () => {
     component['deleting'].set(true);
     component['requestDelete'](travel);
     expect(component['travelPendingDelete']()).toBeNull();
+  });
+
+  it('shows suggestions while typing but searches travels only after submit', async () => {
+    vi.useFakeTimers();
+    travelService.search.mockClear();
+    travelService.suggestions.mockClear();
+    component['searchControl'].setValue('Rabat');
+    expect(component['q']()).toBe('');
+    expect(travelService.suggestions).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(250);
+    expect(travelService.suggestions).toHaveBeenCalledWith('Rabat');
+    expect(component['q']()).toBe('');
+    expect(travelService.search).not.toHaveBeenCalled();
+
+    component['submitSearch']();
+    expect(component['q']()).toBe('Rabat');
+    vi.useRealTimers();
   });
 });

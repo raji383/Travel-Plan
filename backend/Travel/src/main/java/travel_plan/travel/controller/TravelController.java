@@ -15,6 +15,7 @@ import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.service.TravelService;
@@ -41,6 +42,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 @AllArgsConstructor
 public class TravelController {
     private final TravelService travelService;
+
+    @GetMapping("/suggestions")
+    public ResponseEntity<List<TravelSuggestionDto>> getSuggestions(@RequestParam(required = false) String q) {
+        return ResponseEntity.ok(travelService.getSuggestions(q));
+    }
 
     @GetMapping
     public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
@@ -98,8 +104,8 @@ public class TravelController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteTravel(Principal principal, @PathVariable UUID id) {
-        travelService.deleteTravel(id, principal.getName());
+    public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
+        travelService.deleteTravel(id);
         return ResponseEntity.ok().body("Travel deleted successfully");
     }
 }

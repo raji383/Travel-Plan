@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-import jakarta.persistence.EntityManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -57,9 +57,9 @@ class TravelItemServicesTest {
     @Mock
     private TravelRepository travelRepository;
     @Mock
-    private EntityManager entityManager;
-    @Mock
     private TravelGraphService travelGraphService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
 
@@ -150,7 +150,6 @@ class TravelItemServicesTest {
         assertThat(response.name()).isEqualTo("Museum");
         assertThat(destination.getActivities()).singleElement().satisfies(activity ->
                 assertThat(activity.getDestination()).isSameAs(destination));
-        verify(entityManager).persist(any(Activity.class));
     }
 
     @Test
@@ -199,13 +198,15 @@ class TravelItemServicesTest {
         Destination first = destination(UUID.randomUUID(), travel);
         first.setPosition(0);
         when(travelRepository.findByIdForUpdate(travelId)).thenReturn(Optional.of(travel));
+        when(destinationRepository.save(any(Destination.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = destinationService.addDestination(travelId,
                 new CreateDestinationRequest("  Rabat ", " Morocco ", date(7), date(8), null));
 
         assertThat(response.position()).isEqualTo(1);
         assertThat(response.city()).isEqualTo("Rabat");
-        verify(entityManager).persist(any(Destination.class));
+        verify(destinationRepository).save(any(Destination.class));
         verify(travelGraphService).syncTravel(travel);
         assertThatThrownBy(() -> destinationService.addDestination(travelId,
                 new CreateDestinationRequest("Fez", "Morocco", date(4), date(5), 1)))
@@ -250,7 +251,7 @@ class TravelItemServicesTest {
         assertThat(response.origin()).isEqualTo("RAK");
         assertThat(travel.getTransportations()).singleElement().satisfies(transportation ->
                 assertThat(transportation.getTravel()).isSameAs(travel));
-        verify(entityManager).persist(any(Transportation.class));
+        verify(transportationRepository).save(any(Transportation.class));
 
         assertThatThrownBy(() -> transportationService.addTransportation(travelId,
                 new CreateTransportationRequest(TransportType.FLIGHT, "RAK", "CMN",

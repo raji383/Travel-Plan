@@ -10,6 +10,7 @@ import {
   TravelResponse,
   travelSearchParams,
   TravelSummaryDto,
+  TravelSuggestionDto,
   UpdateDiscountRequest,
   UpdateTravelRequest,
 } from '../../shared/models/travel';
@@ -31,6 +32,12 @@ export class TravelService {
       }
     }
     return this.http.get<PageResponse<TravelSummaryDto>>(this.baseUrl, { params: httpParams });
+  }
+
+  suggestions(query: string): Observable<TravelSuggestionDto[]> {
+    return this.http.get<TravelSuggestionDto[]>(`${this.baseUrl}/suggestions`, {
+      params: new HttpParams().set('q', query),
+    });
   }
 
   getPopularDestinations(): Observable<PopularDestination[]> {

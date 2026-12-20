@@ -29,11 +29,13 @@ flowchart TB
         TravelDB[("travel_db")]
         PaymentDB[("payment_db")]
         Neo4j[("Neo4j")]
+        Elasticsearch[("Elasticsearch")]
 
         Users --> UsersDB
         Travel --> TravelDB
         Payment --> PaymentDB
         Travel --> Neo4j
+        Travel --> Elasticsearch
     end
 
     subgraph Observability["Observability"]
@@ -108,6 +110,24 @@ cities from Neo4j.
 
 PostgreSQL remains the Travel service's primary relational store; Neo4j
 supports the graph query and is not a replacement for `travel_db`.
+
+### Elasticsearch
+
+Elasticsearch stores a denormalized travel search document. The Travel service
+continues to own travel data in PostgreSQL. Transactional indexing events write
+INDEX or DELETE operations to a PostgreSQL outbox before commit; a scheduled
+worker claims operations with leases, applies them to Elasticsearch, then
+removes successful rows. Failed operations remain retryable with backoff.
+Operations are ordered per travel, and PostgreSQL `SKIP LOCKED` lets multiple
+Travel replicas claim different work safely. Startup queues a one-time
+reindex for existing travels when the integration is first enabled. Search
+falls back to PostgreSQL when Elasticsearch
+is unavailable; the fallback searches the same travel and related-entity text
+fields with JPA `EXISTS` queries to preserve pagination.
+
+Development and production Compose run Elasticsearch as an internal service.
+Travel connects through `SPRING_ELASTICSEARCH_URIS` (default
+`http://elasticsearch:9200`). Keep Elasticsearch off public network bindings.
 
 ## Request flow
 

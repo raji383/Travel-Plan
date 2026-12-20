@@ -71,6 +71,31 @@ docker compose -f compose.prod.yaml up -d
 
 ## Backend services
 
+The Travel service uses PostgreSQL, Neo4j, and Elasticsearch. Start the
+development Compose stack first when running it locally, or configure
+`SPRING_DATASOURCE_*`, `SPRING_NEO4J_*`, and `SPRING_ELASTICSEARCH_URIS` for
+your local services. Elasticsearch is available inside Compose at
+`http://elasticsearch:9200`; the dev stack also publishes port 9200 on
+localhost. Check its health with:
+
+```sh
+curl http://localhost:9200/_cluster/health?pretty
+curl http://localhost:9200/travels/_mapping?pretty
+```
+
+Travel search accepts `q`, `status`, `startDate`, `endDate`,
+`transportType`, `page`, and `size` query parameters. Keyword search covers
+travel title and description, destination city and country, transport origin,
+destination and type, activity name and description, and accommodation name
+and address. The result ordering is newest travel first. If Elasticsearch is
+unavailable, Travel uses equivalent PostgreSQL criteria, but newly added or
+changed data follows the normal indexing pipeline after commit.
+
+Elasticsearch/PostgreSQL integration tests use Testcontainers and require a
+working Docker Engine. They run as normal tests and fail visibly if Docker is
+unavailable; they are not silently skipped. Inspect Testcontainers logs when
+troubleshooting startup.
+
 Start Eureka before backend services and start the API Gateway after Eureka:
 
 ```sh
@@ -86,6 +111,14 @@ Run a service test suite:
 ```sh
 cd backend/users
 ./mvnw --batch-mode --no-transfer-progress verify
+```
+
+The Travel service's full verification includes its PostgreSQL and
+Elasticsearch Testcontainers integration tests:
+
+```sh
+cd backend/Travel
+./mvnw clean verify
 ```
 
 ## Jenkins and SonarQube

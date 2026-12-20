@@ -2,15 +2,13 @@ package travel_plan.travel.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -18,17 +16,12 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
@@ -47,9 +40,9 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
-import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.search.service.TravelSearchService;
 
 @ExtendWith(MockitoExtension.class)
 class TravelServiceTest {
@@ -58,10 +51,13 @@ class TravelServiceTest {
     private TravelRepository travelRepository;
 
     @Mock
-    private DestinationRepository destinationRepository;
+    private MediaRepository mediaRepository;
 
     @Mock
-    private MediaRepository mediaRepository;
+    private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private TravelSearchService travelSearchService;
 
     @Mock
     private TravelGraphService travelGraphService;
@@ -73,82 +69,29 @@ class TravelServiceTest {
     private TravelService travelService;
 
     @Test
-    void getTravelsReturnsFirstMediaUsingOneBatchedLookup() {
-        Travel firstTravel = travel(UUID.randomUUID(), "First");
-        Travel secondTravel = travel(UUID.randomUUID(), "Second");
-        List<UUID> travelIds = List.of(firstTravel.getId(), secondTravel.getId());
-        when(travelRepository.findAll(
-                ArgumentMatchers.<Specification<Travel>>any(),
-                any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(firstTravel, secondTravel)));
-        when(destinationRepository.countByTravelIds(travelIds)).thenReturn(List.of());
-        when(mediaRepository.findTravelMediaByTravelIds(travelIds)).thenReturn(List.of(
-                mediaProjection(firstTravel.getId(), "first-image"),
-                mediaProjection(firstTravel.getId(), "second-image"),
-                mediaProjection(secondTravel.getId(), "third-image")));
+    void getTravelsDelegatesSearchAndPaginationToElasticsearchSearchService() {
+        var page = new travel_plan.travel.dto.response.PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        when(travelSearchService.search(null, null, null, null, null, 0, 10)).thenReturn(page);
 
-        List<TravelSummaryDto> summaries = travelService
-                .getTravels(null, null, null, null, null, 0, 10)
-                .content();
-
-        assertThat(summaries).extracting(TravelSummaryDto::mediaUrl)
-                .containsExactly("first-image", "third-image");
-        verify(mediaRepository).findTravelMediaByTravelIds(travelIds);
+        assertThat(travelService.getTravels(null, null, null, null, null, 0, 10)).isSameAs(page);
+        verify(travelSearchService).search(null, null, null, null, null, 0, 10);
     }
 
     @Test
-    void getTravelsCombinesFiltersAndMapsDestinationCounts() {
-        Travel listedTravel = travel(UUID.randomUUID(), "Coastal trip");
-        List<UUID> travelIds = List.of(listedTravel.getId());
-        when(travelRepository.findAll(
-                ArgumentMatchers.<Specification<Travel>>any(),
-                any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(listedTravel)));
-        when(destinationRepository.countByTravelIds(travelIds))
-                .thenReturn(List.of(destinationCount(listedTravel.getId(), 3)));
-        when(mediaRepository.findTravelMediaByTravelIds(travelIds))
-                .thenReturn(List.of(mediaProjection(listedTravel.getId(), "coast-image")));
+    void getTravelsPassesFiltersToSearchService() {
+        when(travelSearchService.search(
+                "coast", TravelStatus.PUBLISHED,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
+                TransportType.FLIGHT, 1, 20))
+                .thenReturn(new travel_plan.travel.dto.response.PageResponse<>(List.of(), 1, 20, 0, 0));
 
-        var result = travelService.getTravels(
-                "  coast  ",
-                TravelStatus.PUBLISHED,
-                LocalDate.of(2026, 1, 1),
-                LocalDate.of(2026, 1, 10),
-                TransportType.FLIGHT,
-                1,
-                20);
+        travelService.getTravels("coast", TravelStatus.PUBLISHED,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
+                TransportType.FLIGHT, 1, 20);
 
-        assertThat(result.content()).singleElement().satisfies(summary -> {
-            assertThat(summary.destinationCount()).isEqualTo(3);
-            assertThat(summary.mediaUrl()).isEqualTo("coast-image");
-        });
-        verify(travelRepository).findAll(
-                ArgumentMatchers.<Specification<Travel>>any(),
-                eq(PageRequest.of(1, 20, Sort.by(Sort.Direction.DESC, "createdAt"))));
-        verify(destinationRepository).countByTravelIds(travelIds);
-    }
-
-    @Test
-    void getTravelsSkipsBatchedLookupsWhenPageIsEmpty() {
-        when(travelRepository.findAll(
-                ArgumentMatchers.<Specification<Travel>>any(),
-                any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
-
-        var result = travelService.getTravels(" ", null, null, null, null, 0, 10);
-
-        assertThat(result.content()).isEmpty();
-        verifyNoInteractions(destinationRepository, mediaRepository);
-    }
-
-    @Test
-    void getTravelsRejectsInvalidPagingAndDateRanges() {
-        assertBadRequest(() -> travelService.getTravels(null, null, null, null, null, -1, 10));
-        assertBadRequest(() -> travelService.getTravels(null, null, null, null, null, 0, 0));
-        assertBadRequest(() -> travelService.getTravels(null, null, null, null, null, 0, 101));
-        assertBadRequest(() -> travelService.getTravels(
-                null, null, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1), null, 0, 10));
-        verifyNoInteractions(travelRepository, destinationRepository, mediaRepository);
+        verify(travelSearchService).search("coast", TravelStatus.PUBLISHED,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
+                TransportType.FLIGHT, 1, 20);
     }
 
     @Test
@@ -346,7 +289,7 @@ class TravelServiceTest {
         when(travelRepository.findById(travelId))
                 .thenReturn(Optional.of(draft));
 
-        travelService.deleteTravel(travelId, "admin");
+        travelService.deleteTravel(travelId);
 
         verify(travelRepository).delete(draft);
         verify(travelGraphService).deleteTravel(travelId);
@@ -354,12 +297,12 @@ class TravelServiceTest {
         draft.setStatus(TravelStatus.PUBLISHED);
 
         assertThrows(ApiException.class,
-                () -> travelService.deleteTravel(travelId, "admin"));
+                () -> travelService.deleteTravel(travelId));
 
         when(travelRepository.findById(travelId))
                 .thenReturn(Optional.empty());
 
-        assertNotFound(() -> travelService.deleteTravel(travelId, "admin"));
+        assertNotFound(() -> travelService.deleteTravel(travelId));
     }
 
     private static Travel travel(UUID id, String title) {
@@ -370,20 +313,6 @@ class TravelServiceTest {
         travel.setEndDate(LocalDate.of(2026, 1, 2));
         travel.setBasePrice(BigDecimal.valueOf(100));
         return travel;
-    }
-
-    private static DestinationRepository.TravelCount destinationCount(UUID travelId, long total) {
-        return new DestinationRepository.TravelCount() {
-            @Override
-            public UUID getTravelId() {
-                return travelId;
-            }
-
-            @Override
-            public long getTotal() {
-                return total;
-            }
-        };
     }
 
     private static void assertBadRequest(Runnable action) {
@@ -408,17 +337,4 @@ class TravelServiceTest {
         return media;
     }
 
-    private static MediaRepository.TravelMedia mediaProjection(UUID travelId, String url) {
-        return new MediaRepository.TravelMedia() {
-            @Override
-            public UUID getTravelId() {
-                return travelId;
-            }
-
-            @Override
-            public String getMediaUrl() {
-                return url;
-            }
-        };
-    }
 }

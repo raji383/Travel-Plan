@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TransportType } from '../../models/transportation';
-import { CreateTravelRequest, travelSearchParams, TravelStatus, TravelSummaryDto } from '../../models/travel';
+import { CreateTravelRequest, travelSearchParams, TravelStatus, TravelSummaryDto, TravelSuggestionDto } from '../../models/travel';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { TravelService } from '../../../core/services/travel-service';
@@ -115,6 +115,11 @@ export class Travels {
   protected readonly totalPages = signal(0);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
+  protected readonly suggestions = signal<TravelSuggestionDto[]>([]);
+  protected readonly suggestionsLoading = signal(false);
+  protected readonly suggestionsError = signal(false);
+  protected readonly suggestionsOpen = signal(false);
+  protected readonly activeSuggestion = signal(-1);
 
   /* ----------------------------- derived ----------------------------- */
   protected readonly hasFilters = computed(
@@ -162,12 +167,34 @@ export class Travels {
   });
 
   constructor() {
-    // Debounced text search
     this.searchControl.valueChanges
-      .pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed())
-      .subscribe((value) => {
-        this.q.set(value.trim());
-        this.page.set(0);
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap((value) => {
+          const query = value.trim();
+          this.suggestions.set([]);
+          this.activeSuggestion.set(-1);
+          this.suggestionsError.set(false);
+          if (query.length < 2) {
+            this.suggestionsLoading.set(false);
+            this.suggestionsOpen.set(false);
+            return of([] as TravelSuggestionDto[]);
+          }
+          this.suggestionsOpen.set(true);
+          this.suggestionsLoading.set(true);
+          return this.travelService.suggestions(query).pipe(
+            catchError(() => {
+              this.suggestionsError.set(true);
+              return of([] as TravelSuggestionDto[]);
+            }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((items) => {
+        this.suggestions.set(items.slice(0, 10));
+        this.suggestionsLoading.set(false);
       });
 
     // Every change in filters / page / refresh → one request (latest wins)
@@ -202,6 +229,42 @@ export class Travels {
   }
 
   /* ----------------------------- actions ----------------------------- */
+  protected handleSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.suggestionsOpen.set(false);
+      this.activeSuggestion.set(-1);
+    } else if (this.suggestionsOpen() && this.suggestions().length && event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.activeSuggestion.update((index) => (index + 1) % this.suggestions().length);
+    } else if (this.suggestionsOpen() && this.suggestions().length && event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeSuggestion.update((index) => index <= 0 ? this.suggestions().length - 1 : index - 1);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const selected = this.suggestions()[this.activeSuggestion()];
+      if (selected) this.selectSuggestion(selected);
+      else this.submitSearch();
+    }
+  }
+
+  protected submitSearch(): void {
+    const query = this.searchControl.value.trim();
+    this.q.set(query);
+    this.page.set(0);
+    this.suggestionsOpen.set(false);
+    this.activeSuggestion.set(-1);
+  }
+
+  protected selectSuggestion(suggestion: TravelSuggestionDto): void {
+    this.searchControl.setValue(suggestion.title, { emitEvent: false });
+    this.q.set(suggestion.title);
+    this.suggestionsOpen.set(false);
+    this.activeSuggestion.set(-1);
+    this.page.set(0);
+    if (suggestion.type === 'TRAVEL') {
+      void this.router.navigate(['/dashboard/travels', suggestion.id]);
+    }
+  }
   protected openTravelDetails(travel: TravelSummaryDto): void {
     this.openTravel.emit(travel);
     void this.router.navigate(['/dashboard/travels', travel.id]);

@@ -5,9 +5,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
-import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.request.CreateDestinationRequest;
@@ -20,6 +20,7 @@ import travel_plan.travel.model.Destination;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.search.event.TravelIndexingEvent;
 
 @Service
 @RequiredArgsConstructor
@@ -27,10 +28,10 @@ public class DestinationService {
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
     private final DestinationRepository destinationRepository;
-    private final EntityManager entityManager;
     private final TravelGraphService travelGraphService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    private final int MAX_DESTINATIONS = 10;
+    private static final int MAX_DESTINATIONS = 10;
 
     @Transactional
     public DestinationResponse addDestination(UUID travelId, CreateDestinationRequest req) {
@@ -58,10 +59,11 @@ public class DestinationService {
         d.setDepartureDate(req.departureDate());
         d.setPosition(position);
         travel.addDestination(d);
-        entityManager.persist(d);
+        Destination savedDestination = destinationRepository.save(d);
         travelGraphService.syncTravel(travel);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
 
-        return travelMapper.toDestination(d);
+        return travelMapper.toDestination(savedDestination);
     }
 
     private void validateDates(Travel travel, List<Destination> all, UUID selfId,
@@ -131,6 +133,7 @@ public class DestinationService {
         d.setDepartureDate(req.departureDate());
         d.setPosition(position);
         travelGraphService.syncTravel(travel);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
 
         return travelMapper.toDestination(d);
     }
@@ -141,6 +144,7 @@ public class DestinationService {
         travel.assertEditable();
         travel.removeDestination(findIn(travel, id));
         travelGraphService.syncTravel(travel);
+        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 
     private Travel lockTravelOf(UUID destinationId) {
