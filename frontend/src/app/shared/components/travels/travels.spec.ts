@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { TravelService } from '../../../core/services/travel-service';
 import { TravelStatus, TravelSummaryDto } from '../../models/travel';
 import { TransportType } from '../../models/transportation';
