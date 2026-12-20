@@ -12,46 +12,94 @@ import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
 import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
 import { Register } from './features/register/register';
+import { RoleRequests } from './features/dashboard/role-requests';
 
 export const routes: Routes = [
-    { path: 'login', component: Auth, canActivate: [guestGuard] },
-    { path: 'register', component: Register, canActivate: [guestGuard] },
+  // Public routes
+  {
+    path: 'login',
+    component: Auth,
+    canActivate: [guestGuard],
+  },
+  {
+    path: 'register',
+    component: Register,
+    canActivate: [guestGuard],
+  },
 
-    { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-    {
-        path: '',
-        component: Layout,
-        canActivate: [authGuard],
+  // Authenticated application
+  {
+    path: '',
+    component: Layout,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: 'home',
+        component: Home,
+      },
+
+      // Regular user travel details
+      {
+        path: 'travels/:travelId',
+        component: TravelDetails,
+        data: {
+          canEdit: false,
+          backUrl: '/home',
+        },
+      },
+
+      // Admin dashboard
+      {
+        path: 'dashboard',
+        component: Dashboard,
+        canActivate: [roleGuard(['ADMIN'])],
         children: [
-            {
-                path: 'travels/:travelId',
-                component: TravelDetails,
-                canActivate: [authGuard],
-                data: { canEdit: false, backUrl: '/dashboard/travels' },
+          {
+            path: '',
+            redirectTo: 'users',
+            pathMatch: 'full',
+          },
+          {
+            path: 'users',
+            component: Users,
+          },
+          {
+            path: 'role-requests',
+            component: RoleRequests,
+          },
+          {
+            path: 'travels',
+            component: Travels,
+          },
+          {
+            path: 'travels/:travelId',
+            component: TravelDetails,
+            data: {
+              canEdit: true,
+              backUrl: '/dashboard/travels',
             },
-            {
-                path: 'dashboard',
-                component: Dashboard,
-                canActivate: [roleGuard(['ADMIN'])],
-                children: [
-                    { path: '', redirectTo: 'users', pathMatch: 'full' },
-                    { path: 'users', component: Users, canActivate: [authGuard] },
-                    { path: 'travels', component: Travels, canActivate: [authGuard] },
-                    {
-                        path: 'popular-destinations',
-                        component: PopularDestinations,
-                        canActivate: [authGuard],
-                    },
-                    {
-                        path: 'travels/:travelId',
-                        component: TravelDetails,
-                        canActivate: [authGuard],
-                        data: { canEdit: true, backUrl: '/dashboard/travels' },
-                    },
-                    { path: 'payment', component: Payment, canActivate: [authGuard] },
-                ],
-            },
-        ]
-    },
-    { path: '**', redirectTo: 'dashboard' }
+          },
+          {
+            path: 'popular-destinations',
+            component: PopularDestinations,
+          },
+          {
+            path: 'payment',
+            component: Payment,
+          },
+        ],
+      },
+    ],
+  },
+
+  // Default redirects
+  {
+    path: '',
+    redirectTo: 'home',
+    pathMatch: 'full',
+  },
+  {
+    path: '**',
+    redirectTo: 'home',
+  },
 ];

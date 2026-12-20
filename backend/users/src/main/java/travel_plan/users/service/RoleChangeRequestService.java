@@ -1,0 +1,75 @@
+package travel_plan.users.service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import travel_plan.users.dto.response.RoleChangeRequestResponse;
+import travel_plan.users.dto.response.UserResponse;
+import travel_plan.users.exception.ApiException;
+import travel_plan.users.model.Role;
+import travel_plan.users.model.RoleChangeRequest;
+import travel_plan.users.model.User;
+import travel_plan.users.repository.RoleChangeRequestRepository;
+import travel_plan.users.repository.UserRepository;
+
+@Service
+public class RoleChangeRequestService {
+    private final RoleChangeRequestRepository requests;
+    private final UserRepository users;
+
+    public RoleChangeRequestService(RoleChangeRequestRepository requests, UserRepository users) {
+        this.requests = requests;
+        this.users = users;
+    }
+
+    @Transactional
+    public RoleChangeRequestResponse submit(UUID travelerId) {
+        User user = findUser(travelerId);
+        if (user.getRole() != Role.TRAVELER) throw ApiException.conflict("Only travelers can request this role");
+        var existing = requests.findByTravelerId(travelerId);
+        if (existing.isPresent()) {
+            if (existing.get().getStatus() == RoleChangeRequest.Status.PENDING)
+                throw ApiException.conflict("A role change request is already pending");
+            requests.delete(existing.get());
+            requests.flush();
+        }
+        RoleChangeRequest request = new RoleChangeRequest();
+        request.setTravelerId(travelerId);
+        return response(requests.save(request));
+    }
+
+    public RoleChangeRequestResponse getMine(UUID travelerId) {
+        return requests.findByTravelerId(travelerId).map(this::response).orElse(null);
+    }
+
+    public List<RoleChangeRequestResponse> getAll() {
+        return requests.findAllByOrderByCreatedAtDesc().stream().map(this::response).toList();
+    }
+
+    @Transactional
+    public RoleChangeRequestResponse review(UUID requestId, boolean approve) {
+        RoleChangeRequest request = requests.findById(requestId)
+                .orElseThrow(() -> ApiException.notFound("Role change request not found"));
+        if (request.getStatus() != RoleChangeRequest.Status.PENDING)
+            throw ApiException.conflict("This request has already been reviewed");
+        User user = findUser(request.getTravelerId());
+        if (approve) user.setRole(Role.TRAVEL_MANAGER);
+        request.setStatus(approve ? RoleChangeRequest.Status.APPROVED : RoleChangeRequest.Status.REJECTED);
+        request.setReviewedAt(Instant.now());
+        users.save(user);
+        return response(requests.save(request));
+    }
+
+    private RoleChangeRequestResponse response(RoleChangeRequest request) {
+        User user = findUser(request.getTravelerId());
+        return RoleChangeRequestResponse.from(request, UserResponse.from(user));
+    }
+
+    private User findUser(UUID id) {
+        return users.findById(id).orElseThrow(() -> ApiException.notFound("User not found"));
+    }
+}

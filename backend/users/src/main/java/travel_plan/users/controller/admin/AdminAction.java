@@ -19,16 +19,20 @@ import org.springframework.web.bind.annotation.RestController;
 import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
 import travel_plan.users.dto.response.UserResponse;
+import travel_plan.users.dto.response.RoleChangeRequestResponse;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.service.UsersService;
+import travel_plan.users.service.RoleChangeRequestService;
 
 @RestController
 @RequestMapping("/api/users")
 public class AdminAction {
     private final UsersService usersService;
+    private final RoleChangeRequestService roleChangeRequestService;
 
-    public AdminAction(UsersService usersService) {
+    public AdminAction(UsersService usersService, RoleChangeRequestService roleChangeRequestService) {
         this.usersService = usersService;
+        this.roleChangeRequestService = roleChangeRequestService;
     }
 
     @GetMapping
@@ -71,6 +75,27 @@ public class AdminAction {
             @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
         requireAdmin(role);
         usersService.deleteUser(id);
+    }
+
+    @GetMapping("/role-requests")
+    public List<RoleChangeRequestResponse> getRoleChangeRequests(
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        requireAdmin(role);
+        return roleChangeRequestService.getAll();
+    }
+
+    @PostMapping("/role-requests/{id}/approve")
+    public RoleChangeRequestResponse approveRoleChangeRequest(@PathVariable UUID id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        requireAdmin(role);
+        return roleChangeRequestService.review(id, true);
+    }
+
+    @PostMapping("/role-requests/{id}/reject")
+    public RoleChangeRequestResponse rejectRoleChangeRequest(@PathVariable UUID id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        requireAdmin(role);
+        return roleChangeRequestService.review(id, false);
     }
 
     // @PatchMapping("/{id}/deactivate")

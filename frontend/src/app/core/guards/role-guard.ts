@@ -8,33 +8,45 @@ interface TokenPayload {
   role: string[];
   exp: number;
 }
+
 export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
   return (route, state) => {
     const router = inject(Router);
     const notifications = inject(ErrorMessage);
+
     const token = localStorage.getItem('jwtToken');
 
     if (!token) {
       notifications.show('You must be logged in to view this page.');
-      router.navigate(['/login']);
-      return false;
+
+      return router.createUrlTree(['/login'], {
+        queryParams: { returnUrl: state.url },
+      });
     }
 
     try {
       const decodedToken = jwtDecode<TokenPayload>(token);
-      const hasRole = allowedRoles.some(role => decodedToken.role?.includes(role));
+
+      const userRoles = decodedToken.role;
+
+      const hasRole = allowedRoles.some(role =>
+        userRoles?.includes(role)
+      );
+
       if (hasRole) {
         return true;
       }
-      notifications.show('You do not have permission to view this page.');
-      router.navigate(['/login']);
-      return false;
 
-    } catch (error) {
+      notifications.show('You do not have permission to view this page.');
+
+      return router.createUrlTree(['/home']);
+
+    } catch {
       notifications.show('Your session is invalid. Please sign in again.');
-      localStorage.removeItem('jwtToken')
-      router.navigate(['/login']);
-      return false;
+
+      localStorage.removeItem('jwtToken');
+
+      return router.createUrlTree(['/login']);
     }
   };
 };

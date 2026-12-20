@@ -4,47 +4,50 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AuthResponse, LoginRequest, RegisterRequest, RegisterResponse } from '../../shared/models/auth';
+import { AuthResponse, LoginRequest, RegisterRequest, RegisterResponse, User } from '../../shared/models/auth';
+import { runEffect } from '@angular/core/primitives/signals';
 
 @Injectable({
-    providedIn: 'root'
+  providedIn: 'root'
 })
 export class AuthService {
 
-    private readonly apiUrl = `${environment.apiUrl}/api/auth`;
+  private readonly apiUrl = `${environment.apiUrl}/api/auth`;
 
 
+  constructor(private http: HttpClient) { }
 
-    constructor(private http: HttpClient) { }
+  login(credentials: LoginRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(
+      `${this.apiUrl}/login`,
+      credentials
+    ).pipe(
+      tap(response => {
 
-    login(credentials: LoginRequest): Observable<AuthResponse> {
-        return this.http.post<AuthResponse>(
-            `${this.apiUrl}/login`,
-            credentials
-        ).pipe(
-            tap(response => {
-              console.log("11111111111111111111111111111111111111111111111111111",response);
+        if (response.token) {
+          localStorage.setItem("jwtToken", response.token)
+        }
+      })
+    );
+  }
 
-                if (response.token) {
-                    localStorage.setItem("jwtToken",response.token)
-                }
-            })
-        );
-    }
+  getMe(): Observable<User> {
+    return this.http.get<User>(`${this.apiUrl}/me`);
+  }
 
-    register(request: RegisterRequest): Observable<RegisterResponse> {
-        return this.http.post<RegisterResponse>(`${this.apiUrl}/register`, request);
-    }
+  register(request: RegisterRequest): Observable<RegisterResponse> {
+    return this.http.post<RegisterResponse>(`${this.apiUrl}/register`, request);
+  }
 
-    logout(): void {
-        localStorage.removeItem('jwtToken');
-    }
+  logout(): void {
+    localStorage.removeItem('jwtToken');
+  }
 
-    getToken(): string | null {
-        return localStorage.getItem('jwtToken') ?? null;
-    }
+  getToken(): string | null {
+    return localStorage.getItem('jwtToken') ?? null;
+  }
 
-    isAuthenticated(): boolean {
-        return !!this.getToken();
-    }
+  isAuthenticated(): boolean {
+    return !!this.getToken();
+  }
 }
