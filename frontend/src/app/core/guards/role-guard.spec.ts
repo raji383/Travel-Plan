@@ -10,7 +10,7 @@ describe('roleGuard', () => {
     createUrlTree: vi.fn(() => urlTree),
   };
   const route = {} as ActivatedRouteSnapshot;
-  const state = {} as RouterStateSnapshot;
+  const state = { url: '' } as RouterStateSnapshot;
   let notifications: ErrorMessage;
 
   const executeGuard = (roles: string[]) =>
@@ -20,7 +20,6 @@ describe('roleGuard', () => {
 
   beforeEach(() => {
     localStorage.removeItem('jwtToken');
-    router.navigate.mockClear();
     router.createUrlTree.mockClear();
     TestBed.configureTestingModule({
       providers: [{ provide: Router, useValue: router }],
@@ -43,29 +42,33 @@ describe('roleGuard', () => {
   it('redirects when the token does not include an allowed role', () => {
     localStorage.setItem('jwtToken', tokenForRoles(['TRAVELER']));
 
-    expect(executeGuard(['ADMIN'])).toBe(false);
+    expect(executeGuard(['ADMIN'])).toBe(urlTree);
     expect(notifications.show).toHaveBeenCalledWith(
       'You do not have permission to view this page.',
     );
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/home']);
     expect(localStorage.getItem('jwtToken')).toBe(tokenForRoles(['TRAVELER']));
   });
 
   it('redirects to login when there is no token', () => {
-    expect(executeGuard(['ADMIN'])).toBe(false);
+    expect(executeGuard(['ADMIN'])).toBe(urlTree);
     expect(notifications.show).toHaveBeenCalledWith(
       'You must be logged in to view this page.',
     );
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(
+      ['/login'],
+      { queryParams: { returnUrl: '' } },
+    );
   });
 
   it('redirects to login when the token cannot be decoded', () => {
     localStorage.setItem('jwtToken', 'invalid');
 
-    expect(executeGuard(['ADMIN'])).toBe(false);
+    expect(executeGuard(['ADMIN'])).toBe(urlTree);
     expect(notifications.show).toHaveBeenCalledWith(
       'Your session is invalid. Please sign in again.',
     );
-    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(router.createUrlTree).toHaveBeenCalledWith(['/login']);
+    expect(localStorage.getItem('jwtToken')).toBeNull();
   });
 });

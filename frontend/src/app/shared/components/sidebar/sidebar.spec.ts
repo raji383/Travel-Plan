@@ -1,18 +1,27 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Sedbar } from './sidebar';
+import { of } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
+import { Sidebar } from './sidebar';
 
-describe('Sedbar', () => {
-  let component: Sedbar;
-  let fixture: ComponentFixture<Sedbar>;
+describe('Sidebar', () => {
+  let component: Sidebar;
+  let fixture: ComponentFixture<Sidebar>;
+  const authService = {
+    getMe: vi.fn(() => of(null)),
+  };
 
   beforeEach(async () => {
+    authService.getMe.mockClear();
     await TestBed.configureTestingModule({
-      imports: [Sedbar],
-      providers: [provideRouter([])],
+      imports: [Sidebar],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: authService },
+      ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Sedbar);
+    fixture = TestBed.createComponent(Sidebar);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });
