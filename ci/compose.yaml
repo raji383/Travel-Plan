@@ -6,12 +6,13 @@ services:
       dockerfile: Dockerfile
     container_name: jenkins
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
+    network_mode: host
     environment:
       DOCKER_HOST: unix:///var/run/docker.sock
       TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: ${DOCKER_SOCKET:?Set DOCKER_SOCKET in ../.env}
+      TESTCONTAINERS_HOST_OVERRIDE: 127.0.0.1
       JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/azraji/jenkins-workspaces/$${ITEM_FULL_NAME}"
+      JENKINS_OPTS: "--httpListenAddress=127.0.0.1"
     group_add:
       - "0"
       - "55297"
@@ -21,8 +22,6 @@ services:
       - ${JENKINS_WORKSPACE_DIR:?Set JENKINS_WORKSPACE_DIR in ../.env}:/home/azraji/jenkins-workspaces
     depends_on:
       - sonarqube
-    networks:
-      - jenkins
 
   sonarqube:
     image: sonarqube:community
