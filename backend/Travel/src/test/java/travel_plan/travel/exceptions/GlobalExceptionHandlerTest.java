@@ -57,6 +57,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void malformedRequestErrorsReturnGenericBadRequestWithoutExposingExceptionDetails() {
+        var response = handler.handleBadRequest(new IllegalArgumentException("sensitive request value"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().code()).isEqualTo("BAD_REQUEST");
+        assertThat(response.getBody().message()).isEqualTo("Malformed or incomplete request");
+        assertThat(response.getBody().message()).doesNotContain("sensitive request value");
+    }
+
+    @Test
     void validationErrorsIncludeFieldMessages() {
         BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
         bindingResult.addError(new FieldError("request", "title", "must not be blank"));

@@ -87,6 +87,12 @@ export interface TravelSummaryDto {
   mediaUrl: string | null;
 }
 
+export interface TravelSuggestionDto {
+  id: string;
+  title: string;
+  type: 'TRAVEL' | 'DESTINATION';
+}
+
 export interface PopularDestination {
   name: string;
   total: number;

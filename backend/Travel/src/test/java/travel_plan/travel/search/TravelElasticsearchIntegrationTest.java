@@ -191,6 +191,34 @@ class TravelElasticsearchIntegrationTest {
     }
 
     @Test
+    void autocompleteUsesAutoFuzzinessForCityCountryAndTravelTitles() {
+        UUID travelId = UUID.randomUUID();
+        UUID destinationId = UUID.randomUUID();
+        TravelDocument document = document(travelId, "Casablanca Escape", "", TravelStatus.PUBLISHED,
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 5), Instant.now());
+        document.setDestinationIds(List.of(destinationId));
+        document.setDestinationCities(List.of("Rabat"));
+        document.setDestinationCountries(List.of("Morocco"));
+        documentRepository.save(document);
+        refreshIndex();
+
+        assertThat(searchService.suggest("Rabbat"))
+                .contains(new travel_plan.travel.dto.response.TravelSuggestionDto(
+                        destinationId, "Rabat, Morocco", travel_plan.travel.dto.response.TravelSuggestionDto.Type.DESTINATION));
+        assertThat(searchService.suggest("Casablanka"))
+                .contains(new travel_plan.travel.dto.response.TravelSuggestionDto(
+                        travelId, "Casablanca Escape", travel_plan.travel.dto.response.TravelSuggestionDto.Type.TRAVEL));
+        assertThat(searchService.suggest("Casablanca Escape"))
+                .contains(new travel_plan.travel.dto.response.TravelSuggestionDto(
+                        travelId, "Casablanca Escape", travel_plan.travel.dto.response.TravelSuggestionDto.Type.TRAVEL));
+        assertThat(searchService.suggest("Rabat"))
+                .contains(new travel_plan.travel.dto.response.TravelSuggestionDto(
+                        destinationId, "Rabat, Morocco", travel_plan.travel.dto.response.TravelSuggestionDto.Type.DESTINATION));
+        assertThat(searchService.suggest("Rabbatzzz")).isEmpty();
+        assertThat(searchService.suggest("x")).isEmpty();
+    }
+
+    @Test
     void searchUsesCreatedAtSortingAndPagination() {
         Travel first = travelRepository.saveAndFlush(basicTravel("First", TravelStatus.PUBLISHED));
         Travel second = travelRepository.saveAndFlush(basicTravel("Second", TravelStatus.PUBLISHED));

@@ -67,6 +67,9 @@ public class TravelDocument {
     private List<String> destinationCountries;
 
     @Field(type = FieldType.Keyword)
+    private List<UUID> destinationIds;
+
+    @Field(type = FieldType.Keyword)
     private List<String> transportTypes;
 
     @MultiField(

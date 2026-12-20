@@ -50,6 +50,9 @@ public class GlobalExceptionHandler {
             MissingServletRequestParameterException.class, MissingRequestHeaderException.class,
             IllegalArgumentException.class })
     public ResponseEntity<ApiErrorResponse> handleBadRequest(Exception ex) {
+        // Keep request values and headers out of logs; the exception type narrows the
+        // failing binding/conversion path without exposing user supplied data.
+        log.warn("Malformed request rejected: exceptionType={}", ex.getClass().getSimpleName());
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Malformed or incomplete request");
     }
 

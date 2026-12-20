@@ -12,6 +12,14 @@ import org.springframework.data.repository.query.Param;
 import travel_plan.travel.model.Destination;
 
 public interface DestinationRepository extends JpaRepository<Destination, UUID> {
+    interface DestinationSuggestion {
+        UUID getId();
+        String getCity();
+        String getCountry();
+    }
+
+    @Query("select d.id as id, d.city as city, d.country as country from Destination d where lower(d.city) like lower(concat('%', :q, '%')) or lower(d.country) like lower(concat('%', :q, '%')) order by d.city, d.country")
+    List<DestinationSuggestion> findSuggestions(@Param("q") String q, org.springframework.data.domain.Pageable pageable);
     interface TravelCount {
         UUID getTravelId();
 

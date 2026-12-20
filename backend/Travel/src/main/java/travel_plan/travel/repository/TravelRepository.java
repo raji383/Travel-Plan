@@ -14,6 +14,9 @@ import travel_plan.travel.model.Travel;
 
 public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecificationExecutor<Travel> {
 
+  @Query("select t from Travel t where lower(t.title) like lower(concat('%', :q, '%')) order by t.title")
+  java.util.List<Travel> findTitleSuggestions(@Param("q") String q, org.springframework.data.domain.Pageable pageable);
+
   @Query("select t from Travel t left join fetch t.destinations where t.id = :id")
   Optional<Travel> findDetailById(@Param("id") UUID id);
 

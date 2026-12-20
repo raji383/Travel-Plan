@@ -29,6 +29,13 @@ describe('TravelService', () => {
     httpRequest.flush({});
   });
 
+  it('requests autocomplete suggestions with the backend query contract', () => {
+    service.suggestions('Rabat').subscribe();
+    const request = httpTestingController.expectOne(`${baseUrl}/suggestions?q=Rabat`);
+    expect(request.request.method).toBe('GET');
+    request.flush([{ id: 'travel-1', title: 'Rabat, Morocco', type: 'DESTINATION' }]);
+  });
+
   it('serializes search enums using backend enum names', () => {
     service
       .search({

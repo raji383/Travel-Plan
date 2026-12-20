@@ -25,6 +25,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import lombok.extern.slf4j.Slf4j;
 import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TravelStatus;
@@ -39,6 +40,7 @@ import travel_plan.travel.specification.TravelSpecification;
 @Slf4j
 @Transactional(readOnly = true)
 public class TravelSearchService {
+    private static final int SUGGESTION_LIMIT = 10;
 
     private final ElasticsearchOperations elasticsearchOperations;
     private final TravelRepository travelRepository;
@@ -139,6 +141,55 @@ public class TravelSearchService {
         long total = hits.getTotalHits();
         int totalPages = total == 0 ? 0 : (int) ((total + size - 1) / size);
         return new PageResponse<>(content, page, size, total, totalPages);
+    }
+
+    public List<TravelSuggestionDto> suggest(String queryText) {
+        if (queryText == null || queryText.isBlank() || queryText.trim().length() < 2) return List.of();
+        String term = queryText.trim();
+        try {
+            Query query = Query.of(q -> q.bool(b -> b.should(s -> s.match(m -> m.field("title").query(term).fuzziness("AUTO")))
+                    .should(s -> s.match(m -> m.field("destinationCities").query(term).fuzziness("AUTO")))
+                    .should(s -> s.match(m -> m.field("destinationCountries").query(term).fuzziness("AUTO")))
+                    .minimumShouldMatch("1")));
+            SearchHits<TravelDocument> hits = elasticsearchOperations.search(
+                    NativeQuery.builder().withQuery(query).withMaxResults(100).build(), TravelDocument.class);
+            List<TravelSuggestionDto> suggestions = new java.util.ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (SearchHit<TravelDocument> hit : hits.getSearchHits()) {
+                TravelDocument doc = hit.getContent();
+                addSuggestion(suggestions, seen, new TravelSuggestionDto(doc.getId(), doc.getTitle(), TravelSuggestionDto.Type.TRAVEL));
+                if (suggestions.size() >= SUGGESTION_LIMIT) break;
+                List<String> cities = doc.getDestinationCities() == null ? List.of() : doc.getDestinationCities();
+                List<String> countries = doc.getDestinationCountries() == null ? List.of() : doc.getDestinationCountries();
+                List<UUID> destinationIds = doc.getDestinationIds() == null ? List.of() : doc.getDestinationIds();
+                for (int i = 0; i < Math.min(cities.size(), countries.size()); i++) {
+                    UUID destinationId = i < destinationIds.size() ? destinationIds.get(i) : null;
+                    addSuggestion(suggestions, seen, new TravelSuggestionDto(destinationId, cities.get(i) + ", " + countries.get(i), TravelSuggestionDto.Type.DESTINATION));
+                    if (suggestions.size() >= SUGGESTION_LIMIT) break;
+                }
+                if (suggestions.size() >= SUGGESTION_LIMIT) break;
+            }
+            return suggestions;
+        } catch (RuntimeException exception) {
+            log.warn("Elasticsearch travel suggestions failed; using PostgreSQL fallback");
+            return suggestPostgres(term);
+        }
+    }
+
+    private List<TravelSuggestionDto> suggestPostgres(String term) {
+        List<TravelSuggestionDto> result = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        travelRepository.findTitleSuggestions(term, PageRequest.of(0, SUGGESTION_LIMIT))
+                .forEach(t -> addSuggestion(result, seen, new TravelSuggestionDto(t.getId(), t.getTitle(), TravelSuggestionDto.Type.TRAVEL)));
+        destinationRepository.findSuggestions(term, PageRequest.of(0, SUGGESTION_LIMIT)).forEach(d -> {
+            String name = d.getCity() + ", " + d.getCountry();
+            addSuggestion(result, seen, new TravelSuggestionDto(d.getId(), name, TravelSuggestionDto.Type.DESTINATION));
+        });
+        return result.stream().limit(SUGGESTION_LIMIT).toList();
+    }
+
+    private static void addSuggestion(List<TravelSuggestionDto> result, java.util.Set<String> seen, TravelSuggestionDto item) {
+        if (item.id() != null && item.title() != null && seen.add(item.type() + ":" + item.title().toLowerCase(java.util.Locale.ROOT))) result.add(item);
     }
 
     private PageResponse<TravelSummaryDto> searchPostgres(

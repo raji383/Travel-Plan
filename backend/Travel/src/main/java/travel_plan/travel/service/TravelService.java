@@ -19,6 +19,7 @@ import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
 import travel_plan.travel.model.Accommodation;
@@ -54,6 +55,11 @@ public class TravelService {
                         int size) {
                 return travelSearchService.search(q, status, startDate, endDate,
                                 transportType, page, size);
+        }
+
+        @Transactional(readOnly = true)
+        public List<TravelSuggestionDto> getSuggestions(String q) {
+                return travelSearchService.suggest(q);
         }
 
         @Transactional(readOnly = true)

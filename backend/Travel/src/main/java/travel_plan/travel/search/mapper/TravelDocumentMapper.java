@@ -59,6 +59,7 @@ public class TravelDocumentMapper {
                         .filter(Objects::nonNull)
                         .toList()
         );
+        document.setDestinationIds(destinations.stream().map(Destination::getId).filter(Objects::nonNull).toList());
 
         // Transportations
         var transportations = safeStream(
