@@ -27,10 +27,12 @@ services:
     image: sonarqube:community
     container_name: sonarqube
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:9000:9000"
+    network_mode: host
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_WEB_HOST: 127.0.0.1
+    extra_hosts:
+      - "jenkins:127.0.0.1"
     ulimits:
       nofile:
         soft: 131072
@@ -39,9 +41,6 @@ services:
       - sonar_data:/opt/sonarqube/data
       - sonar_extensions:/opt/sonarqube/extensions
       - sonar_logs:/opt/sonarqube/logs
-    networks:
-      - jenkins
-
 
 volumes:
   jenkins_home:
@@ -52,8 +51,3 @@ volumes:
     name: travel-plan_sonar269_extensions
   sonar_logs:
     name: travel-plan_sonar269_logs
-
-
-networks:
-  jenkins:
-    driver: bridge
