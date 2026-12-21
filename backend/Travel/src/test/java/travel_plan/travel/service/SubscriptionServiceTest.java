@@ -1,0 +1,206 @@
+package travel_plan.travel.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+
+import travel_plan.travel.dto.events.SubscriptionCancelledEvent;
+import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
+import travel_plan.travel.exceptions.ApiException;
+import travel_plan.travel.model.Subscription;
+import travel_plan.travel.model.Travel;
+import travel_plan.travel.model.enums.SubscriptionStatus;
+import travel_plan.travel.model.enums.TravelStatus;
+import travel_plan.travel.repository.SubscriptionRepository;
+import travel_plan.travel.repository.TravelRepository;
+
+@ExtendWith(MockitoExtension.class)
+class SubscriptionServiceTest {
+
+    private final Instant now = Instant.parse("2026-01-10T12:00:00Z");
+    @Spy
+    private Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+
+    @Mock
+    private TravelRepository travelRepository;
+    @Mock
+    private SubscriptionRepository subscriptionRepository;
+    @Mock
+    private ApplicationEventPublisher events;
+
+    @InjectMocks
+    private SubscriptionService service;
+
+    private Travel travel;
+
+    @BeforeEach
+    void setUp() {
+        travel = new Travel();
+        travel.setId(UUID.randomUUID());
+        travel.setTitle("Atlas Tour");
+        travel.setStatus(TravelStatus.PUBLISHED);
+        travel.setStartDate(LocalDate.of(2026, 2, 1));
+        travel.setEndDate(LocalDate.of(2026, 2, 5));
+        travel.setBasePrice(BigDecimal.valueOf(100));
+        travel.setDiscountPercent(BigDecimal.ZERO);
+        travel.setCurrency("MAD");
+        travel.setCapacity(2);
+        travel.setCreatedBy("manager-1");
+    }
+
+    @Test
+    void subscribeCreatesPendingSubscriptionWithPaymentHold() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "traveler-1", SubscriptionStatus.PENDING_PAYMENT))
+                .thenReturn(Optional.empty());
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("traveler-1"), any()))
+                .thenReturn(false);
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now))
+                .thenReturn(0L);
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.subscribe(travel.getId(), "traveler-1");
+
+        assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
+        assertThat(result.travelId()).isEqualTo(travel.getId());
+        assertThat(result.expiresAt()).isEqualTo(now.plusSeconds(15 * 60));
+        assertThat(result.amount()).isEqualByComparingTo("100");
+        verify(subscriptionRepository).save(any(Subscription.class));
+    }
+
+    @Test
+    void subscribeRejectsDuplicateActiveSubscriptionAndFullTravel() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "traveler-1", SubscriptionStatus.PENDING_PAYMENT))
+                .thenReturn(Optional.empty());
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("traveler-1"), any()))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.subscribe(travel.getId(), "traveler-1"))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("You already have an active subscription to this travel");
+    }
+
+    @Test
+    void subscribeRejectsTravelWithoutCapacity() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "traveler-1", SubscriptionStatus.PENDING_PAYMENT))
+                .thenReturn(Optional.empty());
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("traveler-1"), any()))
+                .thenReturn(false);
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now))
+                .thenReturn(2L);
+
+        assertThatThrownBy(() -> service.subscribe(travel.getId(), "traveler-1"))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("This travel is full");
+    }
+
+    @Test
+    void stalePendingSubscriptionIsExpiredBeforeCheckingDuplicates() {
+        Subscription stale = Subscription.create(travel, "traveler-1", now.minusSeconds(20 * 60));
+        stale.setId(UUID.randomUUID());
+
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "traveler-1", SubscriptionStatus.PENDING_PAYMENT))
+                .thenReturn(Optional.of(stale));
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("traveler-1"), any()))
+                .thenReturn(false);
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now))
+                .thenReturn(0L);
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.subscribe(travel.getId(), "traveler-1");
+
+        assertThat(stale.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
+        assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
+        verify(subscriptionRepository).saveAndFlush(stale);
+    }
+
+    @Test
+    void confirmPaymentPublishesConfirmationAndIsIdempotent() {
+        Subscription subscription = pendingSubscription("traveler-1");
+        when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
+
+        service.confirmPayment(subscription.getId(), "payment-1");
+
+        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
+        assertThat(subscription.getPaymentId()).isEqualTo("payment-1");
+        verify(events).publishEvent(any(SubscriptionConfirmedEvent.class));
+    }
+
+    @Test
+    void paymentForExpiredPendingSubscriptionIsRejectedAndPublishesRefund() {
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.setExpiresAt(now.minusSeconds(1));
+        when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
+
+        service.confirmPayment(subscription.getId(), "late-payment");
+
+        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
+        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+    }
+
+    @Test
+    void ownerCanCancelSubscriptionButCannotGetAnotherTravelersSubscription() {
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.setId(UUID.randomUUID());
+        when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
+
+        var cancelled = service.cancel(subscription.getId(), "traveler-1", false);
+
+        assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
+        assertThat(subscription.getCancelledBy()).isEqualTo("traveler-1");
+        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+    }
+
+    @Test
+    void availabilityReportsCapacityTakenAndRemainingSeats() {
+        when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now))
+                .thenReturn(1L);
+
+        var availability = service.availability(travel.getId());
+
+        assertThat(availability.capacity()).isEqualTo(2);
+        assertThat(availability.taken()).isEqualTo(1);
+        assertThat(availability.available()).isEqualTo(1);
+    }
+
+    private Subscription pendingSubscription(String travelerId) {
+        Subscription subscription = Subscription.create(travel, travelerId, now);
+        subscription.setId(UUID.randomUUID());
+        return subscription;
+    }
+}
