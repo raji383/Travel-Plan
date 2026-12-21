@@ -106,6 +106,9 @@ export class Travels {
   protected readonly transport = signal<TransportType | null>(null);
   protected readonly startDate = signal('');
   protected readonly endDate = signal('');
+  protected readonly minPrice = signal<number | null>(null);
+  protected readonly maxPrice = signal<number | null>(null);
+  protected readonly sort = signal<'date' | 'price-asc' | 'price-desc'>('date');
   protected readonly page = signal(0); // 0-based (Spring Data)
   protected readonly size = signal(9);
   private readonly refreshTick = signal(0);
@@ -128,7 +131,8 @@ export class Travels {
       this.status() !== null ||
       this.transport() !== null ||
       !!this.startDate() ||
-      !!this.endDate(),
+      !!this.endDate() ||
+      this.minPrice() !== null || this.maxPrice() !== null || this.sort() !== 'date',
   );
 
   private readonly request = computed<travelSearchParams & { _r: number }>(() => ({
@@ -137,6 +141,9 @@ export class Travels {
     transportType: this.transport() ?? undefined,
     startDate: this.startDate() || undefined,
     endDate: this.endDate() || undefined,
+    minPrice: this.minPrice() ?? undefined,
+    maxPrice: this.maxPrice() ?? undefined,
+    sort: this.sort(),
     page: this.page(),
     size: this.size(),
     _r: this.refreshTick(),
@@ -388,6 +395,21 @@ export class Travels {
     this.page.set(0);
   }
 
+  protected setPrice(which: 'min' | 'max', value: string): void {
+    const parsed = value === '' ? null : Number(value);
+    if (parsed !== null && (!Number.isFinite(parsed) || parsed < 0)) return;
+    if (which === 'min') this.minPrice.set(parsed);
+    else this.maxPrice.set(parsed);
+    this.page.set(0);
+  }
+
+  protected setSort(value: string): void {
+    if (value === 'date' || value === 'price-asc' || value === 'price-desc') {
+      this.sort.set(value);
+      this.page.set(0);
+    }
+  }
+
   protected goTo(index: number): void {
     if (index < 0 || index >= this.totalPages() || index === this.page()) return;
     this.page.set(index);
@@ -400,6 +422,9 @@ export class Travels {
     this.transport.set(null);
     this.startDate.set('');
     this.endDate.set('');
+    this.minPrice.set(null);
+    this.maxPrice.set(null);
+    this.sort.set('date');
     this.page.set(0);
   }
 

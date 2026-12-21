@@ -1,6 +1,7 @@
 package travel_plan.travel.specification;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.Locale;
 
 import org.springframework.data.jpa.domain.Specification;
@@ -62,6 +63,21 @@ public final class TravelSpecification {
                             cb.equal(transportation.get("type"), type));
             return cb.exists(subquery);
         };
+    }
+
+    public static Specification<Travel> finalPriceAtLeast(BigDecimal price) {
+        return (root, query, cb) -> cb.greaterThanOrEqualTo(finalPrice(root, cb), price);
+    }
+
+    public static Specification<Travel> finalPriceAtMost(BigDecimal price) {
+        return (root, query, cb) -> cb.lessThanOrEqualTo(finalPrice(root, cb), price);
+    }
+
+    private static Expression<BigDecimal> finalPrice(Root<Travel> root, CriteriaBuilder cb) {
+        Expression<BigDecimal> discount = cb.toBigDecimal(
+                cb.quot(root.<BigDecimal>get("discountPercent"), BigDecimal.valueOf(100)));
+        Expression<BigDecimal> factor = cb.diff(cb.literal(BigDecimal.ONE), discount);
+        return cb.prod(root.<BigDecimal>get("basePrice"), factor);
     }
 
     private static Predicate destinationMatches(

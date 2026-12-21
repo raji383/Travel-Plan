@@ -1,6 +1,7 @@
 package travel_plan.travel.search.service;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -59,11 +60,20 @@ public class TravelSearchService {
     }
 
     public PageResponse<TravelSummaryDto> search(
+            String text, TravelStatus status, LocalDate startDate, LocalDate endDate,
+            TransportType transportType, int page, int size) {
+        return search(text, status, startDate, endDate, transportType, null, null, "date", page, size);
+    }
+
+    public PageResponse<TravelSummaryDto> search(
             String text,
             TravelStatus status,
             LocalDate startDate,
             LocalDate endDate,
             TransportType transportType,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            String sort,
             int page,
             int size) {
         if (page < 0 || size < 1 || size > 100) {
@@ -72,6 +82,11 @@ public class TravelSearchService {
         if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
             throw ApiException.badRequest("Start date cannot be after end date");
         }
+        if ((minPrice != null && minPrice.signum() < 0) || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw ApiException.badRequest("Invalid price range");
+        }
+        if (!List.of("date", "price-asc", "price-desc").contains(sort)) throw ApiException.badRequest("Invalid sort option");
 
         BoolQuery.Builder bool = new BoolQuery.Builder();
         if (text != null && !text.isBlank()) {
@@ -117,17 +132,28 @@ public class TravelSearchService {
                     .field("transportTypes")
                     .value(FieldValue.of(transportType.name()))));
         }
+        if (minPrice != null || maxPrice != null) {
+            bool.filter(query -> query.range(range -> {
+                var price = range.number(number -> {
+                    number.field("finalPrice");
+                    if (minPrice != null) number.gte(minPrice.doubleValue());
+                    if (maxPrice != null) number.lte(maxPrice.doubleValue());
+                    return number;
+                });
+                return price;
+            }));
+        }
 
         NativeQuery query = NativeQuery.builder()
                 .withQuery(Query.of(builder -> builder.bool(bool.build())))
-                .withPageable(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")))
+                .withPageable(PageRequest.of(page, size, sort.equals("price-asc") ? Sort.by(Sort.Direction.ASC, "finalPrice") : sort.equals("price-desc") ? Sort.by(Sort.Direction.DESC, "finalPrice") : Sort.by(Sort.Direction.ASC, "startDate")))
                 .build();
         SearchHits<TravelDocument> hits;
         try {
             hits = elasticsearchOperations.search(query, TravelDocument.class);
         } catch (RuntimeException exception) {
             log.warn("Elasticsearch travel search failed; using PostgreSQL search as a fallback", exception);
-            return searchPostgres(text, status, startDate, endDate, transportType, page, size);
+            return searchPostgres(text, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size);
         }
         List<UUID> ids = hits.getSearchHits().stream()
                 .map(SearchHit::getContent)
@@ -198,6 +224,9 @@ public class TravelSearchService {
             LocalDate startDate,
             LocalDate endDate,
             TransportType transportType,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            String sort,
             int page,
             int size) {
         Specification<Travel> specification = (root, query, builder) -> builder.conjunction();
@@ -216,10 +245,12 @@ public class TravelSearchService {
         if (transportType != null) {
             specification = specification.and(TravelSpecification.hasTransportType(transportType));
         }
+        if (minPrice != null) specification = specification.and(TravelSpecification.finalPriceAtLeast(minPrice));
+        if (maxPrice != null) specification = specification.and(TravelSpecification.finalPriceAtMost(maxPrice));
 
         Page<Travel> travelPage = travelRepository.findAll(
                 specification,
-                PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+                PageRequest.of(page, size, sort.equals("price-asc") ? Sort.by(Sort.Direction.ASC, "basePrice") : sort.equals("price-desc") ? Sort.by(Sort.Direction.DESC, "basePrice") : Sort.by(Sort.Direction.ASC, "startDate")));
         List<UUID> ids = travelPage.getContent().stream().map(Travel::getId).toList();
         List<TravelSummaryDto> content = mapSummariesInSearchOrder(ids, travelPage.getContent());
         return new PageResponse<>(

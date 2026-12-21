@@ -193,7 +193,8 @@ select:focus-visible {
   color: var(--muted);
   font-size: 13px;
 }
-.date-field input {
+.date-field input,
+.date-field select {
   border: 0;
   background: transparent;
   font: inherit;
@@ -201,6 +202,8 @@ select:focus-visible {
   color: var(--ink);
   outline: 0;
 }
+.date-field input[type="number"] { width: 88px; }
+.date-field select { border: 0; background: transparent; color: var(--ink); font: inherit; }
 
 .segmented {
   display: inline-flex;

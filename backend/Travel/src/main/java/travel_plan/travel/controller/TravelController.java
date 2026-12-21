@@ -48,6 +48,12 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getSuggestions(q));
     }
 
+    public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
+            String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
+            TransportType transportType, int page, int size) {
+        return getTravels(q, status, startDate, endDate, transportType, null, null, "date", page, size);
+    }
+
     @GetMapping
     public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
             @RequestParam(required = false) String q,
@@ -55,9 +61,12 @@ public class TravelController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) TransportType transportType,
+            @RequestParam(required = false) java.math.BigDecimal minPrice,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(defaultValue = "date") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size));
+        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size));
     }
 
     @GetMapping("/destinations/popular")

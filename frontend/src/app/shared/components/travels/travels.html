@@ -164,6 +164,12 @@
         </label>
       </div>
 
+      <div class="dates price-filters" role="group" aria-label="Filter by price in MAD">
+        <label class="date-field"><span>Min MAD</span><input type="number" min="0" step="0.01" [value]="minPrice() ?? ''" (change)="setPrice('min', $any($event.target).value)" aria-label="Minimum price in MAD" /></label>
+        <label class="date-field"><span>Max MAD</span><input type="number" min="0" step="0.01" [value]="maxPrice() ?? ''" (change)="setPrice('max', $any($event.target).value)" aria-label="Maximum price in MAD" /></label>
+      </div>
+      <label class="date-field sort-field"><span>Sort</span><select [value]="sort()" (change)="setSort($any($event.target).value)" aria-label="Sort travels"><option value="date">Travel date</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
+
       <div class="segmented" role="group" aria-label="Layout">
         <button
           type="button"
