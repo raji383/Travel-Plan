@@ -75,6 +75,158 @@ p {
   gap: 22px;
 }
 
+.manager-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+  margin-top: 22px;
+  padding: 25px 30px;
+  border: 1px solid #dbe5ff;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 0% 100%, rgb(99 102 241 / 13%), transparent 42%), linear-gradient(115deg, #f7f8ff, #fff 65%);
+  box-shadow: 0 12px 30px rgb(43 62 120 / 6%);
+}
+
+.manager-art {
+  position: relative;
+  display: grid;
+  width: 126px;
+  height: 126px;
+  place-items: center;
+  border: 1px solid rgb(99 102 241 / 14%);
+  border-radius: 38px;
+  background: linear-gradient(145deg, #e6eaff, #f3edff);
+  color: #4f46e5;
+  transform: rotate(-5deg);
+}
+
+.manager-art > span {
+  z-index: 1;
+  font-size: 54px;
+  filter: drop-shadow(0 8px 8px rgb(79 70 229 / 18%));
+}
+
+.manager-art i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+}
+
+.manager-art i:nth-of-type(1) { top: 18px; right: 21px; }
+.manager-art i:nth-of-type(2) { right: 16px; bottom: 25px; width: 5px; height: 5px; background: #ec4899; }
+.manager-art i:nth-of-type(3) { bottom: 16px; left: 26px; width: 4px; height: 4px; background: #0ea5e9; }
+
+.manager-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 660px;
+}
+
+.manager-copy .eyebrow {
+  margin-bottom: 7px;
+}
+
+.manager-copy h2 {
+  margin: 0 0 6px;
+  color: #17233c;
+  font-size: clamp(19px, 2.4vw, 25px);
+  letter-spacing: -0.035em;
+}
+
+.manager-copy > p:not(.eyebrow) {
+  margin: 0 0 16px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.manager-primary,
+.manager-secondary {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #4f46e5, #6d5ce8);
+  box-shadow: 0 5px 12px rgb(79 70 229 / 20%);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.manager-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgb(79 70 229 / 25%);
+}
+
+.manager-primary:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.manager-primary .material-symbols-outlined,
+.manager-status .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.manager-secondary {
+  min-height: 34px;
+  border: 1px solid #d9e0eb;
+  background: #fff;
+  box-shadow: none;
+  color: #334155;
+}
+
+.manager-status {
+  display: flex;
+  max-width: 480px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid #dbe5ff;
+  border-radius: 11px;
+  background: rgb(255 255 255 / 78%);
+  color: #4f46e5;
+}
+
+.manager-status > div {
+  display: grid;
+  gap: 3px;
+}
+
+.manager-status strong { font-size: 12px; }
+.manager-status small { color: #64748b; font-size: 11px; line-height: 1.45; }
+.manager-status.pending { border-color: #fde3b2; color: #b45309; }
+.manager-status.approved { border-color: #b7ebcf; color: #027a48; }
+.manager-status.rejected { border-color: #fecaca; color: #b42318; }
+
+.manager-feedback {
+  margin: 10px 0 0 !important;
+  color: #027a48 !important;
+  font-size: 11px !important;
+}
+
+.manager-feedback.manager-error { margin: 0 0 9px !important; color: #b42318 !important; }
+
+.manager-sparkle {
+  position: absolute;
+  top: 20px;
+  right: 22px;
+  color: #c4b5fd;
+  font-size: 22px;
+}
+
 .info-card,
 .empty-current,
 .history {
@@ -440,6 +592,20 @@ button:focus-visible {
   .profile-grid {
     grid-template-columns: 1fr;
   }
+
+  .manager-card {
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 17px;
+    padding: 20px;
+  }
+
+  .manager-art {
+    width: 78px;
+    height: 78px;
+    border-radius: 25px;
+  }
+
+  .manager-art > span { font-size: 38px; }
 }
 
 @media (max-width: 480px) {
@@ -451,6 +617,21 @@ button:focus-visible {
   .browse-link {
     justify-content: center;
   }
+
+  .manager-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .manager-art {
+    width: 62px;
+    height: 62px;
+    border-radius: 20px;
+  }
+
+  .manager-art > span { font-size: 31px; }
+
+  .manager-sparkle { top: 18px; right: 18px; }
 
   .submission-item {
     grid-template-columns: 30px minmax(70px, 1fr) auto 16px;

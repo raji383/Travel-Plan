@@ -1,64 +1,35 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { AdminService } from '../../core/services/admin.service';
-import { AuthService } from '../../core/services/auth.service';
+import { TravelService } from '../../core/services/travel-service';
 import { Home } from './home';
 
 describe('Home', () => {
   let component: Home;
   let fixture: ComponentFixture<Home>;
-  const adminService = {
-    getMyRoleChangeRequest: vi.fn(),
-    requestTravelManagerRole: vi.fn(),
+  const travelService = {
+    search: vi.fn().mockReturnValue(of({ content: [], totalElements: 0, totalPages: 0 })),
+    suggestions: vi.fn().mockReturnValue(of([])),
   };
-  const authService = {
-    getMe: vi.fn(),
-  };
-
   beforeEach(async () => {
-    adminService.getMyRoleChangeRequest.mockReturnValue(of(null));
-    adminService.requestTravelManagerRole.mockReturnValue(of({
-      id: 'request-id',
-      travelerId: 'traveler-id',
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      email: 'ada@example.com',
-      status: 'PENDING',
-      createdAt: new Date().toISOString(),
-      reviewedAt: null,
-    }));
-    authService.getMe.mockReturnValue(of({
-      id: 'traveler-id',
-      username: 'Ada',
-      email: 'ada@example.com',
-      role: 'TRAVELER',
-      lastName: 'Lovelace',
-      phone: '',
-      enabled: true,
-    }));
     await TestBed.configureTestingModule({
       imports: [Home],
-      providers: [
-        { provide: AdminService, useValue: adminService },
-        { provide: AuthService, useValue: authService },
-      ],
+      providers: [provideRouter([]), { provide: TravelService, useValue: travelService }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Home);
     component = fixture.componentInstance;
+    fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  it('submits a travel manager request and displays its status', () => {
-    component.submitRequest();
-    fixture.detectChanges();
-
-    expect(adminService.requestTravelManagerRole).toHaveBeenCalledOnce();
-    expect(component.request()?.status).toBe('PENDING');
-    expect(fixture.nativeElement.textContent).toContain('Your request was sent to the admin.');
+  it('shows the travel browser without a travel manager request card', () => {
+    expect(fixture.nativeElement.querySelector('app-travels')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).not.toContain('Become a travel manager');
   });
 });

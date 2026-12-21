@@ -47,6 +47,8 @@ export class Travels {
 
   /** ISO currency code used to format prices (summary DTO has no currency). */
   readonly currency = input('MAD');
+  /** Public browse mode shows published trips and omits administration actions. */
+  readonly browseOnly = input(false);
 
   /** Events for the parent (dialogs, routing, confirmations…). */
   readonly createTravel = output<void>();
@@ -133,7 +135,7 @@ export class Travels {
 
   private readonly request = computed<travelSearchParams & { _r: number }>(() => ({
     q: this.q() || undefined,
-    status: this.status() ?? undefined,
+    status: this.browseOnly() ? TravelStatus.PUBLISHED : this.status() ?? undefined,
     transportType: this.transport() ?? undefined,
     startDate: this.startDate() || undefined,
     endDate: this.endDate() || undefined,
@@ -262,12 +264,12 @@ export class Travels {
     this.activeSuggestion.set(-1);
     this.page.set(0);
     if (suggestion.type === 'TRAVEL') {
-      void this.router.navigate(['/dashboard/travels', suggestion.id]);
+      void this.router.navigate(this.browseOnly() ? ['/travels', suggestion.id] : ['/dashboard/travels', suggestion.id]);
     }
   }
   protected openTravelDetails(travel: TravelSummaryDto): void {
     this.openTravel.emit(travel);
-    void this.router.navigate(['/dashboard/travels', travel.id]);
+    void this.router.navigate(this.browseOnly() ? ['/travels', travel.id] : ['/dashboard/travels', travel.id]);
   }
 
   protected openCreatePopup(): void {

@@ -16,6 +16,11 @@ export class CurrentSubmission {
   readonly cancelling = input(false);
   readonly cancel = output<string>();
   readonly confirmCancelOpen = signal(false);
+  readonly paymentInfoOpen = signal(false);
+
+  togglePaymentInfo(): void {
+    this.paymentInfoOpen.update((open) => !open);
+  }
 
   requestCancellation(): void {
     this.confirmCancelOpen.set(true);

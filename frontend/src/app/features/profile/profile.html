@@ -127,5 +127,50 @@
         }
       </section>
     </div>
+
+    @if (profile.role === 'TRAVELER') {
+      <section class="manager-card" aria-labelledby="manager-heading">
+        <div class="manager-art" aria-hidden="true">
+          <span class="material-symbols-outlined">travel_explore</span>
+          <i></i><i></i><i></i>
+        </div>
+        <div class="manager-copy">
+          <p class="eyebrow">A NEW WAY TO TRAVEL</p>
+          <h2 id="manager-heading">Share the journeys you love</h2>
+          <p>Become a travel manager and create memorable trips for other travelers.</p>
+          @if (roleRequestLoading()) {
+            <p class="manager-feedback" role="status">Checking your request…</p>
+          } @else if (roleRequestError()) {
+            <p class="manager-feedback manager-error" role="alert">{{ roleRequestError() }}</p>
+            <button class="manager-secondary" type="button" (click)="loadRoleRequest()">Check again</button>
+          } @else if (roleRequest(); as request) {
+            <div class="manager-status" [class]="'manager-status ' + request.status.toLowerCase()">
+              <span class="material-symbols-outlined" aria-hidden="true">
+                {{ request.status === 'PENDING' ? 'schedule' : request.status === 'APPROVED' ? 'task_alt' : 'feedback' }}
+              </span>
+              <div>
+                <strong>{{ request.status === 'PENDING' ? 'Request under review' : request.status === 'APPROVED' ? 'Request approved' : 'Request declined' }}</strong>
+                <small>
+                  {{ request.status === 'PENDING' ? 'The admin will review your request soon.' : request.status === 'APPROVED' ? 'Sign in again to refresh your travel manager access.' : 'You can send a new request whenever you’re ready.' }}
+                </small>
+              </div>
+            </div>
+            @if (request.status === 'REJECTED') {
+              <button class="manager-primary" type="button" [disabled]="roleRequestSubmitting()" (click)="submitRoleRequest()">
+                {{ roleRequestSubmitting() ? 'Sending request…' : 'Request again' }}
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              </button>
+            }
+          } @else {
+            <button class="manager-primary" type="button" [disabled]="roleRequestSubmitting()" (click)="submitRoleRequest()">
+              {{ roleRequestSubmitting() ? 'Sending request…' : 'Become a travel manager' }}
+              <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+            </button>
+          }
+          @if (roleRequestMessage()) { <p class="manager-feedback" role="status">{{ roleRequestMessage() }}</p> }
+        </div>
+        <span class="manager-sparkle material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      </section>
+    }
   }
 </section>

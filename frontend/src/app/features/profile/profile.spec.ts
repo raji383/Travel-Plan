@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/services/auth.service';
+import { AdminService } from '../../core/services/admin.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { Profile } from './profile';
@@ -10,6 +11,7 @@ import { Profile } from './profile';
 describe('Profile', () => {
   let fixture: ComponentFixture<Profile>;
   const authService = { getMe: vi.fn() };
+  const adminService = { getMyRoleChangeRequest: vi.fn(), requestTravelManagerRole: vi.fn() };
   const subscriptionService = { listMine: vi.fn(), cancel: vi.fn() };
   const pending: TravelSubscription = {
     id: 'submission-current',
@@ -50,11 +52,17 @@ describe('Profile', () => {
       status: 'CANCELLED',
       cancelledAt: '2026-06-15T12:00:00Z',
     }));
+    adminService.getMyRoleChangeRequest.mockReset().mockReturnValue(of(null));
+    adminService.requestTravelManagerRole.mockReset().mockReturnValue(of({
+      id: 'role-request-1', travelerId: 'traveler-1', firstName: 'Taylor', lastName: 'Traveler',
+      email: 'taylor@example.com', status: 'PENDING', createdAt: '2026-06-01T12:00:00Z', reviewedAt: null,
+    }));
 
     await TestBed.configureTestingModule({
       imports: [Profile],
       providers: [
         provideRouter([]),
+        { provide: AdminService, useValue: adminService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
       ],
@@ -74,6 +82,47 @@ describe('Profile', () => {
     expect(text).toContain('Atlas Escape');
     expect(text).toContain('City Weekend');
     expect(fixture.componentInstance.currentSubmission()?.id).toBe(pending.id);
+  });
+
+  it('offers a payment next step without marking a pending submission as paid', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const paymentButton = element.querySelector<HTMLButtonElement>('.payment-button');
+
+    expect(paymentButton?.textContent).toContain('Continue to payment');
+    paymentButton?.click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Online checkout is not available yet.');
+    expect(element.textContent).toContain('No payment has been taken');
+    expect(fixture.componentInstance.currentSubmission()?.status).toBe('PENDING_PAYMENT');
+  });
+
+  it('does not show the payment action for a confirmed submission', () => {
+    subscriptionService.listMine.mockReturnValue(of([{ ...pending, status: 'CONFIRMED' }]));
+    const confirmedFixture = TestBed.createComponent(Profile);
+    confirmedFixture.detectChanges();
+
+    expect((confirmedFixture.nativeElement as HTMLElement)
+      .querySelector('.payment-button')).toBeNull();
+    expect((confirmedFixture.nativeElement as HTMLElement).textContent)
+      .toContain('Your payment is complete and your place is confirmed.');
+  });
+
+  it('submits a travel manager request from the profile', () => {
+    authService.getMe.mockReturnValue(of({
+      id: 'traveler-1', username: 'Taylor', email: 'taylor@example.com', role: 'TRAVELER',
+      lastName: 'Traveler', phone: '555-0100', enabled: true,
+    }));
+    adminService.getMyRoleChangeRequest.mockReturnValue(of(null));
+    const travelerFixture = TestBed.createComponent(Profile);
+    travelerFixture.detectChanges();
+    (travelerFixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.manager-primary')?.click();
+    travelerFixture.detectChanges();
+
+    expect(adminService.requestTravelManagerRole).toHaveBeenCalledOnce();
+    expect(travelerFixture.componentInstance.roleRequest()?.status).toBe('PENDING');
+    expect(travelerFixture.nativeElement.textContent).toContain('Your request has been sent to the admin.');
   });
 
   it('cancels the current submission and updates it in the history list', () => {

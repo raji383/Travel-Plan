@@ -23,6 +23,39 @@
     </p>
   }
 
+  @if (submission().status === 'PENDING_PAYMENT') {
+    <section class="payment-next-step" aria-labelledby="payment-step-heading">
+      <div class="payment-step-copy">
+        <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
+        <div>
+          <h4 id="payment-step-heading">Next step: complete payment</h4>
+          <p>Your place is not confirmed until payment has been processed.</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="payment-button"
+        [attr.aria-expanded]="paymentInfoOpen()"
+        aria-controls="payment-info"
+        (click)="togglePaymentInfo()"
+      >
+        {{ paymentInfoOpen() ? 'Hide payment information' : 'Continue to payment' }}
+        <span class="material-symbols-outlined" aria-hidden="true">
+          {{ paymentInfoOpen() ? 'expand_less' : 'arrow_forward' }}
+        </span>
+      </button>
+    </section>
+
+    <p class="payment-info" id="payment-info" [hidden]="!paymentInfoOpen()" role="status">
+      Online checkout is not available yet. No payment has been taken, and this submission
+      will remain pending until secure payment is connected.
+    </p>
+  } @else if (submission().status === 'CONFIRMED') {
+    <p class="confirmed-note" role="status">
+      Your payment is complete and your place is confirmed.
+    </p>
+  }
+
   <div class="actions">
     <a class="view-button" [routerLink]="['/travels', submission().travelId]">
       View travel

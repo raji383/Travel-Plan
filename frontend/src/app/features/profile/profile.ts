@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
+import { AdminService, RoleChangeRequest } from '../../core/services/admin.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { User } from '../../shared/models/auth';
 import { SubscriptionStatus, TravelSubscription } from '../../shared/models/subscription';
@@ -16,6 +17,7 @@ import { CurrentSubmission } from './current-submission';
 })
 export class Profile implements OnInit {
   private readonly authService = inject(AuthService);
+  private readonly adminService = inject(AdminService);
   private readonly subscriptionService = inject(SubscriptionService);
 
   readonly user = signal<User | null>(null);
@@ -26,6 +28,11 @@ export class Profile implements OnInit {
   readonly subscriptionsError = signal('');
   readonly cancellingId = signal<string | null>(null);
   readonly cancelError = signal('');
+  readonly roleRequest = signal<RoleChangeRequest | null>(null);
+  readonly roleRequestLoading = signal(false);
+  readonly roleRequestError = signal('');
+  readonly roleRequestMessage = signal('');
+  readonly roleRequestSubmitting = signal(false);
 
   readonly currentSubmission = computed(() =>
     this.subscriptions().find((item) =>
@@ -63,6 +70,7 @@ export class Profile implements OnInit {
       next: (user) => {
         this.user.set(user);
         this.userLoading.set(false);
+        if (user.role === 'TRAVELER') this.loadRoleRequest();
       },
       error: () => {
         this.userError.set('We could not load your profile. Please try again.');
@@ -71,6 +79,39 @@ export class Profile implements OnInit {
     });
 
     this.loadSubscriptions();
+  }
+
+  loadRoleRequest(): void {
+    this.roleRequestLoading.set(true);
+    this.roleRequestError.set('');
+    this.adminService.getMyRoleChangeRequest().subscribe({
+      next: (request) => {
+        this.roleRequest.set(request);
+        this.roleRequestLoading.set(false);
+      },
+      error: () => {
+        this.roleRequestError.set('We could not check your request status. Please try again.');
+        this.roleRequestLoading.set(false);
+      },
+    });
+  }
+
+  submitRoleRequest(): void {
+    if (this.roleRequestSubmitting()) return;
+    this.roleRequestSubmitting.set(true);
+    this.roleRequestMessage.set('');
+    this.roleRequestError.set('');
+    this.adminService.requestTravelManagerRole().subscribe({
+      next: (request) => {
+        this.roleRequest.set(request);
+        this.roleRequestMessage.set('Your request has been sent to the admin.');
+        this.roleRequestSubmitting.set(false);
+      },
+      error: (error) => {
+        this.roleRequestError.set(error?.error?.message ?? 'Could not submit your request. Please try again.');
+        this.roleRequestSubmitting.set(false);
+      },
+    });
   }
 
   loadSubscriptions(): void {
