@@ -25,12 +25,14 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/payment-gateway/123/unknown"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payments"));
         assertTrue(policy.isProtectedAdministrationPath("/api/payments/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/subscriptions/me"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
         assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/subscriptions-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/traveler/role-request-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
@@ -117,6 +119,28 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.empty(),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/payments/123"));
+    }
+
+    @Test
+    void mapsSubscriptionOperationsToTravelerAndManagerPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.SUBSCRIPTION_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/subscriptions/me"));
+        assertEquals(
+                Optional.of(Privilege.SUBSCRIPTION_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/subscriptions/sub-123"));
+        assertEquals(
+                Optional.of(Privilege.SUBSCRIPTION_DELETE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/subscriptions/sub-123/cancel"));
+        assertEquals(
+                Optional.of(Privilege.SUBSCRIPTION_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/travels/travel-123/subscriptions"));
+        assertEquals(
+                Optional.of(Privilege.MANAGER_TRAVELERS_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/travels/travel-123/subscriptions"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/subscriptions/sub-123"));
     }
 
     @Test

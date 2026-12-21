@@ -1,0 +1,131 @@
+<section class="profile-page" aria-labelledby="profile-title">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">YOUR ACCOUNT</p>
+      <h1 id="profile-title">Profile</h1>
+      <p class="intro">Manage your details and keep track of your travel plans.</p>
+    </div>
+    <a class="browse-link" routerLink="/home">
+      <span class="material-symbols-outlined" aria-hidden="true">explore</span>
+      Explore travels
+    </a>
+  </header>
+
+  @if (userLoading()) {
+    <p class="status-message" role="status">Loading your profile…</p>
+  } @else if (userError()) {
+    <div class="error-state" role="alert">
+      <span>{{ userError() }}</span>
+      <button type="button" (click)="loadProfile()">Try again</button>
+    </div>
+    @if (subscriptionsError()) {
+      <p class="inline-error" role="alert">{{ subscriptionsError() }}</p>
+    }
+  } @else if (user(); as profile) {
+    <div class="profile-grid">
+      <section class="info-card" aria-labelledby="personal-info-heading">
+        <div class="card-title">
+          <div class="avatar" aria-hidden="true">
+            {{ profile.username.charAt(0).toUpperCase() }}
+          </div>
+          <div class="identity">
+            <h2>{{ displayName() }}</h2>
+            <span class="role-badge">{{ roleLabel() }}</span>
+          </div>
+        </div>
+
+        <h3 id="personal-info-heading">Personal information</h3>
+        <dl class="details-list">
+          <div>
+            <dt>Email address</dt>
+            <dd>{{ profile.email }}</dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+            <dd>{{ profile.phone || 'Not provided' }}</dd>
+          </div>
+          <div>
+            <dt>Account status</dt>
+            <dd>
+              <span class="account-status" [class.inactive]="!profile.enabled">
+                {{ profile.enabled ? 'Active' : 'Inactive' }}
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="submission-column" aria-labelledby="submissions-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR BOOKINGS</p>
+            <h2 id="submissions-heading">Travel submissions</h2>
+          </div>
+          <span class="count">{{ subscriptions().length }}</span>
+        </div>
+
+        @if (subscriptionsLoading()) {
+          <p class="status-message" role="status">Loading your submissions…</p>
+        } @else if (subscriptionsError()) {
+          <div class="error-state" role="alert">
+            <span>{{ subscriptionsError() }}</span>
+            <button type="button" (click)="loadSubscriptions()">Try again</button>
+          </div>
+        } @else {
+          @if (cancelError()) {
+            <p class="inline-error" role="alert">{{ cancelError() }}</p>
+          }
+
+          @if (currentSubmission(); as current) {
+            <app-current-submission
+              [submission]="current"
+              [cancelling]="cancellingId() === current.id"
+              (cancel)="cancelSubmission($event)"
+            />
+          } @else {
+            <section class="empty-current">
+              <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
+              <h3>No current submission</h3>
+              <p>Choose a published travel to reserve your place.</p>
+              <a routerLink="/home">Browse travels</a>
+            </section>
+          }
+
+          <section class="history" aria-labelledby="history-heading">
+            <div class="history-heading">
+              <h3 id="history-heading">All submissions</h3>
+              @if (subscriptions().length > 0) {
+                <span>{{ subscriptions().length }} total</span>
+              }
+            </div>
+
+            @if (subscriptions().length === 0) {
+              <p class="empty-history">Your travel submissions will appear here.</p>
+            } @else {
+              <ul class="submission-list">
+                @for (submission of subscriptions(); track submission.id) {
+                  <li>
+                    <a class="submission-item" [routerLink]="['/travels', submission.travelId]">
+                      <span class="item-icon material-symbols-outlined" aria-hidden="true">flight_takeoff</span>
+                      <span class="item-copy">
+                        <strong>{{ submission.travelTitle }}</strong>
+                        <small>{{ submission.createdAt | date: 'mediumDate' }}</small>
+                      </span>
+                      <span class="item-amount">
+                        {{ submission.amount | currency: submission.currency : 'symbol' : '1.0-2' }}
+                      </span>
+                      <span class="item-status" [class]="submission.status.toLowerCase()">
+                        {{ statusLabel(submission.status) }}
+                      </span>
+                      <span class="item-arrow material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      </section>
+    </div>
+  }
+</section>

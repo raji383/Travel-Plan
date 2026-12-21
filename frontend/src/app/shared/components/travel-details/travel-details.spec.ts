@@ -7,6 +7,8 @@ import { TransportationService } from '../../../core/services/transportation-ser
 import { AccommodationService } from '../../../core/services/accommodation-service';
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
+import { AuthService } from '../../../core/services/auth.service';
+import { SubscriptionService } from '../../../core/services/subscription.service';
 import { TravelDetailResponse, TravelStatus } from '../../models/travel';
 import { TransportType } from '../../models/transportation';
 import { TravelDetails } from './travel-details';
@@ -25,6 +27,8 @@ describe('TravelDetails', () => {
   const accommodationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const activityService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const mediaService = { create: vi.fn(), delete: vi.fn() };
+  const authService = { getMe: vi.fn() };
+  const subscriptionService = { subscribeToTravel: vi.fn() };
   const travel: TravelDetailResponse = {
     id: 'travel-1',
     title: 'Atlas Escape',
@@ -96,6 +100,28 @@ describe('TravelDetails', () => {
     activityService.delete.mockReset().mockReturnValue(of(undefined));
     mediaService.create.mockReset().mockReturnValue(of(travel.images));
     mediaService.delete.mockReset().mockReturnValue(of(travel.images[0]));
+    authService.getMe.mockReset().mockReturnValue(of({
+      id: 'traveler-1',
+      username: 'Taylor',
+      email: 'taylor@example.com',
+      role: 'TRAVELER',
+      lastName: null,
+      phone: null,
+      enabled: true,
+    }));
+    subscriptionService.subscribeToTravel.mockReset().mockReturnValue(of({
+      id: 'submission-1',
+      travelId: travel.id,
+      travelTitle: travel.title,
+      travelerId: 'traveler-1',
+      status: 'PENDING_PAYMENT',
+      amount: travel.finalPrice,
+      currency: travel.currency,
+      expiresAt: '2026-07-01T12:15:00Z',
+      createdAt: '2026-07-01T12:00:00Z',
+      confirmedAt: null,
+      cancelledAt: null,
+    }));
 
     await TestBed.configureTestingModule({
       imports: [TravelDetails],
@@ -107,6 +133,8 @@ describe('TravelDetails', () => {
         { provide: AccommodationService, useValue: accommodationService },
         { provide: ActivityService, useValue: activityService },
         { provide: MediaService, useValue: mediaService },
+        { provide: AuthService, useValue: authService },
+        { provide: SubscriptionService, useValue: subscriptionService },
       ],
     }).compileComponents();
 
@@ -120,6 +148,30 @@ describe('TravelDetails', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('lets a traveler submit for a published travel and links to the profile', () => {
+    fixture.componentRef.setInput('canEdit', false);
+    fixture.detectChanges();
+
+    expect(component['canSubscribe']()).toBe(true);
+    component['subscribeToTravel']();
+    fixture.detectChanges();
+
+    expect(subscriptionService.subscribeToTravel).toHaveBeenCalledWith(travel.id);
+    expect(component['subscriptionMessage']()).toContain('Your place is held');
+    expect(fixture.nativeElement.textContent).toContain('View your submissions');
+  });
+
+  it('shows a clear message when the travel rejects a duplicate submission', () => {
+    subscriptionService.subscribeToTravel.mockReturnValue(
+      throwError(() => ({ status: 409 })),
+    );
+    fixture.componentRef.setInput('canEdit', false);
+    fixture.detectChanges();
+    component['subscribeToTravel']();
+
+    expect(component['subscriptionError']()).toContain('already have an active submission');
   });
 
   it('loads the travel and calculates derived detail values', () => {

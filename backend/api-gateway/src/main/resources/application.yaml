@@ -45,6 +45,11 @@ spring:
               predicates:
                 - Path=/api/travels/**
 
+            - id: travel-subscriptions
+              uri: lb://travel
+              predicates:
+                - Path=/api/subscriptions/**
+
             - id: payment-service
               uri: lb://payment
               predicates:

@@ -92,7 +92,8 @@
   box-shadow: 0 12px 32px rgb(15 23 42 / 12%);
 }
 
-.account-menu button {
+.account-menu button,
+.account-menu a {
   display: flex;
   width: 100%;
   min-height: 42px;
@@ -106,10 +107,13 @@
   cursor: pointer;
   font: inherit;
   text-align: left;
+  text-decoration: none;
 }
 
 .account-menu button:hover,
-.account-menu button:focus-visible {
+.account-menu button:focus-visible,
+.account-menu a:hover,
+.account-menu a:focus-visible {
   background: #f3f4f6;
   outline: none;
 }

@@ -33,8 +33,18 @@ public class AuthorizationPolicy {
             .parse("/api/payment-gateway/{id}");
     private final PathPattern paymentsCollection = PathPatternParser.defaultInstance.parse("/api/payments");
     private final PathPattern paymentsSubpath = PathPatternParser.defaultInstance.parse("/api/payments/{*segments}");
+    private final PathPattern subscriptionsCollection =
+            PathPatternParser.defaultInstance.parse("/api/subscriptions");
+    private final PathPattern subscriptionMine =
+            PathPatternParser.defaultInstance.parse("/api/subscriptions/me");
+    private final PathPattern subscriptionResource =
+            PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}");
+    private final PathPattern subscriptionCancel =
+            PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}/cancel");
     private final PathPattern travelsCollection = PathPatternParser.defaultInstance.parse("/api/travels");
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
+    private final PathPattern travelSubscriptions =
+            PathPatternParser.defaultInstance.parse("/api/travels/{travelId}/subscriptions");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
@@ -43,6 +53,8 @@ public class AuthorizationPolicy {
                 || path.startsWith("/api/payment-gateway/")
                 || path.equals("/api/payments")
                 || path.startsWith("/api/payments/")
+                || path.equals("/api/subscriptions")
+                || path.startsWith("/api/subscriptions/")
                 || path.equals("/api/travels")
                 || path.startsWith("/api/travels/")
                 || path.equals("/api/traveler/role-request");
@@ -63,8 +75,13 @@ public class AuthorizationPolicy {
         boolean paymentGatewayResourceMatch = paymentGatewayResource.matches(pathContainer);
         boolean paymentsCollectionMatch = paymentsCollection.matches(pathContainer);
         boolean paymentsSubpathMatch = paymentsSubpath.matches(pathContainer);
+        boolean subscriptionsCollectionMatch = subscriptionsCollection.matches(pathContainer);
+        boolean subscriptionMineMatch = subscriptionMine.matches(pathContainer);
+        boolean subscriptionResourceMatch = subscriptionResource.matches(pathContainer);
+        boolean subscriptionCancelMatch = subscriptionCancel.matches(pathContainer);
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
+        boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
 
         if (roleChangeRequestsMatch && method == HttpMethod.GET) {
             return Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ);
@@ -124,6 +141,24 @@ public class AuthorizationPolicy {
             if (method == HttpMethod.POST) {
                 return Optional.of(Privilege.PAYMENT_CREATE);
             }
+        }
+
+        if (subscriptionsCollectionMatch || subscriptionMineMatch || subscriptionResourceMatch) {
+            if (method == HttpMethod.GET) {
+                return Optional.of(Privilege.SUBSCRIPTION_READ);
+            }
+        }
+
+        if (subscriptionCancelMatch && method == HttpMethod.POST) {
+            return Optional.of(Privilege.SUBSCRIPTION_DELETE);
+        }
+
+        if (travelSubscriptionsMatch && method == HttpMethod.POST) {
+            return Optional.of(Privilege.SUBSCRIPTION_CREATE);
+        }
+
+        if (travelSubscriptionsMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
         }
 
         if (travelsCollectionMatch || travelsSubpathMatch) {

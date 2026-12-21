@@ -1,0 +1,26 @@
+export type SubscriptionStatus =
+  | 'PENDING_PAYMENT'
+  | 'CONFIRMED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export interface TravelSubscription {
+  id: string;
+  travelId: string;
+  travelTitle: string;
+  travelerId: string;
+  status: SubscriptionStatus;
+  amount: number;
+  currency: string;
+  expiresAt: string | null;
+  createdAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+}
+
+export interface TravelAvailability {
+  travelId: string;
+  capacity: number;
+  taken: number;
+  available: number;
+}

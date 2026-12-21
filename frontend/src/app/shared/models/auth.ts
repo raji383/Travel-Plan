@@ -30,7 +30,7 @@ export interface User {
   username: string;
   email: string;
   role: string;
-  lastName: string;
-  phone: string;
+  lastName: string | null;
+  phone: string | null;
   enabled: boolean;
 }

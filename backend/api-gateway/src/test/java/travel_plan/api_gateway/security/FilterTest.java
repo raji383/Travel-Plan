@@ -259,6 +259,63 @@ class FilterTest {
 	}
 
 	@Test
+	void authorizesTravelerSubscriptionsAndRestrictsTravelSubscriptionListsToManagers() {
+		Claims travelerClaims = Jwts.claims()
+				.subject("traveler-123")
+				.add("role", "TRAVELER")
+				.build();
+		MockServerWebExchange mine = exchange(
+				"/api/subscriptions/me", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean mineReachedDownstream = new AtomicBoolean();
+
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(mine, chain -> {
+					mineReachedDownstream.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(mine.getResponse().getStatusCode());
+		assertTrue(mineReachedDownstream.get());
+
+		MockServerWebExchange create = exchange(
+				"/api/travels/travel-123/subscriptions", HttpMethod.POST, "Bearer valid");
+		AtomicBoolean createReachedDownstream = new AtomicBoolean();
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(create, chain -> {
+					createReachedDownstream.set(true);
+					return Mono.empty();
+				})
+				.block();
+		assertNull(create.getResponse().getStatusCode());
+		assertTrue(createReachedDownstream.get());
+
+		MockServerWebExchange travelerList = exchange(
+				"/api/travels/travel-123/subscriptions", HttpMethod.GET, "Bearer valid");
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(travelerList, chain -> Mono.empty())
+				.block();
+		assertEquals(HttpStatus.FORBIDDEN, travelerList.getResponse().getStatusCode());
+
+		Claims managerClaims = Jwts.claims()
+				.subject("manager-123")
+				.add("role", "TRAVEL_MANAGER")
+				.build();
+		MockServerWebExchange managerList = exchange(
+				"/api/travels/travel-123/subscriptions", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean managerReachedDownstream = new AtomicBoolean();
+		filter(new StubJwtUtil(managerClaims))
+				.filter(managerList, chain -> {
+					managerReachedDownstream.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(managerList.getResponse().getStatusCode());
+		assertTrue(managerReachedDownstream.get());
+	}
+
+	@Test
 	void authorizesRoleRequestSubmissionForTravelersAndReviewForAdminsOnly() {
 		Claims travelerClaims = Jwts.claims()
 				.subject("traveler-123")

@@ -13,6 +13,7 @@ import { TravelDetails } from './shared/components/travel-details/travel-details
 import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
 import { Register } from './features/register/register';
 import { RoleRequests } from './features/dashboard/role-requests';
+import { Profile } from './features/profile/profile';
 
 export const routes: Routes = [
   // Public routes
@@ -36,6 +37,10 @@ export const routes: Routes = [
       {
         path: 'home',
         component: Home,
+      },
+      {
+        path: 'profile',
+        component: Profile,
       },
 
       // Regular user travel details

@@ -860,6 +860,35 @@ ul, ol {
   color: var(--muted);
   font-size: 12px;
 }
+.subscribe-button {
+  display: block;
+  width: calc(100% - 44px);
+  min-height: 44px;
+  margin: 0 22px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 750;
+}
+.subscription-feedback.error,
+.subscription-feedback.success {
+  margin: 0 22px 18px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.subscription-feedback.error {
+  color: var(--danger);
+}
+.subscription-feedback.success {
+  color: var(--ok);
+}
+.subscription-feedback a {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--primary-ink);
+  font-weight: 700;
+}
 
 /* ------------------------------- cost ------------------------------- */
 .cost .section-title {

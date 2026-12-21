@@ -16,9 +16,11 @@ import { TransportationService } from '../../../core/services/transportation-ser
 import { AccommodationService } from '../../../core/services/accommodation-service';
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { AuthService } from '../../../core/services/auth.service';
+import { SubscriptionService } from '../../../core/services/subscription.service';
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
@@ -63,7 +65,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, RouterLink],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -80,6 +82,8 @@ export class TravelDetails {
   private readonly activityService = inject(ActivityService);
   private readonly mediaService = inject(MediaService);
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly subscriptionService = inject(SubscriptionService);
 
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
   readonly travelId = input.required<string>();
@@ -94,6 +98,10 @@ export class TravelDetails {
   protected readonly travel = signal<TravelDetailResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<LoadError>('none');
+  protected readonly userRole = signal('');
+  protected readonly subscribeBusy = signal(false);
+  protected readonly subscriptionError = signal('');
+  protected readonly subscriptionMessage = signal('');
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -161,6 +169,11 @@ export class TravelDetails {
   protected readonly images = computed(() => this.travel()?.images ?? []);
   protected readonly mosaic = computed(() => this.images().slice(0, 5));
   protected readonly extraImages = computed(() => Math.max(0, this.images().length - 5));
+  protected readonly canSubscribe = computed(() =>
+    !this.canEdit()
+    && this.travel()?.status === TravelStatus.PUBLISHED
+    && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
+  );
 
   protected readonly destinations = computed<DestinationResponse[]>(() =>
     [...(this.travel()?.destinations ?? [])].sort((a, b) => a.position - b.position),
@@ -211,6 +224,11 @@ export class TravelDetails {
   );
 
   constructor() {
+    this.authService.getMe().subscribe({
+      next: (user) => this.userRole.set(user.role),
+      error: () => this.subscriptionError.set('We could not verify your account. Refresh and try again.'),
+    });
+
     toObservable(computed(() => ({ id: this.travelId(), tick: this.refreshTick() })))
       .pipe(
         tap(() => {
@@ -234,6 +252,33 @@ export class TravelDetails {
   }
 
   /* ----------------------------- actions ----------------------------- */
+  protected subscribeToTravel(): void {
+    const travel = this.travel();
+    if (!travel || !this.canSubscribe() || this.subscribeBusy()) return;
+
+    this.subscribeBusy.set(true);
+    this.subscriptionError.set('');
+    this.subscriptionMessage.set('');
+    this.subscriptionService.subscribeToTravel(travel.id).subscribe({
+      next: () => {
+        this.subscribeBusy.set(false);
+        this.subscriptionMessage.set(
+          'Your place is held. Check your profile to view this submission and its payment status.',
+        );
+      },
+      error: (error: HttpErrorResponse) => {
+        this.subscribeBusy.set(false);
+        this.subscriptionError.set(
+          error.status === 409
+            ? 'You already have an active submission, or this travel is full.'
+            : error.status === 400
+              ? 'This travel is not currently open for submissions.'
+              : 'We could not submit your request. Please try again.',
+        );
+      },
+    });
+  }
+
   protected openTravelEditor(): void {
     const t = this.travel();
     if (!t || !this.canEdit()) return;

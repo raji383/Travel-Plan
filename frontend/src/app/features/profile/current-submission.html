@@ -1,0 +1,46 @@
+<article class="current-card">
+  <div class="current-heading">
+    <div class="trip-icon" aria-hidden="true">
+      <span class="material-symbols-outlined">luggage</span>
+    </div>
+    <span class="status" [class.confirmed]="submission().status === 'CONFIRMED'">
+      {{ submission().status === 'CONFIRMED' ? 'Confirmed' : 'Awaiting payment' }}
+    </span>
+  </div>
+
+  <p class="eyebrow">CURRENT SUBMISSION</p>
+  <h3>{{ submission().travelTitle }}</h3>
+  <p class="submitted">Submitted {{ submission().createdAt | date: 'mediumDate' }}</p>
+
+  <div class="trip-summary">
+    <span>Trip total</span>
+    <strong>{{ submission().amount | currency: submission().currency : 'symbol' : '1.2-2' }}</strong>
+  </div>
+
+  @if (submission().status === 'PENDING_PAYMENT' && submission().expiresAt) {
+    <p class="payment-note">
+      This place is held until {{ submission().expiresAt | date: 'short' }} while payment is pending.
+    </p>
+  }
+
+  <div class="actions">
+    <a class="view-button" [routerLink]="['/travels', submission().travelId]">
+      View travel
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+    </a>
+    <button type="button" class="cancel-button" [disabled]="cancelling()" (click)="requestCancellation()">
+      {{ cancelling() ? 'Cancelling…' : 'Cancel submission' }}
+    </button>
+  </div>
+</article>
+
+@if (confirmCancelOpen()) {
+  <app-confirm-dialog
+    title="Cancel this submission?"
+    message="Your place on this travel will be released. You may not be able to submit again if it fills up."
+    confirmLabel="Cancel submission"
+    [busy]="cancelling()"
+    (confirmed)="confirmCancellation()"
+    (cancelled)="dismissCancellation()"
+  />
+}
