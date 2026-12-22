@@ -32,6 +32,7 @@ export class Sidebar {
   }
     readonly menuItems: readonly MenuItem[] = [
       { label: 'Home', route: '/home', icon: 'home' },
+      { label: 'Profile', route: '/profile', icon: 'person' },
       { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
     ];
 

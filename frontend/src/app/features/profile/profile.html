@@ -1,0 +1,162 @@
+<section class="profile-page" aria-labelledby="profile-title">
+  <header class="page-heading">
+    <div>
+      <h1 id="profile-title">Profile</h1>
+      <p class="intro">Manage your details and keep track of your travel plans.</p>
+    </div>
+    <a class="btn btn-ghost" routerLink="/home">
+      <span class="material-symbols-outlined" aria-hidden="true">explore</span>
+      Explore travels
+    </a>
+  </header>
+
+  @if (userLoading()) {
+    <p class="status-message" role="status">Loading your profile…</p>
+  } @else if (userError()) {
+    <div class="error-state" role="alert">
+      <span>{{ userError() }}</span>
+      <button type="button" (click)="loadProfile()">Try again</button>
+    </div>
+    @if (subscriptionsError()) {
+      <p class="inline-error" role="alert">{{ subscriptionsError() }}</p>
+    }
+  } @else if (user(); as profile) {
+    <div class="profile-grid">
+      <aside class="sidebar">
+        <section class="card info-card" aria-labelledby="personal-info-heading">
+          <div class="cover" aria-hidden="true"></div>
+          <div class="identity">
+            <div class="avatar" aria-hidden="true">{{ profile.username.charAt(0).toUpperCase() }}</div>
+            <h2>{{ displayName() }}</h2>
+            <span class="role-badge">{{ roleLabel() }}</span>
+          </div>
+
+          <h3 id="personal-info-heading">Personal information</h3>
+          <dl class="details-list">
+            <div>
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <dt>Email address</dt>
+              <dd>{{ profile.email }}</dd>
+            </div>
+            <div>
+              <span class="material-symbols-outlined" aria-hidden="true">call</span>
+              <dt>Phone</dt>
+              <dd>{{ profile.phone || 'Not provided' }}</dd>
+            </div>
+            <div>
+              <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+              <dt>Account status</dt>
+              <dd>
+                <span class="account-status" [class.inactive]="!profile.enabled">
+                  {{ profile.enabled ? 'Active' : 'Inactive' }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        @if (profile.role === 'TRAVELER') {
+          <section class="manager-card" aria-labelledby="manager-heading">
+            <span class="manager-icon material-symbols-outlined" aria-hidden="true">travel_explore</span>
+            <h2 id="manager-heading">Share the journeys you love</h2>
+            <p>Become a travel manager and create memorable trips for other travelers.</p>
+
+            @if (roleRequestLoading()) {
+              <p class="manager-feedback" role="status">Checking your request…</p>
+            } @else if (roleRequestError()) {
+              <p class="manager-feedback manager-error" role="alert">{{ roleRequestError() }}</p>
+              <button class="manager-button" type="button" (click)="loadRoleRequest()">Check again</button>
+            } @else if (roleRequest(); as request) {
+              <div [class]="'manager-status ' + request.status.toLowerCase()">
+                <span class="material-symbols-outlined" aria-hidden="true">
+                  {{ request.status === 'PENDING' ? 'schedule' : request.status === 'APPROVED' ? 'task_alt' : 'feedback' }}
+                </span>
+                <div>
+                  <strong>{{ request.status === 'PENDING' ? 'Request under review' : request.status === 'APPROVED' ? 'Request approved' : 'Request declined' }}</strong>
+                  <small>{{ request.status === 'PENDING' ? 'The admin will review your request soon.' : request.status === 'APPROVED' ? 'Sign in again to refresh your travel manager access.' : 'You can send a new request whenever you’re ready.' }}</small>
+                </div>
+              </div>
+              @if (request.status === 'REJECTED') {
+                <button class="manager-button" type="button" [disabled]="roleRequestSubmitting()" (click)="submitRoleRequest()">
+                  {{ roleRequestSubmitting() ? 'Sending request…' : 'Request again' }}
+                </button>
+              }
+            } @else {
+              <button class="manager-button" type="button" [disabled]="roleRequestSubmitting()" (click)="submitRoleRequest()">
+                {{ roleRequestSubmitting() ? 'Sending request…' : 'Become a travel manager' }}
+              </button>
+            }
+            @if (roleRequestMessage()) {
+              <p class="manager-feedback" role="status">{{ roleRequestMessage() }}</p>
+            }
+          </section>
+        }
+      </aside>
+
+      <section class="submission-column" aria-labelledby="submissions-heading">
+        <div class="section-heading">
+          <h2 id="submissions-heading">Travel submissions</h2>
+          <span class="count">{{ subscriptions().length }}</span>
+        </div>
+
+        @if (subscriptionsLoading()) {
+          <p class="status-message" role="status">Loading your submissions…</p>
+        } @else if (subscriptionsError()) {
+          <div class="error-state" role="alert">
+            <span>{{ subscriptionsError() }}</span>
+            <button type="button" (click)="loadSubscriptions()">Try again</button>
+          </div>
+        } @else {
+          @if (cancelError()) {
+            <p class="inline-error" role="alert">{{ cancelError() }}</p>
+          }
+
+          @if (currentSubmission(); as current) {
+            <app-current-submission
+              [submission]="current"
+              [cancelling]="cancellingId() === current.id"
+              (cancel)="cancelSubmission($event)"
+            />
+          } @else {
+            <section class="card empty-current">
+              <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
+              <h3>No current submission</h3>
+              <p>Choose a published travel to reserve your place.</p>
+              <a class="btn btn-primary" routerLink="/home">Browse travels</a>
+            </section>
+          }
+
+          <section class="card history" aria-labelledby="history-heading">
+            <div class="history-heading">
+              <h3 id="history-heading">All submissions</h3>
+              @if (subscriptions().length > 0) {
+                <span>{{ subscriptions().length }} total</span>
+              }
+            </div>
+
+            @if (subscriptions().length === 0) {
+              <p class="empty-history">Your travel submissions will appear here.</p>
+            } @else {
+              <ul class="submission-list">
+                @for (submission of subscriptions(); track submission.id) {
+                  <li>
+                    <a class="submission-item" [routerLink]="['/travels', submission.travelId]">
+                      <span class="item-icon material-symbols-outlined" aria-hidden="true">flight_takeoff</span>
+                      <span class="item-copy">
+                        <strong>{{ submission.travelTitle }}</strong>
+                        <small>{{ submission.createdAt | date: 'mediumDate' }}</small>
+                      </span>
+                      <span class="item-amount">{{ submission.amount | currency: submission.currency : 'symbol' : '1.0-2' }}</span>
+                      <span class="item-status" [class]="submission.status.toLowerCase()">{{ statusLabel(submission.status) }}</span>
+                      <span class="item-arrow material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+      </section>
+    </div>
+  }
+</section>

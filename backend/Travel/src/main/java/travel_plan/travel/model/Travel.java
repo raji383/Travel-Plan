@@ -28,6 +28,7 @@ import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -133,9 +134,22 @@ public class Travel {
     @Version
     private Long version;
 
+    @Min(1)
+    @Column(nullable = false)
+    private int capacity = 1;
+
     public void assertEditable() {
         if (status != TravelStatus.DRAFT) {
             throw ApiException.badRequest("Travel can only be modified while in DRAFT status");
+        }
+    }
+
+    public void assertSubscribable(LocalDate today) {
+        if (status != TravelStatus.PUBLISHED) {
+            throw ApiException.badRequest("Travel is not open for subscription");
+        }
+        if (today.isAfter(startDate.minusDays(Subscription.CUTOFF_DAYS))) {
+            throw ApiException.badRequest("Subscriptions close 3 days before departure");
         }
     }
 

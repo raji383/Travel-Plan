@@ -44,6 +44,18 @@ public class TravelService {
         private final ApplicationEventPublisher eventPublisher;
         private final TravelSearchService travelSearchService;
 
+        @Transactional
+        public int archiveEndedTravels(LocalDate today) {
+                List<Travel> endedTravels = travelRepository.findByStatusAndEndDateLessThanEqual(
+                                TravelStatus.PUBLISHED, today);
+                for (Travel travel : endedTravels) {
+                        travel.setStatus(TravelStatus.ARCHIVED);
+                        travel.setUpdatedBy("system");
+                        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+                }
+                return endedTravels.size();
+        }
+
         @Transactional(readOnly = true)
         public PageResponse<TravelSummaryDto> getTravels(
                         String q, TravelStatus status, LocalDate startDate, LocalDate endDate,

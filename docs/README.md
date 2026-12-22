@@ -23,6 +23,7 @@ flowchart TD
 | [Local development](development.md) | Environment, Docker, frontend, and backend setup |
 | [Architecture](architecture.md) | Components, data ownership, and request flow |
 | [API reference](api.md) | Authentication and endpoint reference |
+| [Payment module](payment.md) | Frontend and backend payment gateway scope, flow, and privileges |
 
 ## Operations
 

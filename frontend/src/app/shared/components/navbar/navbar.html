@@ -19,6 +19,10 @@
 
     @if (menuOpen()) {
       <div class="account-menu" role="menu">
+        <a role="menuitem" routerLink="/profile" (click)="closeMenu()">
+          <span class="material-symbols-outlined" aria-hidden="true">person</span>
+          My profile
+        </a>
         <button type="button" role="menuitem" (click)="logout()">
           <span class="material-symbols-outlined" aria-hidden="true">logout</span>
           Sign out

@@ -38,6 +38,15 @@ describe('Navbar', () => {
     expect(component.menuOpen()).toBe(false);
   });
 
+  it('provides a profile link in the account menu', () => {
+    component.toggleMenu();
+    fixture.detectChanges();
+
+    const profileLink = (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLAnchorElement>('.account-menu a[routerLink="/profile"]');
+    expect(profileLink?.textContent).toContain('My profile');
+  });
+
   it('logs out and navigates to login', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

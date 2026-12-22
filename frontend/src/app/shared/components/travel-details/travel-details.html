@@ -528,6 +528,21 @@
               <span>Activities</span>
             </li>
           </ul>
+
+          @if (canSubscribe()) {
+            <button type="button" class="subscribe-button" [disabled]="subscribeBusy()" (click)="subscribeToTravel()">
+              {{ subscribeBusy() ? 'Submitting…' : 'Submit for this travel' }}
+            </button>
+          }
+          @if (subscriptionError()) {
+            <p class="subscription-feedback error" role="alert">{{ subscriptionError() }}</p>
+          }
+          @if (subscriptionMessage()) {
+            <p class="subscription-feedback success" role="status">
+              {{ subscriptionMessage() }}
+              <a routerLink="/profile">View your submissions</a>
+            </p>
+          }
         </div>
 
         <!-- Cost breakdown -->
