@@ -9,17 +9,16 @@ services:
     network_mode: host
     environment:
       DOCKER_HOST: unix:///var/run/docker.sock
-      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: ${DOCKER_SOCKET:?Set DOCKER_SOCKET in ../.env}
+      TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
       TESTCONTAINERS_HOST_OVERRIDE: 127.0.0.1
-      JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/azraji/jenkins-workspaces/$${ITEM_FULL_NAME}"
+      JAVA_OPTS: "-Djenkins.model.Jenkins.workspacesDir=/home/jenkins/workspaces/$${ITEM_FULL_NAME}"
       JENKINS_OPTS: "--httpListenAddress=127.0.0.1"
     group_add:
-      - "0"
-      - "55297"
+      - "${DOCKER_GID:?Set DOCKER_GID to the host Docker group ID in ../.env}"
     volumes:
       - jenkins_home:/var/jenkins_home
-      - ${DOCKER_SOCKET:?Set DOCKER_SOCKET in ../.env}:/var/run/docker.sock
-      - ${JENKINS_WORKSPACE_DIR:?Set JENKINS_WORKSPACE_DIR in ../.env}:/home/azraji/jenkins-workspaces
+      - /var/run/docker.sock:/var/run/docker.sock
+      - jenkins_workspaces:/home/jenkins/workspaces
     depends_on:
       - sonarqube
 
@@ -45,6 +44,8 @@ services:
 volumes:
   jenkins_home:
     name: travel-plan_jenkins_home
+  jenkins_workspaces:
+    name: travel-plan_jenkins_workspaces
   sonar_data:
     name: travel-plan_sonar269_data
   sonar_extensions:

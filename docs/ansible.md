@@ -1,7 +1,7 @@
 # Travel-Plan Ansible Operations
 
-Run all commands from `ci/ansible`. The inventory is local and uses the
-rootless Docker daemon owned by the current user; no `sudo` is required.
+Run commands from `ci/ansible`. On the VM, use `sudo` for Docker and Ansible
+commands that need to control the rootful Docker daemon.
 
 ## Architecture
 
