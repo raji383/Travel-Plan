@@ -49,4 +49,6 @@ RUN node --version \
     && docker compose version \
     && ansible --version
 
+RUN install -d -o jenkins -g jenkins /home/jenkins/workspaces
+
 USER jenkins
