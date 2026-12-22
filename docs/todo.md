@@ -78,9 +78,9 @@
 | Feature | Status |
 | --- | --- |
 | Travel Search & Autocomplete | Done |
-| Travel Filters & Sorting | Merged |
-| Admin / Manager / Traveler roles | Foundation in place; testing remains |
-| Subscriptions | Remaining |
+| Travel Filters & Sorting | Done |
+| Admin / Manager / Traveler roles | Role flows are in place; full testing remains |
+| Subscriptions | Core subscribe, view, and cancel flows are implemented; payment flow remains |
 | Traveler Feedback | Remaining |
 | Personalized Recommendations | Remaining |
 | Real Payment Transactions | Remaining |
