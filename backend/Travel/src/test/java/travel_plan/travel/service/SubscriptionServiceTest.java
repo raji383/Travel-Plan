@@ -152,7 +152,7 @@ class SubscriptionServiceTest {
         Subscription subscription = pendingSubscription("traveler-1");
         when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
 
-        service.confirmPayment(subscription.getId(), "payment-1");
+        assertThat(service.confirmPayment(subscription.getId(), "payment-1")).isTrue();
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
         assertThat(subscription.getPaymentId()).isEqualTo("payment-1");
@@ -165,7 +165,7 @@ class SubscriptionServiceTest {
         subscription.setExpiresAt(now.minusSeconds(1));
         when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
 
-        service.confirmPayment(subscription.getId(), "late-payment");
+        assertThat(service.confirmPayment(subscription.getId(), "late-payment")).isFalse();
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
         verify(events).publishEvent(any(SubscriptionCancelledEvent.class));

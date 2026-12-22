@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import travel_plan.travel.dto.events.SubscriptionCancelledEvent;
 import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
 import travel_plan.travel.dto.response.AvailabilityResponse;
+import travel_plan.travel.dto.response.SubscriptionPaymentInfo;
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
@@ -117,12 +118,19 @@ public class SubscriptionService {
                 Math.max(0, travel.getCapacity() - taken));
     }
 
+    @Transactional(readOnly = true)
+    public SubscriptionPaymentInfo paymentInfo(UUID subscriptionId) {
+        Subscription subscription = load(subscriptionId);
+        return new SubscriptionPaymentInfo(subscription.getId(), subscription.getTravel().getId(),
+                subscription.getTravelerId(), subscription.getStatus().name(), subscription.getAmount(),
+                subscription.getCurrency(), subscription.getExpiresAt());
+    }
 
     @Transactional
-    public void confirmPayment(UUID subscriptionId, String paymentId) {
+    public boolean confirmPayment(UUID subscriptionId, String paymentId) {
         Subscription s = load(subscriptionId);
         if (s.getStatus() == SubscriptionStatus.CONFIRMED && paymentId.equals(s.getPaymentId())) {
-            return; 
+            return true;
         }
         Instant now = clock.instant();
         boolean expiredPending = s.getStatus() == SubscriptionStatus.PENDING_PAYMENT
@@ -134,11 +142,12 @@ public class SubscriptionService {
             }
             events.publishEvent(new SubscriptionCancelledEvent(
                     s.getId(), s.getTravel().getId(), s.getTravelerId(), paymentId, true));
-            return;
+            return false;
         }
         s.confirm(paymentId, clock.instant());
         events.publishEvent(new SubscriptionConfirmedEvent(
                 s.getId(), s.getTravel().getId(), s.getTravelerId()));
+        return true;
     }
 
 

@@ -1,0 +1,199 @@
+package travel_plan.payment.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import travel_plan.payment.config.ChargeCurrencyConverter;
+import travel_plan.payment.config.PaymentProperties;
+import travel_plan.payment.dto.feignclient.SubscriptionPaymentInfo;
+import travel_plan.payment.dto.feignclient.TravelConfirmation;
+import travel_plan.payment.dto.paypal.CaptureResult;
+import travel_plan.payment.dto.paypal.CaptureStatus;
+import travel_plan.payment.dto.paypal.ProviderOrder;
+import travel_plan.payment.dto.paypal.RefundResult;
+import travel_plan.payment.dto.request.CreatePaymentRequest;
+import travel_plan.payment.exception.ApiException;
+import travel_plan.payment.helpers.PaymentProcessor;
+import travel_plan.payment.helpers.PaymentProcessorRegistry;
+import travel_plan.payment.helpers.TravelClient;
+import travel_plan.payment.model.Payment;
+import travel_plan.payment.model.enums.PaymentEnvironment;
+import travel_plan.payment.model.enums.PaymentMethod;
+import travel_plan.payment.model.enums.PaymentProvider;
+import travel_plan.payment.model.enums.PaymentStatus;
+import travel_plan.payment.repository.PaymentGatewayRepository;
+import travel_plan.payment.repository.PaymentRepository;
+
+@ExtendWith(MockitoExtension.class)
+class PaymentServiceTest {
+
+    private static final UUID SUBSCRIPTION_ID = UUID.randomUUID();
+    private static final UUID TRAVEL_ID = UUID.randomUUID();
+    private static final UUID PAYMENT_ID = UUID.randomUUID();
+    private static final Instant NOW = Instant.parse("2026-01-01T10:00:00Z");
+
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private PaymentGatewayRepository gatewayRepository;
+    @Mock private PaymentProcessorRegistry processors;
+    @Mock private TravelClient travelClient;
+    @Mock private ChargeCurrencyConverter converter;
+    @Mock private TransactionTemplate transactionTemplate;
+    @Mock private PaymentProcessor processor;
+
+    private PaymentService service;
+    private AtomicReference<Payment> storedPayment;
+
+    @BeforeEach
+    void setUp() {
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        service = new PaymentService(paymentRepository, gatewayRepository, processors, travelClient,
+                converter, new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", Map.of("MAD",
+                        new BigDecimal("0.10")), "test-token", 10), transactionTemplate, clock);
+
+        storedPayment = new AtomicReference<>();
+        lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
+            TransactionCallback<?> callback = invocation.getArgument(0);
+            return callback.doInTransaction(mock(TransactionStatus.class));
+        });
+        lenient().when(paymentRepository.findById(any())).thenAnswer(invocation ->
+                Optional.ofNullable(storedPayment.get()));
+        lenient().when(paymentRepository.save(any())).thenAnswer(invocation -> {
+            Payment payment = invocation.getArgument(0);
+            storedPayment.set(payment);
+            return payment;
+        });
+        lenient().when(processors.get(PaymentProvider.PAYPAL)).thenReturn(processor);
+    }
+
+    @Test
+    void createsProviderOrderUsingTravelOwnedPriceAndIdempotencyKey() {
+        when(gatewayRepository.existsByProviderAndEnvironmentAndEnabledTrue(
+                PaymentProvider.PAYPAL, PaymentEnvironment.SANDBOX)).thenReturn(true);
+        when(travelClient.getPaymentInfo(SUBSCRIPTION_ID)).thenReturn(subscription("traveler-1"));
+        when(paymentRepository.findBySubscriptionIdAndStatusIn(any(), any())).thenReturn(List.of());
+        when(converter.toChargeCurrency(new BigDecimal("100.00"), "MAD"))
+                .thenReturn(new ChargeCurrencyConverter.Conversion(
+                        new BigDecimal("10.00"), "USD", new BigDecimal("0.10")));
+        when(paymentRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            Payment saved = invocation.getArgument(0);
+            saved.setId(PAYMENT_ID);
+            storedPayment.set(saved);
+            return saved;
+        });
+        when(processor.createOrder(any())).thenReturn(new ProviderOrder("order-1"));
+
+        var response = service.createPayment("traveler-1",
+                new CreatePaymentRequest(SUBSCRIPTION_ID, PaymentMethod.PAYPAL, PaymentProvider.PAYPAL));
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.CREATED);
+        assertThat(response.amount()).isEqualByComparingTo("10.00");
+        assertThat(storedPayment.get().getProviderOrderId()).isEqualTo("order-1");
+        assertThat(storedPayment.get().getOriginalCurrency()).isEqualTo("MAD");
+    }
+
+    @Test
+    void rejectsAnotherTravelersSubscriptionBeforeCreatingPayment() {
+        when(gatewayRepository.existsByProviderAndEnvironmentAndEnabledTrue(
+                PaymentProvider.PAYPAL, PaymentEnvironment.SANDBOX)).thenReturn(true);
+        when(travelClient.getPaymentInfo(SUBSCRIPTION_ID)).thenReturn(subscription("someone-else"));
+
+        assertThatThrownBy(() -> service.createPayment("traveler-1",
+                new CreatePaymentRequest(SUBSCRIPTION_ID, PaymentMethod.PAYPAL, PaymentProvider.PAYPAL)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getStatus())
+                        .isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    void capturesAndNotifiesTravelOnlyAfterProviderConfirmsTheAmount() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(processor.capture("order-1", payment.getIdempotencyKey()))
+                .thenReturn(new CaptureResult(CaptureStatus.COMPLETED, "capture-1",
+                        new BigDecimal("10.00"), "USD", null));
+        when(travelClient.confirm(SUBSCRIPTION_ID, PAYMENT_ID))
+                .thenReturn(new TravelConfirmation(true, null));
+
+        var response = service.capture(PAYMENT_ID, "traveler-1");
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.SUCCEEDED);
+        assertThat(storedPayment.get().getTravelNotifiedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void mismatchedProviderAmountIsRefundedAndNeverConfirmedWithTravel() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(processor.capture("order-1", payment.getIdempotencyKey()))
+                .thenReturn(new CaptureResult(CaptureStatus.COMPLETED, "capture-1",
+                        new BigDecimal("11.00"), "USD", null));
+        when(processor.refund("capture-1", new BigDecimal("10.00"), "USD",
+                payment.getIdempotencyKey() + "-refund"))
+                .thenReturn(new RefundResult(true, "refund-1", null));
+
+        assertThatThrownBy(() -> service.capture(PAYMENT_ID, "traveler-1"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> {
+                    ApiException apiException = (ApiException) error;
+                    assertThat(apiException.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(apiException.getMessage()).contains("refunded");
+                });
+
+        assertThat(storedPayment.get().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(storedPayment.get().getTravelNotifiedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void leavesUnknownCaptureOutcomesProcessingForReconciliation() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(processor.capture("order-1", payment.getIdempotencyKey()))
+                .thenThrow(new IllegalStateException("provider timeout"));
+
+        assertThatThrownBy(() -> service.capture(PAYMENT_ID, "traveler-1"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getStatus())
+                        .isEqualTo(HttpStatus.BAD_GATEWAY));
+        assertThat(storedPayment.get().getStatus()).isEqualTo(PaymentStatus.PROCESSING);
+    }
+
+    private static SubscriptionPaymentInfo subscription(String travelerId) {
+        return new SubscriptionPaymentInfo(SUBSCRIPTION_ID, TRAVEL_ID, travelerId,
+                "PENDING_PAYMENT", new BigDecimal("100.00"), "MAD", NOW.plusSeconds(600));
+    }
+
+    private static Payment payment(PaymentStatus status) {
+        Payment payment = Payment.create(SUBSCRIPTION_ID, TRAVEL_ID, "traveler-1",
+                PaymentProvider.PAYPAL, PaymentMethod.PAYPAL, new BigDecimal("10.00"), "USD");
+        payment.setId(PAYMENT_ID);
+        payment.setStatus(status);
+        return payment;
+    }
+}

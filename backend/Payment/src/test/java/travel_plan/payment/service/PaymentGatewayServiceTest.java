@@ -54,13 +54,13 @@ class PaymentGatewayServiceTest {
         });
 
         PaymentGatewayResponse response = service.create(new CreatePaymentGatewayRequest(
-                PaymentProvider.STRIPE,
+                PaymentProvider.CARD,
                 "Stripe",
                 PaymentEnvironment.SANDBOX,
                 null));
 
         assertThat(response.id()).isEqualTo(GATEWAY_ID);
-        assertThat(response.provider()).isEqualTo(PaymentProvider.STRIPE);
+        assertThat(response.provider()).isEqualTo(PaymentProvider.CARD);
         assertThat(response.displayName()).isEqualTo("Stripe");
         assertThat(response.environment()).isEqualTo(PaymentEnvironment.SANDBOX);
         assertThat(response.enabled()).isFalse();
@@ -129,7 +129,7 @@ class PaymentGatewayServiceTest {
         List<PaymentGatewayResponse> responses = service.getAll();
 
         assertThat(responses).extracting(PaymentGatewayResponse::provider)
-                .containsExactly(PaymentProvider.STRIPE, PaymentProvider.PAYPAL);
+                .containsExactly(PaymentProvider.CARD, PaymentProvider.PAYPAL);
     }
 
     @Test
@@ -158,7 +158,7 @@ class PaymentGatewayServiceTest {
     private PaymentGateway gateway() {
         PaymentGateway gateway = new PaymentGateway();
         gateway.setId(GATEWAY_ID);
-        gateway.setProvider(PaymentProvider.STRIPE);
+        gateway.setProvider(PaymentProvider.CARD);
         gateway.setDisplayName("Stripe");
         gateway.setEnvironment(PaymentEnvironment.SANDBOX);
         gateway.setEnabled(false);

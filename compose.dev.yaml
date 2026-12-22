@@ -251,6 +251,7 @@ services:
       SPRING_DATASOURCE_USERNAME: travel_user
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       NEO4J_URI: bolt://neo4j:7687
       NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
       NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
@@ -286,6 +287,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
       SPRING_DATASOURCE_USERNAME: payment_user
       SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD}
+      PAYPAL_BASE_URL: ${PAYPAL_BASE_URL}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      PAYMENTS_ENVIRONMENT: SANDBOX
     volumes:
       - ./backend/Payment:/app
       - maven_repository:/root/.m2

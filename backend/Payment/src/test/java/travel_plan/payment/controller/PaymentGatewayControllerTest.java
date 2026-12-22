@@ -61,11 +61,11 @@ class PaymentGatewayControllerTest {
         mockMvc.perform(post("/api/payment-gateway")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"provider":"STRIPE","displayName":"Stripe","environment":"SANDBOX","enabled":true}
+                        {"provider":"CARD","displayName":"Stripe","environment":"SANDBOX","enabled":true}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(GATEWAY_ID.toString()))
-                .andExpect(jsonPath("$.provider").value("STRIPE"));
+                .andExpect(jsonPath("$.provider").value("CARD"));
 
         mockMvc.perform(get("/api/payment-gateway"))
                 .andExpect(status().isOk())
@@ -78,7 +78,7 @@ class PaymentGatewayControllerTest {
         mockMvc.perform(put("/api/payment-gateway/{id}", GATEWAY_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"provider":"STRIPE","displayName":"Stripe","environment":"SANDBOX","enabled":true}
+                        {"provider":"CARD","displayName":"Stripe","environment":"SANDBOX","enabled":true}
                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(true));
@@ -121,7 +121,7 @@ class PaymentGatewayControllerTest {
         LocalDateTime timestamp = LocalDateTime.parse("2026-01-01T10:00:00");
         return new PaymentGatewayResponse(
                 GATEWAY_ID,
-                PaymentProvider.STRIPE,
+                PaymentProvider.CARD,
                 "Stripe",
                 PaymentEnvironment.SANDBOX,
                 true,

@@ -32,7 +32,7 @@ class PaymentApplicationTests {
 	@Test
 	void persistsAndUpdatesGatewayTimestamps() {
 		PaymentGateway gateway = new PaymentGateway();
-		gateway.setProvider(PaymentProvider.STRIPE);
+		gateway.setProvider(PaymentProvider.CARD);
 		gateway.setDisplayName("Stripe");
 		gateway.setEnvironment(PaymentEnvironment.SANDBOX);
 
