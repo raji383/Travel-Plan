@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.CascadeType;
@@ -66,6 +67,9 @@ public class Travel {
     @DecimalMax("100.00")
     @Column(name = "discount_percent", nullable = false, precision = 5, scale = 2)
     private BigDecimal discountPercent = BigDecimal.ZERO;
+
+    @Formula("round(base_price * (1 - round(discount_percent / 100.0, 4)), 2)")
+    private BigDecimal finalPriceForSort;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

@@ -1,5 +1,5 @@
 project_root: "{{ playbook_dir }}/../../.."
-deployment_root: "{{ playbook_dir }}/../../../../travel-plan-runtime"
+deployment_root: "/home/{{ ansible_user }}/travel-plan-runtime"
 deployment_build_images: true
 app_services:
   - frontend

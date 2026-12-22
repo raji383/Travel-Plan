@@ -104,6 +104,9 @@ export interface travelSearchParams {
   startDate?: string;
   endDate?: string;
   transportType?: TransportType;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: 'date' | 'price-asc' | 'price-desc';
   page?: number;
   size?: number;
 }

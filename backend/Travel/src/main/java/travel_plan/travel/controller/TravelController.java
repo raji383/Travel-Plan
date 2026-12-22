@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -48,6 +49,12 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getSuggestions(q));
     }
 
+    public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
+            String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
+            TransportType transportType, int page, int size) {
+        return getTravels(q, status, startDate, endDate, transportType, null, null, "date", page, size);
+    }
+
     @GetMapping
     public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
             @RequestParam(required = false) String q,
@@ -55,9 +62,12 @@ public class TravelController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) TransportType transportType,
+            @RequestParam(required = false) java.math.BigDecimal minPrice,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(defaultValue = "date") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size));
+        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size));
     }
 
     @GetMapping("/destinations/popular")
@@ -71,6 +81,7 @@ public class TravelController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<TravelResponse> create(@Valid @RequestBody CreateTravelRequest request,
             Principal principal) {
         TravelResponse created = travelService.create(request, principal.getName());
@@ -79,6 +90,7 @@ public class TravelController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
             Principal principal, @PathVariable String id) {
 
@@ -86,17 +98,20 @@ public class TravelController {
     }
 
     @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
         return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
     }
 
     @PatchMapping("/{id}/discount")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
             @RequestBody @Valid UpdateDiscountRequest request) {
         return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
             @RequestBody @Valid ChangeTravelStatusRequest request) {
         travelService.changeStatus(id, principal.getName(), request.status());
@@ -104,6 +119,7 @@ public class TravelController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
         travelService.deleteTravel(id);
         return ResponseEntity.ok().body("Travel deleted successfully");

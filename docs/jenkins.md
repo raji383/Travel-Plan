@@ -12,42 +12,35 @@
 ## Start Jenkins and SonarQube
 
 ```sh
-cd ci/jenkins
-docker compose --env-file ../../.env up -d --build
+cd ci
+sudo docker compose --env-file ../.env up -d --build
 ```
 
 Jenkins is published on `127.0.0.1:8080`; SonarQube is published on
 `127.0.0.1:9000`.
 
-The Compose configuration uses the host Docker socket configured by
-`DOCKER_SOCKET` and host workspace directory configured by
-`JENKINS_WORKSPACE_DIR` in the repository-root `.env` file. Set
-`JENKINS_WORKSPACE_DIR` to a directory under your host user's home; for
-example, `/home/ranniz/jenkins-workspaces`. Pass `--env-file ../.env` when
-running Compose from `ci` so it loads these paths.
-The Jenkins container receives supplemental groups `0` and `55297`; `55297`
-must match the host group that can write to the workspace mount. If the host
-uses a different group ID, update `group_add` in `ci/compose.yaml` accordingly.
-Existing workspace files must also be group-writable by that group. Use your
-configured host path in commands like:
+The Compose configuration mounts the standard rootful Docker socket at
+`/var/run/docker.sock`. Set `DOCKER_GID` in the repository `.env` to the GID
+of the host's `docker` group so the Jenkins process can access that socket.
+Find it with:
 
 ```sh
-chmod -R g+rwX /home/your-user/jenkins-workspaces/job-workspace
+getent group docker
 ```
 
-Git also needs to trust the mounted workspace because host and container user
-IDs may differ. This rule is stored in Jenkins's persistent
-`/var/jenkins_home/.gitconfig` and trusts only repositories below the workspace
-directory:
+For example, if the output is `docker:x:999:...`, set `DOCKER_GID=999`.
+Jenkins workspaces use a Docker-managed volume, so no host workspace path or
+manual workspace chmod is needed. Git trusts repositories under the workspace
+directory through Jenkins's persistent `/var/jenkins_home/.gitconfig`:
 
 ```sh
 docker exec --user jenkins jenkins \
   git config --global --add safe.directory \
-  '/home/azraji/jenkins-workspaces/*'
+  '/home/jenkins/workspaces/*'
 ```
 
-Verify the Docker socket path and host workspace group before starting Jenkins
-on a different machine.
+On the VM, use `sudo docker ...` for Docker commands unless your account has
+been deliberately added to the host `docker` group.
 
 ## Jenkins credentials
 

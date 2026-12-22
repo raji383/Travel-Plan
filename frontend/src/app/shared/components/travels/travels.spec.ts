@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { TravelService } from '../../../core/services/travel-service';
-import { TravelStatus, TravelSummaryDto } from '../../models/travel';
+import { TravelStatus, TravelSummaryDto, TravelSuggestionDto } from '../../models/travel';
 import { TransportType } from '../../models/transportation';
 import { Travels } from './travels';
 
@@ -183,5 +183,206 @@ describe('Travels', () => {
     component['submitSearch']();
     expect(component['q']()).toBe('Rabat');
     vi.useRealTimers();
+  });
+
+  it('validates and applies price filters with clear errors', () => {
+    component['setPrice']('max', '100.50');
+    expect(component['maxPrice']()).toBe(100.5);
+    expect(component['priceError']()).toBe('');
+
+    component['setPrice']('min', '50');
+    expect(component['minPrice']()).toBe(50);
+    expect(component['priceError']()).toBe('');
+
+    component['setPrice']('min', '-1');
+    expect(component['minPrice']()).toBe(50);
+    expect(component['priceError']()).toBe('Enter a non-negative price with up to 2 decimal places.');
+
+    component['setPrice']('min', '10.123');
+    expect(component['minPrice']()).toBe(50);
+    expect(component['priceError']()).toBe('Enter a non-negative price with up to 2 decimal places.');
+
+    component['setPrice']('min', 'abc');
+    expect(component['minPrice']()).toBe(50);
+    expect(component['priceError']()).toBe('Enter a non-negative price with up to 2 decimal places.');
+
+    component['setPrice']('min', '200');
+    expect(component['minPrice']()).toBe(50);
+    expect(component['priceError']()).toBe('Minimum price must be less than or equal to maximum price.');
+
+    component['setPrice']('max', '10');
+    expect(component['maxPrice']()).toBe(100.5);
+    expect(component['priceError']()).toBe('Minimum price must be less than or equal to maximum price.');
+
+    component['setPrice']('max', '500');
+    expect(component['maxPrice']()).toBe(500);
+    expect(component['priceError']()).toBe('');
+
+    component['setPrice']('min', '');
+    expect(component['minPrice']()).toBeNull();
+    component['setPrice']('max', '');
+    expect(component['maxPrice']()).toBeNull();
+
+    component['setPrice']('min', '-5');
+    component['clearFilters']();
+    expect(component['priceError']()).toBe('');
+    expect(component['minPrice']()).toBeNull();
+    expect(component['maxPrice']()).toBeNull();
+  });
+
+  it('tracks every filter independently and validates sort values', () => {
+    component['clearFilters']();
+    expect(component['hasFilters']()).toBe(false);
+
+    component['q'].set('beach');
+    expect(component['hasFilters']()).toBe(true);
+    component['q'].set('');
+
+    component['status'].set(TravelStatus.DRAFT);
+    expect(component['hasFilters']()).toBe(true);
+    component['status'].set(null);
+
+    component['transport'].set(TransportType.BUS);
+    expect(component['hasFilters']()).toBe(true);
+    component['transport'].set(null);
+
+    component['startDate'].set('2026-07-01');
+    expect(component['hasFilters']()).toBe(true);
+    component['startDate'].set('');
+
+    component['endDate'].set('2026-07-10');
+    expect(component['hasFilters']()).toBe(true);
+    component['endDate'].set('');
+
+    component['minPrice'].set(10);
+    expect(component['hasFilters']()).toBe(true);
+    component['minPrice'].set(null);
+
+    component['maxPrice'].set(100);
+    expect(component['hasFilters']()).toBe(true);
+    component['maxPrice'].set(null);
+
+    component['setSort']('price-asc');
+    expect(component['sort']()).toBe('price-asc');
+    expect(component['hasFilters']()).toBe(true);
+    component['setSort']('price-desc');
+    expect(component['sort']()).toBe('price-desc');
+    component['setSort']('date');
+    expect(component['sort']()).toBe('date');
+    component['setSort']('invalid');
+    expect(component['sort']()).toBe('date');
+  });
+
+  it('handles suggestion keyboard navigation and selection', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const suggestions: TravelSuggestionDto[] = [
+      { id: 'destination-1', title: 'Rabat, Morocco', type: 'DESTINATION' },
+      { id: 'travel-2', title: 'Rabat tour', type: 'TRAVEL' },
+    ];
+    component['suggestions'].set(suggestions);
+    component['suggestionsOpen'].set(true);
+
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(component['activeSuggestion']()).toBe(0);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(component['activeSuggestion']()).toBe(1);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(component['activeSuggestion']()).toBe(0);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(component['activeSuggestion']()).toBe(1);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(component['activeSuggestion']()).toBe(0);
+
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(component['q']()).toBe('Rabat, Morocco');
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    component['searchControl'].setValue('ignored');
+    component['suggestionsOpen'].set(true);
+    component['activeSuggestion'].set(0);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(navigateSpy).toHaveBeenCalledWith(['/dashboard/travels', 'travel-2']);
+
+    component['suggestionsOpen'].set(true);
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(component['suggestionsOpen']()).toBe(false);
+    expect(component['activeSuggestion']()).toBe(-1);
+
+    component['suggestionsOpen'].set(false);
+    const inactiveEvent = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+    component['handleSearchKeydown'](inactiveEvent);
+    expect(inactiveEvent.defaultPrevented).toBe(false);
+
+    component['searchControl'].setValue('  Atlas  ');
+    component['handleSearchKeydown'](new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(component['q']()).toBe('Atlas');
+  });
+
+  it('handles suggestion loading and error branches', async () => {
+    vi.useFakeTimers();
+    travelService.suggestions.mockClear();
+
+    component['searchControl'].setValue('R');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(travelService.suggestions).not.toHaveBeenCalled();
+    expect(component['suggestionsLoading']()).toBe(false);
+
+    travelService.suggestions.mockReturnValue(throwError(() => new Error('failed')));
+    component['searchControl'].setValue('Rabat');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(component['suggestionsError']()).toBe(true);
+    expect(component['suggestionsLoading']()).toBe(false);
+
+    travelService.suggestions.mockReturnValue(of(
+      Array.from({ length: 12 }, (_, index) => ({
+        id: `travel-${index}`,
+        title: `Trip ${index}`,
+        type: 'TRAVEL' as const,
+      })),
+    ));
+    component['searchControl'].setValue('Trips');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(component['suggestions']()).toHaveLength(10);
+    expect(component['suggestionsError']()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('handles create and delete failure paths and page rollback', () => {
+    component['submitCreate']();
+    component['createForm'].setValue({
+      title: 'Atlas',
+      description: 'Mountain trip',
+      startDate: '2026-07-01',
+      endDate: '2026-07-05',
+      basePrice: 500,
+      discountPercent: 10,
+    });
+    travelService.create.mockReturnValue(throwError(() => new Error('failed')));
+    component['submitCreate']();
+    expect(component['saving']()).toBe(false);
+    expect(component['createError']()).toContain('couldn’t create');
+
+    component['confirmDelete']();
+    component['requestDelete'](travel);
+    component['cancelDelete']();
+    expect(component['travelPendingDelete']()).toBeNull();
+
+    component['page'].set(1);
+    component['requestDelete'](travel);
+    component['confirmDelete']();
+    expect(component['page']()).toBe(0);
+    expect(component['travelPendingDelete']()).toBeNull();
+
+    component['deleting'].set(true);
+    component['cancelDelete']();
+    expect(component['deleting']()).toBe(true);
+  });
+
+  it('uses fallbacks for missing discounts and unknown statuses', () => {
+    expect(component['finalPrice']({ ...travel, discountPercent: 0 })).toBe(1000);
+    expect(component['statusLabel']('UNKNOWN' as TravelStatus)).toBe('UNKNOWN');
+    expect(component['statusIcon'](TravelStatus.PUBLISHED)).toBe('rocket');
   });
 });
