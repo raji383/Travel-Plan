@@ -117,7 +117,7 @@ describe('Profile', () => {
     const travelerFixture = TestBed.createComponent(Profile);
     travelerFixture.detectChanges();
     (travelerFixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.manager-primary')?.click();
+      .querySelector<HTMLButtonElement>('.manager-button')?.click();
     travelerFixture.detectChanges();
 
     expect(adminService.requestTravelManagerRole).toHaveBeenCalledOnce();
