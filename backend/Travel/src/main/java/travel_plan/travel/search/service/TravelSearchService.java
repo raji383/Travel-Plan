@@ -146,7 +146,7 @@ public class TravelSearchService {
 
         NativeQuery query = NativeQuery.builder()
                 .withQuery(Query.of(builder -> builder.bool(bool.build())))
-                .withPageable(PageRequest.of(page, size, searchSort(sort)))
+                .withPageable(PageRequest.of(page, size, elasticsearchSort(sort)))
                 .build();
         SearchHits<TravelDocument> hits;
         try {
@@ -250,7 +250,7 @@ public class TravelSearchService {
 
         Page<Travel> travelPage = travelRepository.findAll(
                 specification,
-                PageRequest.of(page, size, searchSort(sort)));
+                PageRequest.of(page, size, databaseSort(sort)));
         List<UUID> ids = travelPage.getContent().stream().map(Travel::getId).toList();
         List<TravelSummaryDto> content = mapSummariesInSearchOrder(ids, travelPage.getContent());
         return new PageResponse<>(
@@ -261,14 +261,28 @@ public class TravelSearchService {
                 travelPage.getTotalPages());
     }
 
-    private Sort searchSort(String sort) {
+    private Sort elasticsearchSort(String sort) {
         if (sort.equals("price-asc")) {
-            return Sort.by(Sort.Order.asc("finalPriceForSort"), Sort.Order.asc("startDate"), Sort.Order.asc("id"));
+            return Sort.by(Sort.Order.asc("finalPrice"), Sort.Order.asc("startDate"),
+                    Sort.Order.desc("createdAt"));
         }
         if (sort.equals("price-desc")) {
-            return Sort.by(Sort.Order.desc("finalPriceForSort"), Sort.Order.asc("startDate"), Sort.Order.asc("id"));
+            return Sort.by(Sort.Order.desc("finalPrice"), Sort.Order.asc("startDate"),
+                    Sort.Order.desc("createdAt"));
         }
-        return Sort.by(Sort.Order.asc("startDate"), Sort.Order.asc("id"));
+        return Sort.by(Sort.Order.asc("startDate"), Sort.Order.desc("createdAt"));
+    }
+
+    private Sort databaseSort(String sort) {
+        if (sort.equals("price-asc")) {
+            return Sort.by(Sort.Order.asc("finalPriceForSort"), Sort.Order.asc("startDate"),
+                    Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+        }
+        if (sort.equals("price-desc")) {
+            return Sort.by(Sort.Order.desc("finalPriceForSort"), Sort.Order.asc("startDate"),
+                    Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+        }
+        return Sort.by(Sort.Order.asc("startDate"), Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
     }
 
     private List<TravelSummaryDto> loadSummariesInSearchOrder(List<UUID> ids) {

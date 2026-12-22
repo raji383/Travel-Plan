@@ -15,6 +15,7 @@ RUN apt-get update \
     ca-certificates \
     curl \
     gnupg \
+    openssh-client \
     python3 \
     python3-venv \
     && install -m 0755 -d /etc/apt/keyrings \
