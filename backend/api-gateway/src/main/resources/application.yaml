@@ -60,6 +60,11 @@ spring:
               predicates:
                 - Path=/api/payment-gateway/**
 
+            - id: feedback-service
+              uri: lb://feedback
+              predicates:
+                - Path=/api/feedback/**
+
 server:
   port: ${API_GATEWAY_PORT}
   ssl:
