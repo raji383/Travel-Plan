@@ -46,15 +46,25 @@ public class TravelService {
 
         @Transactional(readOnly = true)
         public PageResponse<TravelSummaryDto> getTravels(
+                        String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
+                        TransportType transportType, int page, int size) {
+                return travelSearchService.search(q, status, startDate, endDate, transportType, page, size);
+        }
+
+        @Transactional(readOnly = true)
+        public PageResponse<TravelSummaryDto> getTravels(
                         String q,
                         TravelStatus status,
                         LocalDate startDate,
                         LocalDate endDate,
                         TransportType transportType,
+                        java.math.BigDecimal minPrice,
+                        java.math.BigDecimal maxPrice,
+                        String sort,
                         int page,
                         int size) {
                 return travelSearchService.search(q, status, startDate, endDate,
-                                transportType, page, size);
+                                transportType, minPrice, maxPrice, sort, page, size);
         }
 
         @Transactional(readOnly = true)

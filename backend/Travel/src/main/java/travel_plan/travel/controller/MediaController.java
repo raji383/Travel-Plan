@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +26,7 @@ public class MediaController {
     private final MediaService mediaService;
 
     @PostMapping("")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<List<MediaResponse>> create(
             @RequestPart("media") List<MultipartFile> media,
             @RequestParam UUID travelId) {
@@ -43,6 +45,7 @@ public class MediaController {
     }
 
     @DeleteMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<MediaResponse> deleteMedia(@RequestParam String publicId) {
         return ResponseEntity.ok(mediaService.deleteImageByPublicId(publicId));
     }

@@ -27,6 +27,7 @@ public class DestinationController {
     private final DestinationService destinationService;
 
     @PostMapping("{travelId}/destinations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<DestinationResponse> postMethodName(@RequestBody @Valid CreateDestinationRequest request,
             @PathVariable UUID travelId) {
         DestinationResponse response = destinationService.addDestination(travelId, request);
@@ -34,12 +35,14 @@ public class DestinationController {
     }
 
     @PutMapping("{id}/destinations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<DestinationResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateDestinationRequest request) {
         return ResponseEntity.ok(destinationService.updateDestination(id, request));
     }
 
     @DeleteMapping("{id}/destinations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         destinationService.deleteDestination(id);
         return ResponseEntity.noContent().build(); 

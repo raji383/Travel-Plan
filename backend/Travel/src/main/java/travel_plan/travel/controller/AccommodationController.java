@@ -27,6 +27,7 @@ public class AccommodationController {
     private final AccommodationService accommodationService;
 
     @PostMapping("{destinationId}/accommodations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<AccommodationResponse> create(@PathVariable UUID destinationId,
             @Valid @RequestBody CreateAccommodationRequest request) {
@@ -35,6 +36,7 @@ public class AccommodationController {
     }
 
     @PutMapping("{id}/accommodations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<AccommodationResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateAccommodationRequest request) {
@@ -42,6 +44,7 @@ public class AccommodationController {
     }
 
     @DeleteMapping("{id}/accommodations")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         accommodationService.deleteAccommodation(id);
