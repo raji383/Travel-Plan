@@ -72,3 +72,16 @@
 - [ ] Decide whether to implement a PWA; if selected, verify installability, offline behavior, background sync, push notifications, and mobile load performance.
 - [ ] Decide whether to add multilingual support; if selected, cover UI, notifications, generated content, language switching, and persisted preference.
 - [ ] Propose and evaluate an additional user-focused feature; verify it works and does not regress existing flows.
+///////////////////////////////
+
+
+| Feature | Status |
+| --- | --- |
+| Travel Search & Autocomplete | Done |
+| Travel Filters & Sorting | Merged |
+| Admin / Manager / Traveler roles | Foundation in place; testing remains |
+| Subscriptions | Remaining |
+| Traveler Feedback | Remaining |
+| Personalized Recommendations | Remaining |
+| Real Payment Transactions | Remaining |
+| Reports & Manager Dashboard | Remaining |
