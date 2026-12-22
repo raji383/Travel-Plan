@@ -204,6 +204,8 @@ select:focus-visible {
 }
 .date-field input[type="number"] { width: 88px; }
 .date-field select { border: 0; background: transparent; color: var(--ink); font: inherit; }
+.filter-error { margin: 0.25rem 0 0; color: #b42318; font-size: 0.875rem; }
+.price-filters input[aria-invalid="true"] { outline: 1px solid #b42318; }
 
 .segmented {
   display: inline-flex;

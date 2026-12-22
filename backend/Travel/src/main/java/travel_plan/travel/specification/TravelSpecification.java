@@ -74,10 +74,7 @@ public final class TravelSpecification {
     }
 
     private static Expression<BigDecimal> finalPrice(Root<Travel> root, CriteriaBuilder cb) {
-        Expression<BigDecimal> discount = cb.toBigDecimal(
-                cb.quot(root.<BigDecimal>get("discountPercent"), BigDecimal.valueOf(100)));
-        Expression<BigDecimal> factor = cb.diff(cb.literal(BigDecimal.ONE), discount);
-        return cb.prod(root.<BigDecimal>get("basePrice"), factor);
+        return root.get("finalPriceForSort");
     }
 
     private static Predicate destinationMatches(

@@ -28,6 +28,7 @@ public class ActivityController {
     private final ActivityService activityService;
 
     @PostMapping("{destinationId}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<ActivityResponse> create(@PathVariable UUID destinationId,
             @Valid @RequestBody CreateActivityRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -35,12 +36,14 @@ public class ActivityController {
     }
 
     @PutMapping("{id}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<ActivityResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateActivityRequest request) {
         return ResponseEntity.ok(activityService.updateActivity(id, request));
     }
 
     @DeleteMapping("{id}/activities")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         activityService.deleteActivity(id);
         return ResponseEntity.noContent().build();

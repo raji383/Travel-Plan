@@ -146,7 +146,7 @@ public class TravelSearchService {
 
         NativeQuery query = NativeQuery.builder()
                 .withQuery(Query.of(builder -> builder.bool(bool.build())))
-                .withPageable(PageRequest.of(page, size, sort.equals("price-asc") ? Sort.by(Sort.Direction.ASC, "finalPrice") : sort.equals("price-desc") ? Sort.by(Sort.Direction.DESC, "finalPrice") : Sort.by(Sort.Direction.ASC, "startDate")))
+                .withPageable(PageRequest.of(page, size, searchSort(sort)))
                 .build();
         SearchHits<TravelDocument> hits;
         try {
@@ -250,7 +250,7 @@ public class TravelSearchService {
 
         Page<Travel> travelPage = travelRepository.findAll(
                 specification,
-                PageRequest.of(page, size, sort.equals("price-asc") ? Sort.by(Sort.Direction.ASC, "basePrice") : sort.equals("price-desc") ? Sort.by(Sort.Direction.DESC, "basePrice") : Sort.by(Sort.Direction.ASC, "startDate")));
+                PageRequest.of(page, size, searchSort(sort)));
         List<UUID> ids = travelPage.getContent().stream().map(Travel::getId).toList();
         List<TravelSummaryDto> content = mapSummariesInSearchOrder(ids, travelPage.getContent());
         return new PageResponse<>(
@@ -259,6 +259,16 @@ public class TravelSearchService {
                 travelPage.getSize(),
                 travelPage.getTotalElements(),
                 travelPage.getTotalPages());
+    }
+
+    private Sort searchSort(String sort) {
+        if (sort.equals("price-asc")) {
+            return Sort.by(Sort.Order.asc("finalPriceForSort"), Sort.Order.asc("startDate"), Sort.Order.asc("id"));
+        }
+        if (sort.equals("price-desc")) {
+            return Sort.by(Sort.Order.desc("finalPriceForSort"), Sort.Order.asc("startDate"), Sort.Order.asc("id"));
+        }
+        return Sort.by(Sort.Order.asc("startDate"), Sort.Order.asc("id"));
     }
 
     private List<TravelSummaryDto> loadSummariesInSearchOrder(List<UUID> ids) {
