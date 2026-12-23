@@ -1,4 +1,4 @@
-package travel_plan.payment.helpers;
+package travel_plan.payment.client;
 
 import java.util.UUID;
 

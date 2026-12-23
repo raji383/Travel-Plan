@@ -35,6 +35,30 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
                         @Param("travelerId") String travelerId,
                         @Param("statuses") Collection<SubscriptionStatus> statuses);
 
+        @Query("""
+                        select count(s) from Subscription s
+                        where s.travelerId = :travelerId
+                          and s.status = :pending
+                          and s.expiresAt > :now
+                        """)
+        long countActivePaymentHolds(@Param("travelerId") String travelerId,
+                        @Param("pending") SubscriptionStatus pending,
+                        @Param("now") Instant now);
+
+        @Query("""
+                        select count(s) > 0 from Subscription s
+                        where s.travel.id = :travelId
+                          and s.travelerId = :travelerId
+                          and s.paymentId is null
+                          and ((s.status = :expired and s.updatedAt >= :since)
+                            or (s.status = :cancelled and s.cancelledAt >= :since))
+                        """)
+        boolean existsRecentUnpaidEnd(@Param("travelId") UUID travelId,
+                        @Param("travelerId") String travelerId,
+                        @Param("expired") SubscriptionStatus expired,
+                        @Param("cancelled") SubscriptionStatus cancelled,
+                        @Param("since") Instant since);
+
         List<Subscription> findByStatusAndExpiresAtBefore(SubscriptionStatus status, Instant now);
 
         List<Subscription> findByTravelerIdOrderByCreatedAtDesc(String travelerId);

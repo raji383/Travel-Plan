@@ -15,7 +15,7 @@ class TravelFeignConfigurationTest {
     @Test
     void attachesTheConfiguredInternalTokenToFeignRequests() {
         var properties = new PaymentProperties(
-                PaymentEnvironment.SANDBOX, "USD", Map.of(), "shared-secret", 10);
+                PaymentEnvironment.SANDBOX, "USD", Map.of(), "shared-secret", 10, "http://localhost:3000");
         RequestTemplate request = new RequestTemplate();
 
         new TravelFeignConfiguration().internalTokenInterceptor(properties).apply(request);
@@ -26,7 +26,7 @@ class TravelFeignConfigurationTest {
     @Test
     void rejectsMissingInternalTokenConfiguration() {
         var properties = new PaymentProperties(
-                PaymentEnvironment.SANDBOX, "USD", Map.of(), " ", 10);
+                PaymentEnvironment.SANDBOX, "USD", Map.of(), " ", 10, "http://localhost:3000");
 
         assertThatThrownBy(() -> new TravelFeignConfiguration().internalTokenInterceptor(properties))
                 .isInstanceOf(IllegalStateException.class)

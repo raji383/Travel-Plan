@@ -1,4 +1,6 @@
-package travel_plan.payment.config;
+package travel_plan.payment.client;
+
+import travel_plan.payment.config.PayPalProperties;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

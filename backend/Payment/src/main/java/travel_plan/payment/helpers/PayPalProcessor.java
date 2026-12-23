@@ -7,7 +7,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import travel_plan.payment.config.PayPalClient;
+import travel_plan.payment.client.PayPalClient;
 import travel_plan.payment.config.PayPalProperties;
 import travel_plan.payment.config.PaymentProperties;
 import travel_plan.payment.dto.paypal.CaptureResult;
@@ -27,6 +27,8 @@ public class PayPalProcessor implements PaymentProcessor {
     private final PayPalProperties payPalProperties;
     private final PaymentProperties paymentProperties;
 
+
+    
     @Override
     public PaymentProvider provider() {
         return PaymentProvider.PAYPAL;

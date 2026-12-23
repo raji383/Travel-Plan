@@ -56,9 +56,11 @@ paypal:
   client-secret: ${PAYPAL_CLIENT_SECRET}
   checkout-url: https://www.sandbox.paypal.com/checkoutnow   # the live one differs
 
+
 payments:
-  environment: ${PAYMENTS_ENVIRONMENT:SANDBOX}
+  environment: SANDBOX
   charge-currency: USD
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:4201}
   rates:
     MAD: 0.10
   internal-token: ${INTERNAL_TOKEN}

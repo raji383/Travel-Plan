@@ -49,12 +49,12 @@ class ChargeCurrencyConverterTest {
         assertThatThrownBy(() -> converter.toChargeCurrency(BigDecimal.ONE, " "))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ChargeCurrencyConverter(
-                new PaymentProperties(PaymentEnvironment.SANDBOX, null, Map.of(), "token", 10)))
+                new PaymentProperties(PaymentEnvironment.SANDBOX, null, Map.of(), "token", 10, "http://localhost:3000")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("charge-currency");
     }
 
     private static PaymentProperties properties(Map<String, BigDecimal> rates) {
-        return new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", rates, "token", 10);
+        return new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", rates, "token", 10, "http://localhost:3000");
     }
 }

@@ -1,4 +1,4 @@
-package travel_plan.payment.helpers;
+package travel_plan.payment.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

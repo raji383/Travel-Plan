@@ -11,7 +11,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import travel_plan.payment.config.PayPalClient;
+import travel_plan.payment.client.PayPalClient;
+import travel_plan.payment.config.PayPalProperties;
+import travel_plan.payment.config.PaymentProperties;
+import travel_plan.payment.model.enums.PaymentEnvironment;
 import travel_plan.payment.dto.paypal.OrderCommand;
 import travel_plan.payment.dto.paypal.PayPalCaptureResponse;
 import travel_plan.payment.dto.paypal.PayPalCreateOrderResponse;
@@ -27,11 +30,16 @@ class PayPalProcessorTest {
 
     @Test
     void createsOrdersAndMapsCompletedCaptureAndRefund() {
-        PayPalProcessor processor = new PayPalProcessor(client);
+        PayPalProcessor processor = new PayPalProcessor(client,
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
+                new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
+                        "https://travel.test"));
         var command = new OrderCommand(java.util.UUID.randomUUID(), new BigDecimal("10.00"),
                 "USD", "subscription", "idempotency-key");
         when(client.createOrder(command.amount(), command.currency(), command.paymentId().toString(),
-                command.description(), command.idempotencyKey()))
+                command.description(), command.idempotencyKey(),
+                "https://travel.test/checkout/return?paymentId=" + command.paymentId(),
+                "https://travel.test/checkout/cancel?paymentId=" + command.paymentId()))
                 .thenReturn(new PayPalCreateOrderResponse("order-1", "CREATED", List.of()));
         when(client.captureOrder("order-1", command.idempotencyKey())).thenReturn(capture("COMPLETED"));
         when(client.refundCapture("capture-1", new BigDecimal("10.00"), "USD", "refund-key"))
@@ -51,7 +59,10 @@ class PayPalProcessorTest {
 
     @Test
     void mapsPendingAndInvalidCaptureResponsesWithoutTreatingThemAsPaid() {
-        PayPalProcessor processor = new PayPalProcessor(client);
+        PayPalProcessor processor = new PayPalProcessor(client,
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
+                new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
+                        "https://travel.test"));
         when(client.captureOrder("order-pending", "key")).thenReturn(capture("PENDING"));
         when(client.captureOrder("order-empty", "key"))
                 .thenReturn(new PayPalCaptureResponse("order-empty", "COMPLETED", List.of()));

@@ -27,6 +27,9 @@ import travel_plan.travel.repository.TravelRepository;
 @RequiredArgsConstructor
 public class SubscriptionService {
 
+    private static final int MAX_ACTIVE_PAYMENT_HOLDS_PER_TRAVELER = 3;
+    private static final long RESUBSCRIBE_COOLDOWN_MINUTES = 45;
+
     private static final List<SubscriptionStatus> ACTIVE =
             List.of(SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CONFIRMED);
 
@@ -52,6 +55,18 @@ public class SubscriptionService {
 
         if (subscriptionRepository.existsActive(travelId, travelerId, ACTIVE)) {
             throw ApiException.conflict("You already have an active subscription to this travel");
+        }
+
+        Instant cooldownSince = now.minusSeconds(RESUBSCRIBE_COOLDOWN_MINUTES * 60);
+        if (subscriptionRepository.existsRecentUnpaidEnd(travelId, travelerId,
+                SubscriptionStatus.EXPIRED, SubscriptionStatus.CANCELLED, cooldownSince)) {
+            throw ApiException.tooManyRequests(
+                    "This travel is temporarily unavailable after an unpaid hold. Try again in 45 minutes.");
+        }
+
+        if (subscriptionRepository.countActivePaymentHolds(
+                travelerId, SubscriptionStatus.PENDING_PAYMENT, now) >= MAX_ACTIVE_PAYMENT_HOLDS_PER_TRAVELER) {
+            throw ApiException.tooManyRequests("You can have at most 3 unpaid travel holds at a time.");
         }
 
         long taken = subscriptionRepository.countTakenSeats(

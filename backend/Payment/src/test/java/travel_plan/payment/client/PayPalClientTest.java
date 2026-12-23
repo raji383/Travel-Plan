@@ -1,4 +1,6 @@
-package travel_plan.payment.config;
+package travel_plan.payment.client;
+
+import travel_plan.payment.config.PayPalProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -22,7 +24,7 @@ class PayPalClientTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://paypal.test");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         PayPalClient client = new PayPalClient(builder.build(),
-                new PayPalProperties("https://paypal.test", "client", "secret"));
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"));
 
         server.expect(requestTo("https://paypal.test/v1/oauth2/token"))
                 .andExpect(method(HttpMethod.POST))
@@ -47,7 +49,8 @@ class PayPalClientTest {
                         """, MediaType.APPLICATION_JSON));
 
         var order = client.createOrder(new BigDecimal("10.00"), "USD", "payment-1",
-                "Travel Plan subscription", "order-key");
+                "Travel Plan subscription", "order-key",
+                "https://travel.test/checkout/return", "https://travel.test/checkout/cancel");
         var capture = client.captureOrder(order.id(), "capture-key");
         var refund = client.refundCapture("capture-1", new BigDecimal("10.00"), "USD", "refund-key");
 
@@ -63,7 +66,7 @@ class PayPalClientTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://paypal.test");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         PayPalClient client = new PayPalClient(builder.build(),
-                new PayPalProperties("https://paypal.test", "client", "secret"));
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"));
         server.expect(requestTo("https://paypal.test/v1/oauth2/token"))
                 .andRespond(withSuccess("""
                         {"access_token":"access-token","expires_in":0}
@@ -80,7 +83,7 @@ class PayPalClientTest {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://paypal.test");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         PayPalClient client = new PayPalClient(builder.build(),
-                new PayPalProperties("https://paypal.test", "client", "secret"));
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"));
         server.expect(requestTo("https://paypal.test/v1/oauth2/token"))
                 .andRespond(withSuccess("""
                         {"access_token":"access-token","expires_in":3600}
@@ -89,7 +92,8 @@ class PayPalClientTest {
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.createOrder(new BigDecimal("10.00"), "USD",
-                "payment-1", "description", "order-key"))
+                "payment-1", "description", "order-key",
+                "https://travel.test/checkout/return", "https://travel.test/checkout/cancel"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("invalid order response");
         server.verify();

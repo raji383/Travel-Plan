@@ -1,3 +1,5 @@
+name: travel-plan-dev
+
 services:
   # logging && monitoring
   loki:
@@ -292,6 +294,7 @@ services:
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       PAYMENTS_ENVIRONMENT: SANDBOX
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
     volumes:
       - ./backend/Payment:/app
       - maven_repository:/root/.m2

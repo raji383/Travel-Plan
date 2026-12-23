@@ -39,7 +39,7 @@ import travel_plan.payment.dto.request.CreatePaymentRequest;
 import travel_plan.payment.exception.ApiException;
 import travel_plan.payment.helpers.PaymentProcessor;
 import travel_plan.payment.helpers.PaymentProcessorRegistry;
-import travel_plan.payment.helpers.TravelClient;
+import travel_plan.payment.client.TravelClient;
 import travel_plan.payment.model.Payment;
 import travel_plan.payment.model.enums.PaymentEnvironment;
 import travel_plan.payment.model.enums.PaymentMethod;
@@ -72,7 +72,7 @@ class PaymentServiceTest {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         service = new PaymentService(paymentRepository, gatewayRepository, processors, travelClient,
                 converter, new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", Map.of("MAD",
-                        new BigDecimal("0.10")), "test-token", 10), transactionTemplate, clock);
+                        new BigDecimal("0.10")), "test-token", 10, "http://localhost:3000"), transactionTemplate, clock);
 
         storedPayment = new AtomicReference<>();
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> {
