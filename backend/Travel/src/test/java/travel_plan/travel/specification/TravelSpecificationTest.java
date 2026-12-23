@@ -89,7 +89,7 @@ class TravelSpecificationTest {
         entityManager.flush();
         entityManager.clear();
 
-        var filters = TravelSpecification.<Travel>hasStatus(TravelStatus.PUBLISHED)
+        var filters = TravelSpecification.hasStatus(TravelStatus.PUBLISHED)
                 .and(TravelSpecification.startsAfterOrOn(LocalDate.of(2026, 8, 15)))
                 .and(TravelSpecification.endsBeforeOrOn(LocalDate.of(2026, 8, 25)))
                 .and(TravelSpecification.hasTransportType(TransportType.FLIGHT));
