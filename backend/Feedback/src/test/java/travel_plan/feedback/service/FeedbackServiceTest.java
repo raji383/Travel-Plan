@@ -21,6 +21,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
@@ -139,6 +141,92 @@ class FeedbackServiceTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.CONFLICT);
         verify(feedbackRepository, never()).save(any());
+    }
+
+    @Test
+    void getMyFeedbackReturnsTravelerFeedback() {
+        var feedback = new Feedback();
+        feedback.setId(UUID.randomUUID());
+        feedback.setTravelId(TRAVEL_ID);
+        feedback.setSubscriptionId(SUBSCRIPTION_ID);
+        feedback.setTravelerId(USER_ID);
+        feedback.setRating(5);
+        feedback.setComment("Great trip");
+
+        when(feedbackRepository.findAllByTravelerIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(List.of(feedback));
+
+        var result = service.getMyFeedback(authentication);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).travelId()).isEqualTo(TRAVEL_ID);
+        assertThat(result.get(0).travelerId()).isEqualTo(USER_ID);
+        assertThat(result.get(0).rating()).isEqualTo(5);
+        assertThat(result.get(0).comment()).isEqualTo("Great trip");
+    }
+
+    @Test
+    void getMyFeedbackReturnsEmptyWhenNoFeedback() {
+        when(feedbackRepository.findAllByTravelerIdOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(List.of());
+
+        var result = service.getMyFeedback(authentication);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void getTravelFeedbackReturnsTravelFeedback() {
+        var feedback = new Feedback();
+        feedback.setId(UUID.randomUUID());
+        feedback.setTravelId(TRAVEL_ID);
+        feedback.setSubscriptionId(SUBSCRIPTION_ID);
+        feedback.setTravelerId(USER_ID);
+        feedback.setRating(4);
+        feedback.setComment("Good");
+
+        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+                .thenReturn(List.of(feedback));
+
+        var result = service.getTravelFeedback(TRAVEL_ID);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).travelId()).isEqualTo(TRAVEL_ID);
+        assertThat(result.get(0).rating()).isEqualTo(4);
+    }
+
+    @Test
+    void getTravelFeedbackReturnsEmptyWhenNoFeedback() {
+        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+                .thenReturn(List.of());
+
+        var result = service.getTravelFeedback(TRAVEL_ID);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void createRejectsWhenNoRoleAuthority() {
+        var noRoleAuth = new UsernamePasswordAuthenticationToken(USER_ID, "",
+                List.of(new SimpleGrantedAuthority("SCOPE_read")));
+
+        assertThatThrownBy(() -> service.create(TRAVEL_ID,
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), noRoleAuth))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void createRejectsOnDataIntegrityViolation() {
+        stubEligibleSubscription("CONFIRMED", USER_ID, LocalDate.of(2025, 6, 14), "COMPLETED");
+        when(feedbackRepository.existsBySubscriptionId(SUBSCRIPTION_ID)).thenReturn(false);
+        when(feedbackRepository.save(any(Feedback.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        assertThatThrownBy(() -> service.create(TRAVEL_ID,
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(HttpStatus.CONFLICT);
     }
 
     private void stubEligibleSubscription(String status, String travelerId, LocalDate endDate, String travelStatus) {
