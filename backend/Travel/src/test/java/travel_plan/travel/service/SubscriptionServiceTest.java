@@ -197,7 +197,7 @@ class SubscriptionServiceTest {
     }
 
     @Test
-    void paymentForExpiredPendingSubscriptionIsRejectedAndPublishesRefund() {
+    void paymentForExpiredPendingSubscriptionIsRejectedForPaymentServiceToRefund() {
         Subscription subscription = pendingSubscription("traveler-1");
         subscription.setExpiresAt(now.minusSeconds(1));
         when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
@@ -205,7 +205,7 @@ class SubscriptionServiceTest {
         assertThat(service.confirmPayment(subscription.getId(), "late-payment")).isFalse();
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
-        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+        verify(events, org.mockito.Mockito.never()).publishEvent(any(SubscriptionCancelledEvent.class));
     }
 
     @Test

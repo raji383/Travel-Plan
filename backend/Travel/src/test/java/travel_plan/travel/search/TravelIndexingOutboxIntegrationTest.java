@@ -19,7 +19,7 @@ import travel_plan.travel.search.model.TravelIndexOutboxEntry;
 import travel_plan.travel.repository.TravelDocumentRepository;
 import travel_plan.travel.search.repository.TravelIndexOutboxRepository;
 
-@SpringBootTest
+@SpringBootTest(properties = { "INTERNAL_TOKEN=test-internal-token", "travel.payment-release-outbox.enabled=false" })
 class TravelIndexingOutboxIntegrationTest {
 
     @Autowired

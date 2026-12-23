@@ -43,6 +43,7 @@ public class TravelService {
         private final TravelGraphService travelGraphService;
         private final ApplicationEventPublisher eventPublisher;
         private final TravelSearchService travelSearchService;
+        private final SubscriptionService subscriptionService;
 
         @Transactional
         public int archiveEndedTravels(LocalDate today) {
@@ -121,6 +122,7 @@ public class TravelService {
                 travel.setStatus(TravelStatus.CANCELLED);
                 travel.setUpdatedBy(adminId);
                 travelRepository.save(travel);
+                subscriptionService.cancelAllForTravel(travel.getId(), adminId);
                 eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
                 return "Travel canceled successfully";
         }

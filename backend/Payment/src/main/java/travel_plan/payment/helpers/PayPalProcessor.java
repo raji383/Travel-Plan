@@ -82,10 +82,12 @@ public class PayPalProcessor implements PaymentProcessor {
     public RefundResult refund(String captureId, BigDecimal amount, String currency, String key) {
         try {
             var res = client.refundCapture(captureId, amount, currency, key);
+            if (res == null) return new RefundResult(false, null, "PayPal returned no refund response");
             boolean ok = "COMPLETED".equals(res.status()) || "PENDING".equals(res.status());
             return new RefundResult(ok, res.id(), ok ? null : "Refund " + res.status());
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().is4xxClientError()) {
+                log.warn("PayPal rejected refund for capture {}: {}", captureId, e.getResponseBodyAsString());
                 return new RefundResult(false, null, "PayPal rejected the refund");
             }
             throw e;

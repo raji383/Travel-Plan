@@ -67,4 +67,6 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
                         UUID travelId, String travelerId, SubscriptionStatus status);
 
         List<Subscription> findByTravel_IdOrderByCreatedAtDesc(UUID travelId);
+
+        List<Subscription> findByTravel_IdAndStatusIn(UUID travelId, Collection<SubscriptionStatus> statuses);
 }

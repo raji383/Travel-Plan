@@ -155,8 +155,6 @@ public class SubscriptionService {
             if (expiredPending) {
                 s.expire();
             }
-            events.publishEvent(new SubscriptionCancelledEvent(
-                    s.getId(), s.getTravel().getId(), s.getTravelerId(), paymentId, true));
             return false;
         }
         s.confirm(paymentId, clock.instant());
@@ -170,8 +168,28 @@ public class SubscriptionService {
     public int expirePending() {
         List<Subscription> stale = subscriptionRepository.findByStatusAndExpiresAtBefore(
                 SubscriptionStatus.PENDING_PAYMENT, clock.instant());
-        stale.forEach(Subscription::expire);
+        stale.forEach(subscription -> {
+            subscription.expire();
+            events.publishEvent(new SubscriptionCancelledEvent(
+                    subscription.getId(), subscription.getTravel().getId(), subscription.getTravelerId(),
+                    subscription.getPaymentId(), false));
+        });
         return stale.size();
+    }
+
+    @Transactional
+    public int cancelAllForTravel(UUID travelId, String cancelledBy) {
+        List<Subscription> active = subscriptionRepository.findByTravel_IdAndStatusIn(travelId, ACTIVE);
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.now(clock);
+        for (Subscription subscription : active) {
+            boolean wasConfirmed = subscription.getStatus() == SubscriptionStatus.CONFIRMED;
+            subscription.cancel(cancelledBy, today, now, false);
+            events.publishEvent(new SubscriptionCancelledEvent(
+                    subscription.getId(), travelId, subscription.getTravelerId(),
+                    subscription.getPaymentId(), wasConfirmed));
+        }
+        return active.size();
     }
 
 

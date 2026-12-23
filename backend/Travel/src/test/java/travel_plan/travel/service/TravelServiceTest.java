@@ -62,6 +62,9 @@ class TravelServiceTest {
     @Mock
     private TravelGraphService travelGraphService;
 
+    @Mock
+    private SubscriptionService subscriptionService;
+
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
 
@@ -195,6 +198,7 @@ class TravelServiceTest {
         assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
         assertThat(travel.getUpdatedBy()).isEqualTo("admin");
         verify(travelRepository).save(travel);
+        verify(subscriptionService).cancelAllForTravel(travelId, "admin");
 
         assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
     }

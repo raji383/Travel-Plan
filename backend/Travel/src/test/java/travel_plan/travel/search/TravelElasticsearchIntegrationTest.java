@@ -58,6 +58,8 @@ import travel_plan.travel.search.service.TravelSearchService;
 
 @Testcontainers
 @SpringBootTest(properties = {
+        "INTERNAL_TOKEN=test-internal-token",
+        "travel.payment-release-outbox.enabled=false",
         "travel.elasticsearch.index-initialization.enabled=false",
         "travel.elasticsearch.outbox.enabled=false"
 })
