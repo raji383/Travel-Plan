@@ -22,4 +22,6 @@ public interface FeedbackRepository extends JpaRepository<Feedback, UUID> {
 
     List<Feedback> findAllByTravelIdInOrderByCreatedAtDesc(List<UUID> travelIds);
 
+    List<Feedback> findAllByTravelIdAndTravelerId(UUID travelId, String travelerId);
+
 }

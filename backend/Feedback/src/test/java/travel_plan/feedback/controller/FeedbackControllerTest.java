@@ -61,10 +61,12 @@ class FeedbackControllerTest {
 
     @Test
     void getTravelFeedbackReturnsOk() {
+        var auth = new UsernamePasswordAuthenticationToken(USER_ID, "",
+                List.of(new SimpleGrantedAuthority("ROLE_TRAVELER")));
         var response = List.<FeedbackResponse>of();
-        when(feedbackService.getTravelFeedback(TRAVEL_ID)).thenReturn(response);
+        when(feedbackService.getTravelFeedback(TRAVEL_ID, auth)).thenReturn(response);
 
-        var result = controller.getTravelFeedback(TRAVEL_ID);
+        var result = controller.getTravelFeedback(TRAVEL_ID, auth);
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getBody()).isEqualTo(response);

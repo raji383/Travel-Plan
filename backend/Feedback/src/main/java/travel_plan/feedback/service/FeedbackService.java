@@ -59,7 +59,7 @@ public class FeedbackService {
                 }
 
                 // 2. Verify travel completion
-                TravelSnapshot travel = travelServiceClient.getTravel(subscription.travelId());
+                TravelSnapshot travel = travelServiceClient.getTravel(subscription.travelId(), userId, extractRole(authentication));
 
                 if (travel.endDate() == null ||
                                 !travel.endDate().isBefore(LocalDate.now(clock))) {
@@ -110,12 +110,36 @@ public class FeedbackService {
                                 .toList();
         }
 
-        public List<FeedbackResponse> getTravelFeedback(UUID travelId) {
+        public List<FeedbackResponse> getTravelFeedback(UUID travelId, Authentication authentication) {
+            String userId = authentication.getName();
+            String role = extractRole(authentication);
+
+            // Verify the travel exists and check ownership for managers
+            TravelSnapshot travel = travelServiceClient.getTravel(travelId, userId, role);
+
+            if ("TRAVEL_MANAGER".equals(role)) {
+                if (!userId.equals(travel.createdBy())) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "You can only view feedback for your own travels");
+                }
+            }
+
+            if ("TRAVELER".equals(role)) {
+                // Travelers can only see their own feedback
                 return feedbackRepository
-                                .findAllByTravelIdOrderByCreatedAtDesc(travelId)
-                                .stream()
-                                .map(FeedbackResponse::from)
-                                .toList();
+                        .findAllByTravelIdAndTravelerId(travelId, userId)
+                        .stream()
+                        .map(FeedbackResponse::from)
+                        .toList();
+            }
+
+            // ADMIN: all feedback for the travel
+            return feedbackRepository
+                        .findAllByTravelIdOrderByCreatedAtDesc(travelId)
+                        .stream()
+                        .map(FeedbackResponse::from)
+                        .toList();
         }
 
         private String extractRole(Authentication authentication) {

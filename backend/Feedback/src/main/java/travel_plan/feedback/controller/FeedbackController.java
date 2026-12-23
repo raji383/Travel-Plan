@@ -43,8 +43,9 @@ public class FeedbackController {
 
     @GetMapping("/travels/{travelId}")
     public ResponseEntity<List<FeedbackResponse>> getTravelFeedback(
-            @PathVariable UUID travelId) {
+            @PathVariable UUID travelId,
+            Authentication authentication) {
         return ResponseEntity.ok(
-                feedbackService.getTravelFeedback(travelId));
+                feedbackService.getTravelFeedback(travelId, authentication));
     }
 }

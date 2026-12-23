@@ -78,7 +78,7 @@ class FeedbackServiceTest {
                 new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
-        verify(travelServiceClient, never()).getTravel(any());
+        verify(travelServiceClient, never()).getTravel(any(), any(), any());
         verify(feedbackRepository, never()).save(any());
     }
 
@@ -102,7 +102,7 @@ class FeedbackServiceTest {
                 new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
-        verify(travelServiceClient, never()).getTravel(any());
+        verify(travelServiceClient, never()).getTravel(any(), any(), any());
         verify(feedbackRepository, never()).save(any());
     }
 
@@ -127,7 +127,7 @@ class FeedbackServiceTest {
                 new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
-        verify(travelServiceClient, never()).getTravel(any());
+        verify(travelServiceClient, never()).getTravel(any(), any(), any());
         verify(feedbackRepository, never()).save(any());
     }
 
@@ -185,10 +185,12 @@ class FeedbackServiceTest {
         feedback.setRating(4);
         feedback.setComment("Good");
 
-        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+        when(travelServiceClient.getTravel(TRAVEL_ID, USER_ID, "TRAVELER"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "organizer"));
+        when(feedbackRepository.findAllByTravelIdAndTravelerId(TRAVEL_ID, USER_ID))
                 .thenReturn(List.of(feedback));
 
-        var result = service.getTravelFeedback(TRAVEL_ID);
+        var result = service.getTravelFeedback(TRAVEL_ID, authentication);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).travelId()).isEqualTo(TRAVEL_ID);
@@ -197,10 +199,12 @@ class FeedbackServiceTest {
 
     @Test
     void getTravelFeedbackReturnsEmptyWhenNoFeedback() {
-        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+        when(travelServiceClient.getTravel(TRAVEL_ID, USER_ID, "TRAVELER"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "organizer"));
+        when(feedbackRepository.findAllByTravelIdAndTravelerId(TRAVEL_ID, USER_ID))
                 .thenReturn(List.of());
 
-        var result = service.getTravelFeedback(TRAVEL_ID);
+        var result = service.getTravelFeedback(TRAVEL_ID, authentication);
 
         assertThat(result).isEmpty();
     }
@@ -232,7 +236,7 @@ class FeedbackServiceTest {
     private void stubEligibleSubscription(String status, String travelerId, LocalDate endDate, String travelStatus) {
         when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "TRAVELER"))
                 .thenReturn(subscription(status, travelerId));
-        when(travelServiceClient.getTravel(TRAVEL_ID))
+        when(travelServiceClient.getTravel(TRAVEL_ID, USER_ID, "TRAVELER"))
                 .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", endDate.minusDays(2), endDate,
                         travelStatus, "organizer"));
     }

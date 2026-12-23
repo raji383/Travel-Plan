@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +70,7 @@ public class TravelService {
     public PageResponse<TravelSummaryDto> getTravels(
             String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
             TransportType transportType, int page, int size) {
-        return searchServiceClient.searchTravels(q, status, startDate, endDate, transportType,
+        return getTravels(q, status, startDate, endDate, transportType,
                 null, null, "date", page, size);
     }
 
@@ -84,6 +86,28 @@ public class TravelService {
             String sort,
             int page,
             int size) {
+        String currentUserId = getCurrentUserId();
+        String currentRole = getCurrentRole();
+
+        // TRAVEL_MANAGER sees only their own travels
+        if ("TRAVEL_MANAGER".equals(currentRole)) {
+            List<Travel> owned = travelRepository.findByCreatedBy(currentUserId);
+            if (owned.isEmpty()) {
+                return new PageResponse<>(List.of(), page, size, 0, 0);
+            }
+            List<UUID> ownedIds = owned.stream().map(Travel::getId).toList();
+            return searchServiceClient.searchTravelsByIds(
+                    ownedIds, q, status, startDate, endDate, transportType,
+                    minPrice, maxPrice, sort, page, size);
+        }
+
+        // TRAVELER sees only published travels
+        if ("TRAVELER".equals(currentRole)) {
+            if (status == null) {
+                status = TravelStatus.PUBLISHED;
+            }
+        }
+
         return searchServiceClient.searchTravels(q, status, startDate, endDate,
                 transportType, minPrice, maxPrice, sort, page, size);
     }
@@ -97,6 +121,7 @@ public class TravelService {
     public TravelDetailResponse getById(UUID id) {
         Travel travel = travelRepository.findDetailById(id)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        checkTravelAccess(travel);
         return travelMapper.toDetailResponse(
                 travel,
                 mediaRepository.findByTravelIdOrderByIdAsc(travel.getId()));
@@ -152,6 +177,7 @@ public class TravelService {
     public TravelResponse update(String id, UpdateTravelRequest request, String adminId) {
         Travel travel = travelRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
         travelMapper.updateEntity(travel, request);
         travel.setUpdatedBy(adminId);
         Travel updatedTravel = travelRepository.save(travel);
@@ -165,6 +191,7 @@ public class TravelService {
     public String cancelTravel(String id, String adminId) {
         Travel travel = travelRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
         if (travel.getStatus() == TravelStatus.CANCELLED) {
             throw ApiException.badRequest("Travel is already cancelled");
         }
@@ -198,6 +225,7 @@ public class TravelService {
 
         Travel travel = travelRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
 
         if (!travel.getStatus().canMoveTo(nextStatus)) {
             throw ApiException.badRequest(
@@ -246,6 +274,7 @@ public class TravelService {
     public void deleteTravel(UUID id) {
         Travel travel = travelRepository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
 
         if (travel.getStatus() != TravelStatus.DRAFT) {
             throw ApiException.forbidden(
@@ -255,5 +284,63 @@ public class TravelService {
         travelRepository.delete(travel);
         travelGraphService.deleteTravel(id);
         searchIndexingClient.deleteTravelFromIndex(id);
+    }
+
+    /* ----------------------------- ownership helpers ----------------------------- */
+
+    private String getCurrentUserId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw ApiException.unauthorized("Authentication required");
+        }
+        return authentication.getName();
+    }
+
+    private String getCurrentRole() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw ApiException.unauthorized("Authentication required");
+        }
+        return authentication.getAuthorities().stream()
+                .map(a -> a.getAuthority())
+                .filter(a -> a.startsWith("ROLE_"))
+                .map(a -> a.substring(5))
+                .findFirst()
+                .orElseThrow(() -> ApiException.forbidden("User role is missing"));
+    }
+
+    private void checkTravelAccess(Travel travel) {
+        String role = getCurrentRole();
+        String userId = getCurrentUserId();
+
+        if ("ADMIN".equals(role)) {
+            return;
+        }
+        if ("TRAVEL_MANAGER".equals(role)) {
+            if (!userId.equals(travel.getCreatedBy())) {
+                throw ApiException.forbidden("You can only access your own travels");
+            }
+            return;
+        }
+        // TRAVELER: only published travels are accessible
+        if (travel.getStatus() != TravelStatus.PUBLISHED) {
+            throw ApiException.forbidden("Travel is not publicly available");
+        }
+    }
+
+    private void checkTravelModification(Travel travel) {
+        String role = getCurrentRole();
+        String userId = getCurrentUserId();
+
+        if ("ADMIN".equals(role)) {
+            return;
+        }
+        if ("TRAVEL_MANAGER".equals(role)) {
+            if (!userId.equals(travel.getCreatedBy())) {
+                throw ApiException.forbidden("You can only modify your own travels");
+            }
+            return;
+        }
+        throw ApiException.forbidden("Travelers cannot modify travels");
     }
 }

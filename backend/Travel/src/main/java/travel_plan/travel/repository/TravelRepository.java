@@ -32,5 +32,10 @@ public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecif
   @Query("select t from Travel t where t.id = :id")
   Optional<Travel> findByIdForUpdate(@Param("id") UUID id);
 
+  @Query("select t from Travel t where t.createdBy = :ownerId order by t.createdAt desc")
+  List<Travel> findByCreatedBy(@Param("ownerId") String ownerId);
+
+  @Query("select count(t) from Travel t where t.createdBy = :ownerId")
+  long countByCreatedBy(@Param("ownerId") String ownerId);
 
 }

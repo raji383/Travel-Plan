@@ -32,10 +32,11 @@ public class TravelServiceClient {
                 .body(SubscriptionSnapshot.class);
     }
 
-    public TravelSnapshot getTravel(UUID travelId) {
-
+    public TravelSnapshot getTravel(UUID travelId, String userId, String role) {
         return restClient.get()
                 .uri("/api/travels/{id}", travelId)
+                .header("X-Authenticated-User-Id", userId)
+                .header("X-Authenticated-Role", role)
                 .retrieve()
                 .body(TravelSnapshot.class);
     }

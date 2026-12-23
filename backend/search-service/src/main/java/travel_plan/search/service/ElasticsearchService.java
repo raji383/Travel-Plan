@@ -51,7 +51,7 @@ public class ElasticsearchService {
     public PageResponse<TravelSummaryDto> search(
             String text, TravelStatus status, LocalDate startDate, LocalDate endDate,
             TransportType transportType, int page, int size) {
-        return search(text, status, startDate, endDate, transportType, null, null, "date", page, size);
+        return search(text, status, startDate, endDate, transportType, null, null, null, "date", page, size);
     }
 
     public PageResponse<TravelSummaryDto> search(
@@ -62,6 +62,7 @@ public class ElasticsearchService {
             TransportType transportType,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            List<UUID> travelIds,
             String sort,
             int page,
             int size) {
@@ -80,6 +81,12 @@ public class ElasticsearchService {
         }
 
         BoolQuery.Builder bool = new BoolQuery.Builder();
+        if (travelIds != null && !travelIds.isEmpty()) {
+            List<String> idStrings = travelIds.stream()
+                    .map(UUID::toString)
+                    .toList();
+            bool.filter(query -> query.ids(ids -> ids.values(idStrings)));
+        }
         if (text != null && !text.isBlank()) {
             String normalizedText = text.trim();
             String transportTypePattern = "*" + escapeWildcard(normalizedText) + "*";

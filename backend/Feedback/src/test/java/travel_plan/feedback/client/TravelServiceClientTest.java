@@ -52,6 +52,8 @@ class TravelServiceClientTest {
     @Test
     void getTravelReturnsSnapshot() {
         var travelId = UUID.randomUUID();
+        var userId = "user-1";
+        var role = "TRAVELER";
         var expected = new TravelSnapshot(
                 travelId, "Trip", null, null, "COMPLETED", "organizer");
 
@@ -61,11 +63,13 @@ class TravelServiceClientTest {
 
         when(restClient.get()).thenReturn(requestHeadersUriSpec);
         when(requestHeadersUriSpec.uri("/api/travels/{id}", travelId)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Authenticated-User-Id", userId)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(TravelSnapshot.class)).thenReturn(expected);
 
         var client = new TravelServiceClient(builder);
-        var result = client.getTravel(travelId);
+        var result = client.getTravel(travelId, userId, role);
 
         assertThat(result).isEqualTo(expected);
     }

@@ -34,11 +34,12 @@ public class SearchController {
             @RequestParam(required = false) TransportType transportType,
             @RequestParam(required = false) java.math.BigDecimal minPrice,
             @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(required = false) List<UUID> travelIds,
             @RequestParam(defaultValue = "date") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         PageResponse<TravelSummaryDto> result = elasticsearchService.search(
-                q, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size);
+                q, status, startDate, endDate, transportType, minPrice, maxPrice, travelIds, sort, page, size);
         return ResponseEntity.ok(result);
     }
 
