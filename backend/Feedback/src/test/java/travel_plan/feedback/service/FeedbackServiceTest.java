@@ -49,7 +49,7 @@ class FeedbackServiceTest {
     @BeforeEach
     void setUp() {
         authentication = new UsernamePasswordAuthenticationToken(USER_ID, "",
-                List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                List.of(new SimpleGrantedAuthority("ROLE_TRAVELER")));
     }
 
     @Test
@@ -69,7 +69,7 @@ class FeedbackServiceTest {
 
     @Test
     void createRejectsUnconfirmedSubscription() {
-        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "USER"))
+        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "TRAVELER"))
                 .thenReturn(subscription("PENDING", USER_ID));
 
         assertThatThrownBy(() -> service.create(TRAVEL_ID,
@@ -92,6 +92,44 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void createRejectsAnotherUsersSubscription() {
+        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "TRAVELER"))
+                .thenReturn(subscription("CONFIRMED", "another-traveler"));
+
+        assertThatThrownBy(() -> service.create(TRAVEL_ID,
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
+        verify(travelServiceClient, never()).getTravel(any());
+        verify(feedbackRepository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsCancelledTravel() {
+        stubEligibleSubscription("CONFIRMED", USER_ID, LocalDate.of(2025, 6, 14), "CANCELLED");
+
+        assertThatThrownBy(() -> service.create(TRAVEL_ID,
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+        verify(feedbackRepository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsMismatchedTravelId() {
+        UUID requestedTravelId = UUID.randomUUID();
+        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "TRAVELER"))
+                .thenReturn(subscription("CONFIRMED", USER_ID));
+
+        assertThatThrownBy(() -> service.create(requestedTravelId,
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(org.springframework.http.HttpStatus.BAD_REQUEST);
+        verify(travelServiceClient, never()).getTravel(any());
+        verify(feedbackRepository, never()).save(any());
+    }
+
+    @Test
     void createRejectsDuplicateFeedback() {
         stubEligibleSubscription("CONFIRMED", USER_ID, LocalDate.of(2025, 6, 14), "COMPLETED");
         when(feedbackRepository.existsBySubscriptionId(SUBSCRIPTION_ID)).thenReturn(true);
@@ -104,7 +142,7 @@ class FeedbackServiceTest {
     }
 
     private void stubEligibleSubscription(String status, String travelerId, LocalDate endDate, String travelStatus) {
-        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "USER"))
+        when(travelServiceClient.getSubscription(SUBSCRIPTION_ID, USER_ID, "TRAVELER"))
                 .thenReturn(subscription(status, travelerId));
         when(travelServiceClient.getTravel(TRAVEL_ID))
                 .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", endDate.minusDays(2), endDate,
