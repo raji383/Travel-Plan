@@ -35,12 +35,12 @@ class PayPalProcessorTest {
                 new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
                 new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
                         "https://travel.test"));
-        var command = new OrderCommand(java.util.UUID.randomUUID(), new BigDecimal("10.00"),
+        var command = new OrderCommand(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), new BigDecimal("10.00"),
                 "USD", "subscription", "idempotency-key", PaymentMethod.CARD);
         when(client.createOrder(command.amount(), command.currency(), command.paymentId().toString(),
                 command.description(), command.idempotencyKey(), command.method(),
-                "https://travel.test/checkout/return?paymentId=" + command.paymentId(),
-                "https://travel.test/checkout/cancel?paymentId=" + command.paymentId()))
+                "https://travel.test/checkout/return?paymentId=" + command.paymentId() + "&travelId=" + command.travelId(),
+                "https://travel.test/checkout/cancel?paymentId=" + command.paymentId() + "&travelId=" + command.travelId()))
                 .thenReturn(new PayPalCreateOrderResponse("order-1", "CREATED", List.of()));
         when(client.captureOrder("order-1", command.idempotencyKey())).thenReturn(capture("COMPLETED"));
         when(client.refundCapture("capture-1", new BigDecimal("10.00"), "USD", "refund-key"))

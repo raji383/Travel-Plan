@@ -153,6 +153,7 @@ public class PaymentService {
         try {
             ProviderOrder order = processor.createOrder(new OrderCommand(
                     saved.getId(),
+                    saved.getTravelId(),
                     saved.getAmount(),
                     saved.getCurrency(),
                     "Travel Plan subscription",

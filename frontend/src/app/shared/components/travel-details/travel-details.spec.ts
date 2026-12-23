@@ -9,6 +9,9 @@ import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
+import { CheckoutPaymentService } from '../../../core/services/checkout-payment.service';
+import { CheckoutRedirectService } from '../../../core/services/checkout-redirect.service';
+import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
 import { TravelDetailResponse, TravelStatus } from '../../models/travel';
 import { TransportType } from '../../models/transportation';
 import { TravelDetails } from './travel-details';
@@ -28,7 +31,9 @@ describe('TravelDetails', () => {
   const activityService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const mediaService = { create: vi.fn(), delete: vi.fn() };
   const authService = { getMe: vi.fn() };
-  const subscriptionService = { subscribeToTravel: vi.fn() };
+  const subscriptionService = { subscribeToTravel: vi.fn(), listMine: vi.fn() };
+  const checkoutPaymentService = { create: vi.fn() };
+  const checkoutRedirectService = { go: vi.fn() };
   const travel: TravelDetailResponse = {
     id: 'travel-1',
     title: 'Atlas Escape',
@@ -109,6 +114,7 @@ describe('TravelDetails', () => {
       phone: null,
       enabled: true,
     }));
+    subscriptionService.listMine.mockReset().mockReturnValue(of([]));
     subscriptionService.subscribeToTravel.mockReset().mockReturnValue(of({
       id: 'submission-1',
       travelId: travel.id,
@@ -122,6 +128,14 @@ describe('TravelDetails', () => {
       confirmedAt: null,
       cancelledAt: null,
     }));
+    checkoutPaymentService.create.mockReset().mockReturnValue(of({
+      id: 'payment-1', subscriptionId: 'submission-1', provider: PaymentProvider.PAYPAL,
+      method: CheckoutPaymentMethod.CARD, status: 'CREATED', amount: travel.finalPrice,
+      currency: travel.currency, providerOrderId: 'order-1', failureReason: null,
+      createdAt: '2026-07-01T12:00:00Z', completedAt: null,
+      approveUrl: 'https://paypal.test/checkoutnow?token=order-1',
+    }));
+    checkoutRedirectService.go.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [TravelDetails],
@@ -135,6 +149,8 @@ describe('TravelDetails', () => {
         { provide: MediaService, useValue: mediaService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
+        { provide: CheckoutPaymentService, useValue: checkoutPaymentService },
+        { provide: CheckoutRedirectService, useValue: checkoutRedirectService },
       ],
     }).compileComponents();
 
@@ -150,7 +166,7 @@ describe('TravelDetails', () => {
     expect(component).toBeTruthy();
   });
 
-  it('lets a traveler submit for a published travel and links to the profile', () => {
+  it('reserves a place and shows the payment choices with a 15 minute hold', () => {
     fixture.componentRef.setInput('canEdit', false);
     fixture.detectChanges();
 
@@ -159,8 +175,71 @@ describe('TravelDetails', () => {
     fixture.detectChanges();
 
     expect(subscriptionService.subscribeToTravel).toHaveBeenCalledWith(travel.id);
-    expect(component['subscriptionMessage']()).toContain('Your place is held');
-    expect(fixture.nativeElement.textContent).toContain('View your submissions');
+    expect(component['subscriptionMessage']()).toContain('held for 15 minutes');
+    expect(component['pendingSubscription']()?.id).toBe('submission-1');
+    expect(fixture.nativeElement.textContent).toContain('Complete payment within 15 minutes');
+    expect(fixture.nativeElement.textContent).toContain('Credit or debit card');
+  });
+
+  it('shows an existing pending hold and does not offer another reservation', () => {
+    subscriptionService.listMine.mockReturnValue(of([{
+      id: 'existing-submission', travelId: 'test-travel-id', travelTitle: travel.title,
+      travelerId: 'traveler-1', status: 'PENDING_PAYMENT', amount: travel.finalPrice,
+      currency: travel.currency, expiresAt: '2026-07-01T12:15:00Z',
+      createdAt: '2026-07-01T12:00:00Z', confirmedAt: null, cancelledAt: null,
+    }]));
+    fixture.componentRef.setInput('canEdit', false);
+    component['loadExistingSubscription']('test-travel-id');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Your place is reserved');
+    expect(fixture.nativeElement.textContent).toContain('Complete payment within 15 minutes');
+    expect(fixture.nativeElement.textContent).not.toContain('Reserve your place');
+  });
+
+  it('shows confirmed booking status instead of the subscribe button or payment choices', () => {
+    subscriptionService.listMine.mockReturnValue(of([{
+      id: 'confirmed-submission', travelId: 'test-travel-id', travelTitle: travel.title,
+      travelerId: 'traveler-1', status: 'CONFIRMED', amount: travel.finalPrice,
+      currency: travel.currency, expiresAt: null, createdAt: '2026-07-01T12:00:00Z',
+      confirmedAt: '2026-07-01T12:05:00Z', cancelledAt: null,
+    }]));
+    fixture.componentRef.setInput('canEdit', false);
+    component['loadExistingSubscription']('test-travel-id');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('You’re booked on this travel');
+    expect(fixture.nativeElement.textContent).not.toContain('Reserve your place');
+    expect(fixture.nativeElement.textContent).not.toContain('Credit or debit card');
+  });
+
+  it('immediately redirects to PayPal after the traveler chooses card checkout', () => {
+    fixture.componentRef.setInput('canEdit', false);
+    fixture.detectChanges();
+    component['subscribeToTravel']();
+
+    component['startPayment'](CheckoutPaymentMethod.CARD);
+
+    expect(checkoutPaymentService.create).toHaveBeenCalledWith({
+      subscriptionId: 'submission-1',
+      method: CheckoutPaymentMethod.CARD,
+      provider: PaymentProvider.PAYPAL,
+    });
+    expect(checkoutRedirectService.go).toHaveBeenCalledWith('https://paypal.test/checkoutnow?token=order-1');
+  });
+
+  it('keeps payment available and shows provider errors when checkout creation fails', () => {
+    checkoutPaymentService.create.mockReturnValue(throwError(() => ({
+      status: 503,
+      error: { message: 'PayPal is temporarily unavailable' },
+    })));
+    fixture.componentRef.setInput('canEdit', false);
+    fixture.detectChanges();
+    component['subscribeToTravel']();
+    component['startPayment'](CheckoutPaymentMethod.PAYPAL);
+
+    expect(component['paymentBusy']()).toBe(false);
+    expect(component['paymentError']()).toBe('PayPal is temporarily unavailable');
   });
 
   it('shows a clear message when the travel rejects a duplicate submission', () => {

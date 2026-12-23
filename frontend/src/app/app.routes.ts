@@ -14,6 +14,7 @@ import { PopularDestinations } from './shared/components/popular-destinations/po
 import { Register } from './features/register/register';
 import { RoleRequests } from './features/dashboard/role-requests';
 import { Profile } from './features/profile/profile';
+import { CheckoutResult } from './features/payment/checkout-result';
 
 export const routes: Routes = [
   // Public routes
@@ -41,6 +42,15 @@ export const routes: Routes = [
       {
         path: 'profile',
         component: Profile,
+      },
+      {
+        path: 'checkout/return',
+        component: CheckoutResult,
+      },
+      {
+        path: 'checkout/cancel',
+        component: CheckoutResult,
+        data: { checkoutCancelled: true },
       },
 
       // Regular user travel details

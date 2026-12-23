@@ -23,7 +23,7 @@ describe('Payment', () => {
 
   const gateway: PaymentGateway = {
     id: 'gateway-id',
-    provider: PaymentProvider.STRIPE,
+    provider: PaymentProvider.PAYPAL,
     displayName: 'Stripe',
     environment: PaymentEnvironment.SANDBOX,
     enabled: true,
@@ -98,7 +98,7 @@ describe('Payment', () => {
     expect(component.editingGatewayId()).toBeNull();
     expect(component.formError()).toBe('');
     expect(component.gatewayForm.getRawValue()).toEqual({
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.CARD,
       displayName: '',
       environment: PaymentEnvironment.SANDBOX,
       enabled: false,
@@ -153,7 +153,7 @@ describe('Payment', () => {
   it('creates a gateway with a trimmed name and closes the form on success', () => {
     component.openCreateForm();
     component.gatewayForm.setValue({
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.PAYPAL,
       displayName: '  New Stripe  ',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
@@ -162,7 +162,7 @@ describe('Payment', () => {
     component.submitForm();
 
     expect(paymentService.createGateway).toHaveBeenCalledWith({
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.PAYPAL,
       displayName: 'New Stripe',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
@@ -195,7 +195,7 @@ describe('Payment', () => {
     component.submitForm();
 
     expect(paymentService.updateGateway).toHaveBeenCalledWith(gateway.id, {
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.PAYPAL,
       displayName: 'Updated Stripe',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,

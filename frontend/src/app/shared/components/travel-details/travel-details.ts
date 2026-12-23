@@ -16,11 +16,15 @@ import { TransportationService } from '../../../core/services/transportation-ser
 import { AccommodationService } from '../../../core/services/accommodation-service';
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
+import { CheckoutPaymentService } from '../../../core/services/checkout-payment.service';
+import { CheckoutRedirectService } from '../../../core/services/checkout-redirect.service';
+import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
+import { TravelSubscription } from '../../models/subscription';
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
@@ -65,7 +69,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, RouterLink],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -84,6 +88,8 @@ export class TravelDetails {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly checkoutPaymentService = inject(CheckoutPaymentService);
+  private readonly checkoutRedirect = inject(CheckoutRedirectService);
 
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
   readonly travelId = input.required<string>();
@@ -102,6 +108,10 @@ export class TravelDetails {
   protected readonly subscribeBusy = signal(false);
   protected readonly subscriptionError = signal('');
   protected readonly subscriptionMessage = signal('');
+  protected readonly pendingSubscription = signal<TravelSubscription | null>(null);
+  protected readonly subscriptionStatusLoaded = signal(false);
+  protected readonly paymentBusy = signal(false);
+  protected readonly paymentError = signal('');
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -118,6 +128,7 @@ export class TravelDetails {
   protected readonly deleteSaving = signal(false);
   protected readonly transportTypes = Object.values(TransportType);
   protected readonly travelStatuses = Object.values(TravelStatus);
+  protected readonly checkoutPaymentMethods = CheckoutPaymentMethod;
 
   protected readonly travelForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -225,7 +236,15 @@ export class TravelDetails {
 
   constructor() {
     this.authService.getMe().subscribe({
-      next: (user) => this.userRole.set(user.role),
+      next: (user) => {
+        this.userRole.set(user.role);
+        if (['TRAVELER', 'TRAVEL_MANAGER'].includes(user.role)) {
+          const travel = this.travel();
+          if (travel) this.loadExistingSubscription(travel.id);
+        } else {
+          this.subscriptionStatusLoaded.set(true);
+        }
+      },
       error: () => this.subscriptionError.set('We could not verify your account. Refresh and try again.'),
     });
 
@@ -248,7 +267,30 @@ export class TravelDetails {
       .subscribe((res) => {
         this.loading.set(false);
         this.travel.set(res);
+        if (res && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole())) {
+          this.loadExistingSubscription(res.id);
+        }
       });
+  }
+
+  private loadExistingSubscription(travelId: string): void {
+    this.subscriptionStatusLoaded.set(false);
+    this.subscriptionService.listMine().subscribe({
+      next: (subscriptions) => {
+        const active = subscriptions
+          .filter((subscription) => subscription.travelId === travelId
+            && ['PENDING_PAYMENT', 'CONFIRMED'].includes(subscription.status))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+        this.pendingSubscription.set(active);
+        if (active?.status === 'PENDING_PAYMENT') {
+          this.subscriptionMessage.set('Your place is held for 15 minutes.');
+        }
+        this.subscriptionStatusLoaded.set(true);
+      },
+      error: () => {
+        this.subscriptionStatusLoaded.set(true);
+      },
+    });
   }
 
   /* ----------------------------- actions ----------------------------- */
@@ -260,21 +302,62 @@ export class TravelDetails {
     this.subscriptionError.set('');
     this.subscriptionMessage.set('');
     this.subscriptionService.subscribeToTravel(travel.id).subscribe({
-      next: () => {
+      next: (subscription) => {
         this.subscribeBusy.set(false);
-        this.subscriptionMessage.set(
-          'Your place is held. Check your profile to view this submission and its payment status.',
-        );
+        this.pendingSubscription.set(subscription);
+        this.subscriptionMessage.set('Your place is held for 15 minutes.');
       },
       error: (error: HttpErrorResponse) => {
         this.subscribeBusy.set(false);
-        this.subscriptionError.set(
+        const backendMessage = error.error && typeof error.error.message === 'string'
+          ? error.error.message.trim()
+          : '';
+        this.subscriptionError.set(backendMessage || (
           error.status === 409
             ? 'You already have an active submission, or this travel is full.'
             : error.status === 400
               ? 'This travel is not currently open for submissions.'
-              : 'We could not submit your request. Please try again.',
-        );
+              : error.status === 0
+                ? 'Travel service is unreachable. Check your connection and try again.'
+                : 'We could not submit your request. Please try again.'
+        ));
+      },
+    });
+  }
+
+  protected startPayment(method: CheckoutPaymentMethod): void {
+    const subscription = this.pendingSubscription();
+    if (!subscription || this.paymentBusy()) return;
+
+    this.paymentBusy.set(true);
+    this.paymentError.set('');
+    this.checkoutPaymentService.create({
+      subscriptionId: subscription.id,
+      method,
+      provider: PaymentProvider.PAYPAL,
+    }).subscribe({
+      next: (payment) => {
+        if (!payment.approveUrl) {
+          this.paymentError.set('PayPal did not return a checkout link. Please choose a payment method and try again.');
+          this.paymentBusy.set(false);
+          return;
+        }
+        this.checkoutRedirect.go(payment.approveUrl);
+      },
+      error: (error: HttpErrorResponse) => {
+        const backendMessage = error.error && typeof error.error.message === 'string'
+          ? error.error.message.trim()
+          : '';
+        this.paymentError.set(backendMessage || (
+          error.status === 0
+            ? 'Payment service is unreachable. Check your connection and try again.'
+            : error.status === 401 || error.status === 403
+              ? 'Your session may have expired. Sign in and try again.'
+              : error.status >= 500
+                ? 'The payment service is temporarily unavailable. Please try again.'
+                : 'We could not start checkout. Please try again.'
+        ));
+        this.paymentBusy.set(false);
       },
     });
   }

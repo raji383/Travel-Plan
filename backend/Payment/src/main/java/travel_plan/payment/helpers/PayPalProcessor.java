@@ -37,8 +37,10 @@ public class PayPalProcessor implements PaymentProcessor {
     @Override
     public ProviderOrder createOrder(OrderCommand command) {
         String front = paymentProperties.frontendBaseUrl();
-        String returnUrl = front + "/checkout/return?paymentId=" + command.paymentId();
-        String cancelUrl = front + "/checkout/cancel?paymentId=" + command.paymentId();
+        String returnUrl = front + "/checkout/return?paymentId=" + command.paymentId()
+                + "&travelId=" + command.travelId();
+        String cancelUrl = front + "/checkout/cancel?paymentId=" + command.paymentId()
+                + "&travelId=" + command.travelId();
         var order = client.createOrder(command.amount(), command.currency(), command.paymentId().toString(),
                 command.description(), command.idempotencyKey(), command.method(), returnUrl, cancelUrl);
         return new ProviderOrder(order.id());
