@@ -16,11 +16,14 @@ import { TransportationService } from '../../../core/services/transportation-ser
 import { AccommodationService } from '../../../core/services/accommodation-service';
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
+import { FeedbackService } from '../../../core/services/feedback.service';
 import { Router, RouterLink } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
+import { Feedback, CreateFeedbackRequest, FeedbackRating } from '../../models/feedback';
+import { TravelSubscription } from '../../models/subscription';
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
@@ -81,6 +84,7 @@ export class TravelDetails {
   private readonly accommodationService = inject(AccommodationService);
   private readonly activityService = inject(ActivityService);
   private readonly mediaService = inject(MediaService);
+  private readonly feedbackService = inject(FeedbackService);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly subscriptionService = inject(SubscriptionService);
@@ -102,6 +106,16 @@ export class TravelDetails {
   protected readonly subscribeBusy = signal(false);
   protected readonly subscriptionError = signal('');
   protected readonly subscriptionMessage = signal('');
+
+  /* ----------------------------- feedback state ----------------------------- */
+  protected readonly feedbackBusy = signal(false);
+  protected readonly feedbackError = signal('');
+  protected readonly feedbackMessage = signal('');
+  protected readonly myFeedback = signal<Feedback | null>(null);
+  protected readonly travelFeedback = signal<Feedback[]>([]);
+  protected readonly feedbackLoading = signal(false);
+  protected readonly ratingSelected = signal<FeedbackRating | null>(null);
+  protected readonly feedbackComment = new FormControl('', { nonNullable: true });
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -175,6 +189,34 @@ export class TravelDetails {
     && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
   );
 
+  /** Whether the signed-in traveler can submit feedback for this travel. */
+  protected readonly canGiveFeedback = computed(() => {
+    const t = this.travel();
+    if (!t || this.canEdit()) return false;
+    if (this.userRole() !== 'TRAVELER') return false;
+    if (t.status === TravelStatus.CANCELLED) return false;
+    if (this.myFeedback()) return false;
+    // Travel must have ended before today
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const endDate = new Date(t.endDate);
+    endDate.setHours(0, 0, 0, 0);
+    if (endDate >= today) return false;
+    // Must have a confirmed subscription
+    return this.subscriptions().some(
+      (s) => s.travelId === t.id && s.status === 'CONFIRMED',
+    );
+  });
+
+  /** Feedback form visibility toggle (traveler only). */
+  protected readonly showFeedbackForm = signal(false);
+
+  /** The traveler's own subscriptions, loaded for eligibility checks. */
+  protected readonly subscriptions = signal<TravelSubscription[]>([]);
+
+  /** Star rating UI values. */
+  protected readonly ratingStars: FeedbackRating[] = [1, 2, 3, 4, 5];
+
   protected readonly destinations = computed<DestinationResponse[]>(() =>
     [...(this.travel()?.destinations ?? [])].sort((a, b) => a.position - b.position),
   );
@@ -229,11 +271,19 @@ export class TravelDetails {
       error: () => this.subscriptionError.set('We could not verify your account. Refresh and try again.'),
     });
 
+    // Load the signed-in user's subscriptions for feedback eligibility checks.
+    this.subscriptionService.listMine().subscribe({
+      next: (subs) => this.subscriptions.set(subs),
+      error: () => this.subscriptions.set([]),
+    });
+
     toObservable(computed(() => ({ id: this.travelId(), tick: this.refreshTick() })))
       .pipe(
         tap(() => {
           this.loading.set(true);
           this.error.set('none');
+          this.feedbackLoading.set(true);
+          this.feedbackError.set('');
         }),
         switchMap(({ id }) =>
           this.travelService.getTravelById(id).pipe(
@@ -248,10 +298,124 @@ export class TravelDetails {
       .subscribe((res) => {
         this.loading.set(false);
         this.travel.set(res);
+        if (res) {
+          this.loadMyFeedback(res.id);
+          if (this.canEdit()) {
+            this.loadTravelFeedback(res.id);
+          }
+        }
+        this.feedbackLoading.set(false);
       });
   }
 
-  /* ----------------------------- actions ----------------------------- */
+  /* ----------------------------- feedback actions ----------------------------- */
+  private loadMyFeedback(travelId: string): void {
+    if (!this.canGiveFeedback()) return;
+    this.feedbackService.getMyFeedback().subscribe({
+      next: (feedback) => {
+        const own = feedback.find((f) => f.travelId === travelId);
+        this.myFeedback.set(own ?? null);
+      },
+      error: () => this.myFeedback.set(null),
+    });
+  }
+
+  private loadTravelFeedback(travelId: string): void {
+    this.feedbackService.getTravelFeedback(travelId).subscribe({
+      next: (feedback) => this.travelFeedback.set(feedback),
+      error: () => this.travelFeedback.set([]),
+    });
+  }
+
+  protected selectRating(rating: FeedbackRating): void {
+    if (this.feedbackBusy()) return;
+    this.ratingSelected.set(rating);
+    this.feedbackError.set('');
+  }
+
+  protected isRatingSelected(rating: FeedbackRating): boolean {
+    return this.ratingSelected() === rating;
+  }
+
+  protected onFeedbackInput(event: Event): void {
+    const target = event.target as HTMLTextAreaElement | null;
+    if (target) {
+      this.feedbackComment.setValue(target.value);
+    }
+    this.feedbackError.set('');
+  }
+
+  protected submitFeedback(): void {
+    const travel = this.travel();
+    if (!travel || !this.canGiveFeedback() || this.feedbackBusy()) return;
+
+    const rating = this.ratingSelected();
+    const comment = this.feedbackComment.value.trim();
+    if (!rating || !comment) {
+      this.feedbackError.set('Please select a rating and add a comment.');
+      return;
+    }
+
+    // Find the confirmed subscription for this travel.
+    const subscription = this.subscriptions().find(
+      (s) => s.travelId === travel.id && s.status === 'CONFIRMED',
+    );
+    if (!subscription) {
+      this.feedbackError.set('You need a confirmed subscription to submit feedback.');
+      return;
+    }
+
+    this.feedbackBusy.set(true);
+    this.feedbackError.set('');
+    this.feedbackMessage.set('');
+
+    const request: CreateFeedbackRequest = {
+      subscriptionId: subscription.id,
+      rating,
+      comment,
+    };
+
+    this.feedbackService.createFeedback(travel.id, request).subscribe({
+      next: (created) => {
+        this.feedbackBusy.set(false);
+        this.myFeedback.set(created);
+        this.showFeedbackForm.set(false);
+        this.feedbackComment.setValue('');
+        this.ratingSelected.set(null);
+        this.feedbackMessage.set('Thank you for your feedback!');
+        this.refreshTick.update((n) => n + 1);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.feedbackBusy.set(false);
+        if (error.status === 409) {
+          this.feedbackError.set('You have already submitted feedback for this travel.');
+          this.myFeedback.set(null); // will be refreshed on next load
+        } else if (error.status === 400) {
+          this.feedbackError.set('This travel is not open for feedback.');
+        } else if (error.status === 403) {
+          this.feedbackError.set('You are not allowed to submit feedback for this travel.');
+        } else {
+          this.feedbackError.set('We could not submit your feedback. Please try again.');
+        }
+      },
+    });
+  }
+
+  protected cancelFeedbackForm(): void {
+    this.showFeedbackForm.set(false);
+    this.feedbackComment.setValue('');
+    this.ratingSelected.set(null);
+    this.feedbackError.set('');
+  }
+
+  protected toggleFeedbackForm(): void {
+    if (!this.canGiveFeedback()) return;
+    this.showFeedbackForm.update((v) => !v);
+    if (this.showFeedbackForm()) {
+      this.feedbackError.set('');
+      this.feedbackMessage.set('');
+    }
+  }
   protected subscribeToTravel(): void {
     const travel = this.travel();
     if (!travel || !this.canSubscribe() || this.subscribeBusy()) return;

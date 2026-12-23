@@ -157,6 +157,53 @@
           </section>
         }
       </section>
+
+      <!-- ───────────────────────── My Feedback ───────────────────────── -->
+      <section class="feedback-column" aria-labelledby="my-feedback-heading">
+        <div class="section-heading">
+          <h2 id="my-feedback-heading">
+            <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>
+            My Feedback
+          </h2>
+        </div>
+
+        @if (feedbackLoading()) {
+          <p class="status-message" role="status">Loading your feedback…</p>
+        } @else if (feedbackError()) {
+          <div class="error-state" role="alert">
+            <span>{{ feedbackError() }}</span>
+            <button type="button" (click)="loadFeedback()">Try again</button>
+          </div>
+        } @else {
+          @if (feedback().length === 0) {
+            <section class="card empty-feedback">
+              <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>
+              <h3>No feedback yet</h3>
+              <p>Share your thoughts after a completed travel.</p>
+              <a class="btn btn-primary" routerLink="/home">Browse travels</a>
+            </section>
+          } @else {
+            <ul class="feedback-list">
+              @for (fb of feedback(); track fb.id) {
+                <li class="feedback-list-item">
+                  <div class="feedback-item-header">
+                    <a class="feedback-travel-title" [routerLink]="['/travels', fb.travelId]">{{ fb.travelId }}</a>
+                    <span class="feedback-item-date">{{ fb.createdAt | date: 'mediumDate' }}</span>
+                  </div>
+                  <div class="feedback-item-rating">
+                    @for (i of [1, 2, 3, 4, 5]; track i) {
+                      <span class="material-symbols-outlined" [class.filled]="i <= fb.rating" aria-hidden="true">
+                        star
+                      </span>
+                    }
+                  </div>
+                  <p class="feedback-item-comment">{{ fb.comment }}</p>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
     </div>
   }
 </section>

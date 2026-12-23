@@ -1278,6 +1278,210 @@ ul, ol {
   to { background-position: -200% 0; }
 }
 
+/* ----------------------------- feedback ----------------------------- */
+.feedback-card {
+  margin-top: 8px;
+}
+.feedback-card .section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.feedback-card .section-heading h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.feedback-card .section-heading .material-symbols-outlined {
+  color: var(--primary);
+  font-size: 20px;
+}
+.feedback-card .wide {
+  width: 100%;
+}
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rating-picker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.rating-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.rating-picker button[role="radio"] {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 22px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.rating-picker button[role="radio"]:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.rating-picker button[role="radio"][aria-checked="true"] {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.rating-picker button[role="radio"].hovered {
+  color: var(--primary);
+}
+.feedback-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.feedback-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+  resize: vertical;
+  min-height: 82px;
+  padding: 10px 11px;
+}
+.feedback-field textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+.feedback-item {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.feedback-rating {
+  display: flex;
+  gap: 2px;
+  color: #f59e0b;
+}
+.feedback-rating .material-symbols-outlined {
+  font-size: 16px;
+}
+.feedback-rating .filled {
+  color: var(--ok);
+}
+.feedback-date {
+  font-size: 12px;
+  color: var(--muted);
+}
+.feedback-comment {
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.feedback-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.feedback-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f0fdf4;
+  color: var(--ok);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+/* Travel-wide feedback (managers/admins) */
+.feedback-section-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 16px 0 10px;
+  color: var(--ink);
+}
+.feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feedback-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.feedback-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.feedback-traveler {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.feedback-list-date {
+  font-size: 12px;
+  color: var(--muted);
+}
+.feedback-list-rating {
+  display: flex;
+  gap: 2px;
+  color: #f59e0b;
+}
+.feedback-list-rating .material-symbols-outlined {
+  font-size: 16px;
+}
+.feedback-list-rating .filled {
+  color: var(--ok);
+}
+.feedback-list-comment {
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 /* ---------------------------- responsive ---------------------------- */
 @media (max-width: 1080px) {
   .layout {

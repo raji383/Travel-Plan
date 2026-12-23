@@ -73,6 +73,32 @@ app-current-submission { display: block; }
 .status-message, .error-state, .inline-error { padding: 16px 20px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--muted); }
 .error-state, .inline-error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 
+/* My Feedback section */
+.feedback-column { order: 2; }
+.feedback-column .section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.35rem;
+}
+.feedback-column .section-heading .material-symbols-outlined {
+  color: var(--blue);
+  font-size: 1.5rem;
+}
+.empty-feedback { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 20px; text-align: center; border: 2px dashed #c7d5f5; }
+.empty-feedback > .material-symbols-outlined { font-size: 44px; color: var(--blue); }
+.empty-feedback p { color: var(--muted); }
+
+.feedback-list { list-style: none; padding: 0 22px 22px; margin: 0; }
+.feedback-list-item { display: flex; flex-direction: column; gap: 8px; padding: 16px 22px; border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-bottom: 10px; }
+.feedback-item-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.feedback-travel-title { font-weight: 700; font-size: .95rem; color: #16213e; overflow-wrap: anywhere; }
+.feedback-item-date { font-size: .8rem; color: var(--muted); }
+.feedback-item-rating { display: flex; gap: 2px; color: #f59e0b; }
+.feedback-item-rating .material-symbols-outlined { font-size: 1.25rem; }
+.feedback-item-rating .filled { color: var(--blue); }
+.feedback-item-comment { margin: 0; font-size: .9rem; line-height: 1.55; color: #334155; }
+
 @media (max-width: 900px) {
   .profile-grid { grid-template-columns: minmax(0, 1fr); }
   .submission-column { order: -1; }

@@ -7,6 +7,7 @@ import { TransportationService } from '../../../core/services/transportation-ser
 import { AccommodationService } from '../../../core/services/accommodation-service';
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
+import { FeedbackService } from '../../../core/services/feedback.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { TravelDetailResponse, TravelStatus } from '../../models/travel';
@@ -27,6 +28,7 @@ describe('TravelDetails', () => {
   const accommodationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const activityService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const mediaService = { create: vi.fn(), delete: vi.fn() };
+  const feedbackService = { getMyFeedback: vi.fn(), getTravelFeedback: vi.fn(), createFeedback: vi.fn() };
   const authService = { getMe: vi.fn() };
   const subscriptionService = { subscribeToTravel: vi.fn() };
   const travel: TravelDetailResponse = {
@@ -100,6 +102,9 @@ describe('TravelDetails', () => {
     activityService.delete.mockReset().mockReturnValue(of(undefined));
     mediaService.create.mockReset().mockReturnValue(of(travel.images));
     mediaService.delete.mockReset().mockReturnValue(of(travel.images[0]));
+    feedbackService.getMyFeedback.mockReset().mockReturnValue(of([]));
+    feedbackService.getTravelFeedback.mockReset().mockReturnValue(of([]));
+    feedbackService.createFeedback.mockReset().mockReturnValue(of({}));
     authService.getMe.mockReset().mockReturnValue(of({
       id: 'traveler-1',
       username: 'Taylor',
@@ -133,6 +138,7 @@ describe('TravelDetails', () => {
         { provide: AccommodationService, useValue: accommodationService },
         { provide: ActivityService, useValue: activityService },
         { provide: MediaService, useValue: mediaService },
+        { provide: FeedbackService, useValue: feedbackService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
       ],

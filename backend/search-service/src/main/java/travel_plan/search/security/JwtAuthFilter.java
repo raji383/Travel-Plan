@@ -56,7 +56,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String userId = claims.getSubject();
                 List<String> roles = claims.get("roles", List.class);
                 if (roles == null) {
-                    roles = List.of();
+                    Object singleRole = claims.get("role");
+                    roles = singleRole != null ? List.of(singleRole.toString()) : List.of();
                 }
 
                 List<SimpleGrantedAuthority> authorities = roles.stream()
