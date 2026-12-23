@@ -8,6 +8,8 @@ import org.springframework.web.client.RestClientResponseException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import travel_plan.payment.config.PayPalClient;
+import travel_plan.payment.config.PayPalProperties;
+import travel_plan.payment.config.PaymentProperties;
 import travel_plan.payment.dto.paypal.CaptureResult;
 import travel_plan.payment.dto.paypal.CaptureStatus;
 import travel_plan.payment.dto.paypal.OrderCommand;
@@ -22,15 +24,27 @@ import travel_plan.payment.model.enums.PaymentProvider;
 public class PayPalProcessor implements PaymentProcessor {
 
     private final PayPalClient client;
+    private final PayPalProperties payPalProperties;
+    private final PaymentProperties paymentProperties;
 
     @Override
-    public PaymentProvider provider() { return PaymentProvider.PAYPAL; }
+    public PaymentProvider provider() {
+        return PaymentProvider.PAYPAL;
+    }
 
     @Override
     public ProviderOrder createOrder(OrderCommand c) {
+        String front = paymentProperties.frontendBaseUrl();
+        String returnUrl = front + "/checkout/return?paymentId=" + c.paymentId();
+        String cancelUrl = front + "/checkout/cancel?paymentId=" + c.paymentId();
         var res = client.createOrder(c.amount(), c.currency(), c.paymentId().toString(),
-                c.description(), c.idempotencyKey());
+                c.description(), c.idempotencyKey(), returnUrl, cancelUrl);
         return new ProviderOrder(res.id());
+    }
+
+    @Override
+    public String approvalUrl(String orderId) {
+        return payPalProperties.checkoutUrl() + "?token=" + orderId; 
     }
 
     @Override
@@ -48,12 +62,15 @@ public class PayPalProcessor implements PaymentProcessor {
                 default -> CaptureResult.failed("Capture " + capture.status());
             };
         } catch (RestClientResponseException e) {
-            // 422 = declined, order not approved, etc.: a business failure, not an outage
             if (e.getStatusCode().value() == 422) {
-                log.warn("PayPal declined capture of {}: {}", orderId, e.getResponseBodyAsString());
+                String body = e.getResponseBodyAsString();
+                log.warn("PayPal rejected capture of {}: {}", orderId, body);
+                if (body.contains("ORDER_NOT_APPROVED")) {
+                    return CaptureResult.notApproved();
+                }
                 return CaptureResult.failed("Payment declined by PayPal");
             }
-            throw e;  // 5xx / 4xx: unknown outcome, the caller keeps the payment in PROCESSING
+            throw e;
         }
     }
 
@@ -72,9 +89,11 @@ public class PayPalProcessor implements PaymentProcessor {
     }
 
     private PayPalCaptureResponse.Capture firstCapture(PayPalCaptureResponse res) {
-        if (res == null || res.purchaseUnits() == null || res.purchaseUnits().isEmpty()) return null;
+        if (res == null || res.purchaseUnits() == null || res.purchaseUnits().isEmpty())
+            return null;
         var payments = res.purchaseUnits().get(0).payments();
-        if (payments == null || payments.captures() == null || payments.captures().isEmpty()) return null;
+        if (payments == null || payments.captures() == null || payments.captures().isEmpty())
+            return null;
         return payments.captures().get(0);
     }
 }

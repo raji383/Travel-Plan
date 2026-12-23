@@ -54,6 +54,7 @@ paypal:
   base-url: ${PAYPAL_BASE_URL:https://api-m.sandbox.paypal.com}
   client-id: ${PAYPAL_CLIENT_ID}
   client-secret: ${PAYPAL_CLIENT_SECRET}
+  checkout-url: https://www.sandbox.paypal.com/checkoutnow   # the live one differs
 
 payments:
   environment: ${PAYMENTS_ENVIRONMENT:SANDBOX}

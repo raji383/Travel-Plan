@@ -10,6 +10,7 @@ import travel_plan.payment.model.enums.PaymentProvider;
 
 public interface PaymentProcessor {
     PaymentProvider provider();
+    default String approvalUrl(String providerOrderId) { return null; }
     ProviderOrder createOrder(OrderCommand command);
     CaptureResult capture(String providerOrderId, String idempotencyKey);
     RefundResult refund(String captureId, BigDecimal amount, String currency, String idempotencyKey);

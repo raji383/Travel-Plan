@@ -43,12 +43,11 @@ import travel_plan.payment.repository.PaymentRepository;
 @Slf4j
 public class PaymentService {
 
-    private static final Set<PaymentStatus> ACTIVE =
-            EnumSet.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING, PaymentStatus.SUCCEEDED);
+    private static final Set<PaymentStatus> ACTIVE = EnumSet.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING,
+            PaymentStatus.SUCCEEDED);
 
-    private static final Set<PaymentStatus> RELEASABLE =
-            EnumSet.of(PaymentStatus.CREATED, PaymentStatus.SUCCEEDED,
-                       PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED);
+    private static final Set<PaymentStatus> RELEASABLE = EnumSet.of(PaymentStatus.CREATED, PaymentStatus.SUCCEEDED,
+            PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED);
 
     private static final Map<PaymentProvider, Set<PaymentMethod>> SUPPORTED = Map.of(
             PaymentProvider.PAYPAL, EnumSet.of(PaymentMethod.PAYPAL, PaymentMethod.CARD));
@@ -102,7 +101,8 @@ public class PaymentService {
         }
         PaymentProcessor processor = processors.get(provider);
 
-        // 1. the price and the owner come from the travel-service, never from the browser
+        // 1. the price and the owner come from the travel-service, never from the
+        // browser
         SubscriptionPaymentInfo sub = travelClient.getPaymentInfo(req.subscriptionId());
         if (!sub.travelerId().equals(userId)) {
             throw ApiException.forbidden("This subscription is not yours");
@@ -122,9 +122,9 @@ public class PaymentService {
                 throw ApiException.conflict("A payment is already in progress or completed for this subscription");
             }
             if (existing.getProvider() == provider && existing.getMethod() == req.method()) {
-                return PaymentResponse.from(existing);          // double click: same answer
+                return withApproval(existing);
             }
-            cancelUnpaid(existing);                             // traveler changed method
+            cancelUnpaid(existing); // traveler changed method
         }
 
         // 3. save first, so the unique index stops a concurrent second request
@@ -142,7 +142,7 @@ public class PaymentService {
             saved = tx.execute(s -> paymentRepository.saveAndFlush(draft));
         } catch (DataIntegrityViolationException e) {
             return paymentRepository.findBySubscriptionIdAndStatusIn(sub.subscriptionId(), ACTIVE).stream()
-                    .findFirst().map(PaymentResponse::from)
+                    .findFirst().map(this::withApproval)
                     .orElseThrow(() -> ApiException.conflict("A payment is already in progress"));
         }
 
@@ -150,7 +150,7 @@ public class PaymentService {
         try {
             ProviderOrder order = processor.createOrder(new OrderCommand(saved.getId(), saved.getAmount(),
                     saved.getCurrency(), "Travel Plan subscription", saved.getIdempotencyKey()));
-            return PaymentResponse.from(update(saved.getId(), p -> p.setProviderOrderId(order.orderId())));
+            return withApproval(update(saved.getId(), p -> p.setProviderOrderId(order.orderId())));
         } catch (RuntimeException e) {
             log.error("Could not create {} order for payment {}", provider, saved.getId(), e);
             update(saved.getId(), p -> p.markFailed("Could not create the order"));
@@ -169,7 +169,7 @@ public class PaymentService {
     }
 
     private PaymentResponse doCapture(Payment p) {
-        if (p.getStatus() == PaymentStatus.SUCCEEDED) {      // repeated call: be idempotent
+        if (p.getStatus() == PaymentStatus.SUCCEEDED) { // repeated call: be idempotent
             notifyTravel(p);
             return PaymentResponse.from(p);
         }
@@ -188,22 +188,27 @@ public class PaymentService {
         try {
             result = processors.get(p.getProvider()).capture(p.getProviderOrderId(), p.getIdempotencyKey());
         } catch (RuntimeException e) {
-            // unknown outcome: stay PROCESSING, the reconciliation job will ask again safely
+            // unknown outcome: stay PROCESSING, the reconciliation job will ask again
+            // safely
             log.error("Capture of payment {} could not be completed", id, e);
             throw ApiException.badGateway("We could not reach the payment provider. We are verifying your payment.");
         }
         return applyCaptureResult(p, result);
     }
 
-    // shared by the capture endpoint, the reconciliation job and (later) the webhooks
+    // shared by the capture endpoint, the reconciliation job and (later) the
+    // webhooks
     private PaymentResponse applyCaptureResult(Payment p, CaptureResult r) {
         final UUID id = p.getId();
 
         switch (r.status()) {
             case PENDING:
-                return PaymentResponse.from(p);   // under provider review: webhook or job will finish it
+                return PaymentResponse.from(p); // under provider review: webhook or job will finish it
             case FAILED:
                 return PaymentResponse.from(update(id, x -> x.markFailed(r.failureReason())));
+            case NOT_APPROVED:
+                update(id, Payment::backToCreated);
+                throw ApiException.conflict("The payment is not approved yet. Approve it in PayPal first.");
             default:
                 break;
         }
@@ -214,7 +219,7 @@ public class PaymentService {
             log.error("Amount mismatch on payment {}: expected {} {}, captured {} {}",
                     id, p.getAmount(), p.getCurrency(), r.amount(), r.currency());
             update(id, x -> x.markSucceeded(r.captureId(), clock.instant()));
-            update(id, x -> x.markTravelNotified(clock.instant()));   // never tell Travel
+            update(id, x -> x.markTravelNotified(clock.instant())); // never tell Travel
             PaymentResponse refund = refund(id, "AMOUNT_MISMATCH");
             String message = refund.status() == PaymentStatus.REFUNDED
                     ? "Payment verification failed. You have been refunded."
@@ -232,7 +237,8 @@ public class PaymentService {
     // =====================================================================
 
     void notifyTravel(Payment p) {
-        if (p.getTravelNotifiedAt() != null) return;
+        if (p.getTravelNotifiedAt() != null)
+            return;
         final UUID id = p.getId();
 
         TravelConfirmation confirmation;
@@ -246,7 +252,8 @@ public class PaymentService {
 
         update(id, x -> x.markTravelNotified(clock.instant()));
         if (!confirmation.confirmed()) {
-            // paid too late, or the subscription was cancelled meanwhile: give the money back
+            // paid too late, or the subscription was cancelled meanwhile: give the money
+            // back
             log.warn("Travel refused payment {} ({}): refunding", id, confirmation.reason());
             refund(id, "SUBSCRIPTION_NOT_PENDING");
         }
@@ -256,10 +263,13 @@ public class PaymentService {
     // Refunds and releases (called by the travel-service)
     // =====================================================================
 
-    /** Called when a subscription is cancelled, expired, or its travel is cancelled. */
+    /**
+     * Called when a subscription is cancelled, expired, or its travel is cancelled.
+     */
     public RefundOutcome releaseSubscription(UUID subscriptionId, String reason) {
         List<Payment> payments = paymentRepository.findBySubscriptionIdAndStatusIn(subscriptionId, RELEASABLE);
-        if (payments.isEmpty()) return RefundOutcome.NOTHING_TO_DO;
+        if (payments.isEmpty())
+            return RefundOutcome.NOTHING_TO_DO;
         // a PROCESSING payment is left alone on purpose: when its capture ends,
         // the travel-service refuses it and notifyTravel() refunds it
 
@@ -270,7 +280,8 @@ public class PaymentService {
             } else {
                 PaymentResponse r = refund(p.getId(), reason);
                 outcome = r.status() == PaymentStatus.REFUNDED
-                        ? RefundOutcome.REFUNDED : RefundOutcome.REFUND_RETRY_SCHEDULED;
+                        ? RefundOutcome.REFUNDED
+                        : RefundOutcome.REFUND_RETRY_SCHEDULED;
             }
         }
         return outcome;
@@ -278,11 +289,12 @@ public class PaymentService {
 
     public PaymentResponse refund(UUID paymentId, String reason) {
         Payment p = load(paymentId);
-        if (p.getStatus() == PaymentStatus.REFUNDED) return PaymentResponse.from(p);
+        if (p.getStatus() == PaymentStatus.REFUNDED)
+            return PaymentResponse.from(p);
 
         final UUID id = p.getId();
         p = update(id, Payment::startRefund);
-        String refundKey = p.getIdempotencyKey() + "-refund";   // same key on every retry
+        String refundKey = p.getIdempotencyKey() + "-refund"; // same key on every retry
 
         RefundResult result;
         try {
@@ -321,7 +333,10 @@ public class PaymentService {
                 .forEach(p -> safely("notify", p, () -> notifyTravel(p)));
     }
 
-    /** Captures whose outcome we never learned: ask PayPal again (same idempotency key). */
+    /**
+     * Captures whose outcome we never learned: ask PayPal again (same idempotency
+     * key).
+     */
     public void reconcileProcessing() {
         Instant before = clock.instant().minusSeconds(120);
         paymentRepository.findByStatusInAndUpdatedAtBefore(EnumSet.of(PaymentStatus.PROCESSING), before)
@@ -331,7 +346,7 @@ public class PaymentService {
     public void retryRefunds() {
         Instant before = clock.instant().minusSeconds(60);
         paymentRepository.findByStatusInAndUpdatedAtBefore(
-                        EnumSet.of(PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED), before)
+                EnumSet.of(PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED), before)
                 .forEach(p -> safely("refund retry", p, () -> refund(p.getId(), "RETRY")));
     }
 
@@ -344,7 +359,8 @@ public class PaymentService {
     }
 
     private void assertOwnerOrAdmin(Payment p, String userId, boolean admin) {
-        if (!admin && !p.isOwnedBy(userId)) throw ApiException.forbidden("Not allowed");
+        if (!admin && !p.isOwnedBy(userId))
+            throw ApiException.forbidden("Not allowed");
     }
 
     /** One short transaction: load, change through the entity, save. */
@@ -363,5 +379,15 @@ public class PaymentService {
         } catch (RuntimeException e) {
             log.warn("Job '{}' failed for payment {}: {}", what, p.getId(), e.getMessage());
         }
+
+    }
+
+    private PaymentResponse withApproval(Payment p) {
+        PaymentResponse r = PaymentResponse.from(p);
+        if (p.getStatus() == PaymentStatus.CREATED && p.getProviderOrderId() != null) {
+            String url = processors.get(p.getProvider()).approvalUrl(p.getProviderOrderId());
+            return r.withApproveUrl(url);
+        }
+        return r;
     }
 }

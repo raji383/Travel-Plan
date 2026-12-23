@@ -32,9 +32,11 @@ public class PayPalClient {
     }
 
     public String getAccessToken() {
-        if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt)) return cachedToken;
+        if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt))
+            return cachedToken;
         synchronized (this) {
-            if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt)) return cachedToken;
+            if (cachedToken != null && Instant.now().isBefore(tokenExpiresAt))
+                return cachedToken;
 
             MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
             form.add("grant_type", "client_credentials");
@@ -58,18 +60,26 @@ public class PayPalClient {
     }
 
     public PayPalCreateOrderResponse createOrder(BigDecimal amount, String currency,
-                                                 String reference, String description, String requestId) {
+            String reference, String description, String requestId,String returnUrl, String cancelUrl) {
         Map<String, Object> body = Map.of(
                 "intent", "CAPTURE",
                 "purchase_units", List.of(Map.of(
                         "reference_id", reference,
                         "custom_id", reference,
                         "description", description,
-                        "amount", Map.of("currency_code", currency, "value", format(amount)))));
+                        "amount", Map.of("currency_code", currency, "value", format(amount)))),
+                "payment_source", Map.of("paypal", Map.of("experience_context", Map.of(
+                        "user_action", "PAY_NOW",
+                        "shipping_preference", "NO_SHIPPING",
+                        "return_url", returnUrl,
+                        "cancel_url", cancelUrl))));
 
         PayPalCreateOrderResponse response = restClient.post()
                 .uri("/v2/checkout/orders")
-                .headers(h -> { h.setBearerAuth(getAccessToken()); h.set("PayPal-Request-Id", requestId); })
+                .headers(h -> {
+                    h.setBearerAuth(getAccessToken());
+                    h.set("PayPal-Request-Id", requestId);
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()
@@ -83,20 +93,26 @@ public class PayPalClient {
     public PayPalCaptureResponse captureOrder(String orderId, String requestId) {
         return restClient.post()
                 .uri("/v2/checkout/orders/{orderId}/capture", orderId)
-                .headers(h -> { h.setBearerAuth(getAccessToken()); h.set("PayPal-Request-Id", requestId); })
+                .headers(h -> {
+                    h.setBearerAuth(getAccessToken());
+                    h.set("PayPal-Request-Id", requestId);
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .body(PayPalCaptureResponse.class);
     }
 
     public PayPalRefundResponse refundCapture(String captureId, BigDecimal amount,
-                                              String currency, String requestId) {
+            String currency, String requestId) {
         Map<String, Object> body = Map.of("amount",
                 Map.of("currency_code", currency, "value", format(amount)));
 
         return restClient.post()
                 .uri("/v2/payments/captures/{id}/refund", captureId)
-                .headers(h -> { h.setBearerAuth(getAccessToken()); h.set("PayPal-Request-Id", requestId); })
+                .headers(h -> {
+                    h.setBearerAuth(getAccessToken());
+                    h.set("PayPal-Request-Id", requestId);
+                })
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()

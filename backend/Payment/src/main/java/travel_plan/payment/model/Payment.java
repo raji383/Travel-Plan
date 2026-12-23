@@ -122,7 +122,6 @@ public class Payment {
     @Version
     private Long version;
 
-    // ---------- state transitions ----------
 
     public static Payment create(UUID subscriptionId, UUID travelId, String travelerId,
             PaymentProvider provider, PaymentMethod method,
@@ -144,10 +143,7 @@ public class Payment {
         status = PaymentStatus.PROCESSING;
     }
 
-    /**
-     * @return false if it was already succeeded with the same capture (duplicate
-     *         webhook/call)
-     */
+
     public boolean markSucceeded(String captureId, Instant now) {
         if (status == PaymentStatus.SUCCEEDED && captureId.equals(providerCaptureId)) {
             return false;
@@ -210,4 +206,10 @@ public class Payment {
         if (!ok)
             throw ApiException.conflict(message);
     }
+
+
+    public void backToCreated() {
+    require(status == PaymentStatus.PROCESSING, "Only a processing payment can go back to created");
+    status = PaymentStatus.CREATED;
+}
 }
