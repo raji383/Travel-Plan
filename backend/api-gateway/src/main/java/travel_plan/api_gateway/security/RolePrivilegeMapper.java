@@ -22,6 +22,7 @@ public class RolePrivilegeMapper {
             Privilege.PAYMENT_CREATE,
             Privilege.PAYMENT_READ,
             Privilege.FEEDBACK_CREATE,
+            Privilege.FEEDBACK_READ,
             Privilege.REPORT_CREATE,
             Privilege.RECOMMENDATION_READ);
 
