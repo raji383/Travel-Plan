@@ -38,7 +38,7 @@ public class SecurityConfig {
                                 res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Access denied")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/feedback/travels/*")
-                        .hasAnyRole("TRAVELER", "TRAVEL_MANAGER", "ADMIN")
+                        .hasRole("TRAVELER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/feedback/travels/*",
                                 "/api/feedback/me")
