@@ -5,6 +5,7 @@ import travel_plan.payment.config.PayPalProperties;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import travel_plan.payment.model.enums.PaymentMethod;
 
 class PayPalClientTest {
 
@@ -34,6 +36,7 @@ class PayPalClientTest {
         server.expect(requestTo("https://paypal.test/v2/checkout/orders"))
                 .andExpect(header("Authorization", "Bearer access-token"))
                 .andExpect(header("PayPal-Request-Id", "order-key"))
+                .andExpect(jsonPath("$.payment_source.paypal.experience_context.landing_page").value("LOGIN"))
                 .andRespond(withSuccess("""
                         {"id":"order-1","status":"CREATED","links":[]}
                         """, MediaType.APPLICATION_JSON));
@@ -49,7 +52,7 @@ class PayPalClientTest {
                         """, MediaType.APPLICATION_JSON));
 
         var order = client.createOrder(new BigDecimal("10.00"), "USD", "payment-1",
-                "Travel Plan subscription", "order-key",
+                "Travel Plan subscription", "order-key", PaymentMethod.PAYPAL,
                 "https://travel.test/checkout/return", "https://travel.test/checkout/cancel");
         var capture = client.captureOrder(order.id(), "capture-key");
         var refund = client.refundCapture("capture-1", new BigDecimal("10.00"), "USD", "refund-key");
@@ -58,6 +61,32 @@ class PayPalClientTest {
         assertThat(order.id()).isEqualTo("order-1");
         assertThat(capture.purchaseUnits().get(0).payments().captures().get(0).id()).isEqualTo("capture-1");
         assertThat(refund.id()).isEqualTo("refund-1");
+        server.verify();
+    }
+
+    @Test
+    void createsCardOrderWithGuestBillingCheckout() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://paypal.test");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        PayPalClient client = new PayPalClient(builder.build(),
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"));
+
+        server.expect(requestTo("https://paypal.test/v1/oauth2/token"))
+                .andRespond(withSuccess("""
+                        {"access_token":"access-token","expires_in":3600}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://paypal.test/v2/checkout/orders"))
+                .andExpect(jsonPath("$.payment_source.paypal.experience_context.landing_page").value("BILLING"))
+                .andExpect(jsonPath("$.payment_source.paypal.experience_context.user_action").value("PAY_NOW"))
+                .andRespond(withSuccess("""
+                        {"id":"card-order","status":"CREATED","links":[]}
+                        """, MediaType.APPLICATION_JSON));
+
+        var order = client.createOrder(new BigDecimal("10.00"), "USD", "payment-card",
+                "Travel Plan subscription", "card-order-key", PaymentMethod.CARD,
+                "https://travel.test/checkout/return", "https://travel.test/checkout/cancel");
+
+        assertThat(order.id()).isEqualTo("card-order");
         server.verify();
     }
 
@@ -92,7 +121,7 @@ class PayPalClientTest {
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client.createOrder(new BigDecimal("10.00"), "USD",
-                "payment-1", "description", "order-key",
+                "payment-1", "description", "order-key", PaymentMethod.PAYPAL,
                 "https://travel.test/checkout/return", "https://travel.test/checkout/cancel"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("invalid order response");

@@ -7,6 +7,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ import travel_plan.payment.dto.paypal.PayPalCaptureResponse;
 import travel_plan.payment.dto.paypal.PayPalCreateOrderResponse;
 import travel_plan.payment.dto.paypal.PayPalRefundResponse;
 import travel_plan.payment.dto.paypal.PayPalTokenResponse;
+import travel_plan.payment.model.enums.PaymentMethod;
 
 @Component
 public class PayPalClient {
@@ -62,7 +64,16 @@ public class PayPalClient {
     }
 
     public PayPalCreateOrderResponse createOrder(BigDecimal amount, String currency,
-            String reference, String description, String requestId,String returnUrl, String cancelUrl) {
+            String reference, String description, String requestId,
+            PaymentMethod method, String returnUrl, String cancelUrl) {
+        Objects.requireNonNull(method, "Payment method is required");
+
+        Map<String, Object> experienceContext = Map.of(
+                "user_action", "PAY_NOW",
+                "shipping_preference", "NO_SHIPPING",
+                "landing_page", landingPageFor(method),
+                "return_url", returnUrl,
+                "cancel_url", cancelUrl);
         Map<String, Object> body = Map.of(
                 "intent", "CAPTURE",
                 "purchase_units", List.of(Map.of(
@@ -70,11 +81,7 @@ public class PayPalClient {
                         "custom_id", reference,
                         "description", description,
                         "amount", Map.of("currency_code", currency, "value", format(amount)))),
-                "payment_source", Map.of("paypal", Map.of("experience_context", Map.of(
-                        "user_action", "PAY_NOW",
-                        "shipping_preference", "NO_SHIPPING",
-                        "return_url", returnUrl,
-                        "cancel_url", cancelUrl))));
+                "payment_source", Map.of("paypal", Map.of("experience_context", experienceContext)));
 
         PayPalCreateOrderResponse response = restClient.post()
                 .uri("/v2/checkout/orders")
@@ -90,6 +97,15 @@ public class PayPalClient {
             throw new IllegalStateException("PayPal returned an invalid order response");
         }
         return response;
+    }
+
+    private static String landingPageFor(PaymentMethod method) {
+        // Orders v2 uses BILLING for guest/card checkout. GUEST_CHECKOUT is not
+        // a valid value for payment_source.paypal.experience_context.
+        return switch (method) {
+            case PAYPAL -> "LOGIN";
+            case CARD -> "BILLING";
+        };
     }
 
     public PayPalCaptureResponse captureOrder(String orderId, String requestId) {

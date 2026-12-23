@@ -96,6 +96,9 @@ public class PaymentService {
         if (!SUPPORTED.getOrDefault(provider, Set.of()).contains(req.method())) {
             throw ApiException.badRequest("Method " + req.method() + " is not supported by " + provider);
         }
+
+
+        
         if (!gatewayRepository.existsByProviderAndEnvironmentAndEnabledTrue(provider, props.environment())) {
             throw ApiException.conflict("This payment method is currently unavailable");
         }
@@ -148,8 +151,13 @@ public class PaymentService {
 
         // 4. create the order at the provider (outside any DB transaction)
         try {
-            ProviderOrder order = processor.createOrder(new OrderCommand(saved.getId(), saved.getAmount(),
-                    saved.getCurrency(), "Travel Plan subscription", saved.getIdempotencyKey()));
+            ProviderOrder order = processor.createOrder(new OrderCommand(
+                    saved.getId(),
+                    saved.getAmount(),
+                    saved.getCurrency(),
+                    "Travel Plan subscription",
+                    saved.getIdempotencyKey(),
+                    saved.getMethod()));
             return withApproval(update(saved.getId(), p -> p.setProviderOrderId(order.orderId())));
         } catch (RuntimeException e) {
             log.error("Could not create {} order for payment {}", provider, saved.getId(), e);

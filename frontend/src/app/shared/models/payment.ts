@@ -1,6 +1,6 @@
 
 export enum PaymentProvider {
-  STRIPE = 'STRIPE',
+  CARD = 'CARD',
   PAYPAL = 'PAYPAL'
 }
 
