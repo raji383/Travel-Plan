@@ -3,7 +3,7 @@ package travel_plan.travel.client;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -33,13 +33,13 @@ public class SearchServiceClient {
         return restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/search/travels")
-                        .queryParamIfPresent("q", q == null || q.isBlank() ? null : q)
-                        .queryParamIfPresent("status", status)
-                        .queryParamIfPresent("startDate", startDate)
-                        .queryParamIfPresent("endDate", endDate)
-                        .queryParamIfPresent("transportType", transportType)
-                        .queryParamIfPresent("minPrice", minPrice)
-                        .queryParamIfPresent("maxPrice", maxPrice)
+                        .queryParamIfPresent("q", Optional.ofNullable(q == null || q.isBlank() ? null : q))
+                        .queryParamIfPresent("status", Optional.ofNullable(status))
+                        .queryParamIfPresent("startDate", Optional.ofNullable(startDate))
+                        .queryParamIfPresent("endDate", Optional.ofNullable(endDate))
+                        .queryParamIfPresent("transportType", Optional.ofNullable(transportType))
+                        .queryParamIfPresent("minPrice", Optional.ofNullable(minPrice))
+                        .queryParamIfPresent("maxPrice", Optional.ofNullable(maxPrice))
                         .queryParam("sort", sort)
                         .queryParam("page", page)
                         .queryParam("size", size)

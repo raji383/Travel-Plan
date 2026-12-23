@@ -65,6 +65,16 @@ spring:
               predicates:
                 - Path=/api/feedback/**
 
+            - id: search-service
+              uri: lb://search-service
+              predicates:
+                - Path=/api/search/**
+
+            - id: search-indexing
+              uri: lb://search-service
+              predicates:
+                - Path=/api/index/**
+
 server:
   port: ${API_GATEWAY_PORT}
   ssl:

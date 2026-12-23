@@ -3,7 +3,7 @@ spring:
     name: search-service
   data:
     elasticsearch:
-      uris: ${SEARCH_ELASTICSEARCH_URIS:http://localhost:9200}
+      uris: ${SPRING_DATA_ELASTICSEARCH_URIS:http://localhost:9200}
 
 server:
   port: 0

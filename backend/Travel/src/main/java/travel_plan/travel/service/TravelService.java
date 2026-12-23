@@ -3,7 +3,9 @@ package travel_plan.travel.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
+import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocument;
@@ -41,6 +44,7 @@ public class TravelService {
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
+    private final DestinationRepository destinationRepository;
     private final TravelGraphService travelGraphService;
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
@@ -64,7 +68,8 @@ public class TravelService {
     public PageResponse<TravelSummaryDto> getTravels(
             String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
             TransportType transportType, int page, int size) {
-        return searchServiceClient.searchTravels(q, status, startDate, endDate, transportType, page, size);
+        return searchServiceClient.searchTravels(q, status, startDate, endDate, transportType,
+                null, null, "date", page, size);
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +105,35 @@ public class TravelService {
     @Transactional(readOnly = true)
     public List<PopularDestinationResponse> getPopularDestinations() {
         return travelGraphService.getPopularDestinations();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TravelSummaryDto> getTravelSummariesByIds(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Travel> travels = travelRepository.findAllById(ids);
+        Map<UUID, Long> destinationCounts = destinationRepository.countByTravelIds(ids).stream()
+                .collect(Collectors.toMap(
+                        DestinationRepository.TravelCount::getTravelId,
+                        DestinationRepository.TravelCount::getTotal));
+        Map<UUID, String> mediaUrls = mediaRepository.findTravelMediaByTravelIds(ids).stream()
+                .collect(Collectors.toMap(
+                        MediaRepository.TravelMedia::getTravelId,
+                        MediaRepository.TravelMedia::getMediaUrl,
+                        (first, ignored) -> first));
+        return travels.stream()
+                .map(travel -> new TravelSummaryDto(
+                        travel.getId(),
+                        travel.getTitle(),
+                        travel.getStartDate(),
+                        travel.getEndDate(),
+                        travel.getBasePrice(),
+                        travel.getDiscountPercent(),
+                        travel.getStatus(),
+                        destinationCounts.getOrDefault(travel.getId(), 0L),
+                        mediaUrls.get(travel.getId())))
+                .toList();
     }
 
     @Transactional

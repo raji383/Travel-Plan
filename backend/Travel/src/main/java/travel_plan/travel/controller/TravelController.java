@@ -75,6 +75,12 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getPopularDestinations());
     }
 
+    @GetMapping("/internal/summaries")
+    public ResponseEntity<List<TravelSummaryDto>> getTravelSummaries(
+            @RequestParam List<UUID> ids) {
+        return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<TravelDetailResponse> getTravelById(@PathVariable UUID id) {
         return ResponseEntity.ok(travelService.getById(id));
