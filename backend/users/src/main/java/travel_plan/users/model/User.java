@@ -36,6 +36,8 @@ public class User {
 
     @Enumerated(EnumType.STRING)
     private Role role;
+    @Column(name = "paypal_email", length = 127)
+    private String paypalEmail;
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enabled = true;

@@ -215,6 +215,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     volumes:
       - ./backend/users:/app
       - maven_repository:/root/.m2
@@ -294,6 +295,10 @@ services:
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       PAYMENTS_ENVIRONMENT: SANDBOX
+      PAYMENTS_COMMISSION_RATE: ${PAYMENTS_COMMISSION_RATE:-0}
+      PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
+      PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
+      PAYPAL_CHECKOUT_URL: https://www.sandbox.paypal.com/checkoutnow
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
     volumes:
       - ./backend/Payment:/app

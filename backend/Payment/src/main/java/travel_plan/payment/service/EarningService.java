@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import travel_plan.payment.model.ManagerEarning;
@@ -29,6 +31,7 @@ public class EarningService {
         repository.save(ManagerEarning.from(p, commissionRate));
     }
 
+    @Transactional
     public void reverse(UUID paymentId) {
         repository.findByPaymentId(paymentId).ifPresent(e -> {
             if (e.getStatus() == EarningStatus.PENDING) {

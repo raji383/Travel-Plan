@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
+import travel_plan.users.dto.response.PaypalEmailResponse;
 import travel_plan.users.dto.response.UserResponse;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.model.Role;
@@ -170,5 +171,17 @@ public class UsersService {
 
     private static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public PaypalEmailResponse getPaypalEmail(UUID id) {
+        User user = findUser(id);
+        return new PaypalEmailResponse(user.getId(), user.getPaypalEmail());
+    }
+
+    public PaypalEmailResponse updatePaypalEmail(UUID id, String paypalEmail) {
+        User user = findUser(id);
+        user.setPaypalEmail(normalizeEmail(paypalEmail));
+        userRepository.save(user);
+        return new PaypalEmailResponse(user.getId(), user.getPaypalEmail());
     }
 }

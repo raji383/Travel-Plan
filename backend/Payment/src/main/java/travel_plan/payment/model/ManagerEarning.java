@@ -16,7 +16,8 @@ import travel_plan.payment.model.enums.EarningStatus;
 @Getter
 @NoArgsConstructor
 public class ManagerEarning {
-    @Id @GeneratedValue(strategy = GenerationType.UUID)
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
     @Column(nullable = false, unique = true)
     private UUID paymentId;
@@ -57,5 +58,27 @@ public class ManagerEarning {
 
     public void reverse() {
         status = EarningStatus.REVERSED;
+    }
+
+    public void markProcessing(String payoutId) {
+        if (status != EarningStatus.PENDING) {
+            throw new IllegalStateException("Only PENDING earnings can be paid out");
+        }
+        this.status = EarningStatus.PROCESSING;
+        this.payoutId = payoutId;
+    }
+
+    public void markPaid() {
+        if (status != EarningStatus.PROCESSING) {
+            throw new IllegalStateException("Only PROCESSING earnings can be marked PAID");
+        }
+        this.status = EarningStatus.PAID;
+    }
+
+    public void releaseToPending() {
+        if (status == EarningStatus.PROCESSING) {
+            this.status = EarningStatus.PENDING;
+            this.payoutId = null;
+        }
     }
 }

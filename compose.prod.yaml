@@ -89,6 +89,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -142,6 +143,10 @@ services:
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       PAYMENTS_ENVIRONMENT: PRODUCTION
+      PAYMENTS_COMMISSION_RATE: ${PAYMENTS_COMMISSION_RATE:-0}
+      PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
+      PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
+      PAYPAL_CHECKOUT_URL: https://www.paypal.com/checkoutnow
     depends_on:
       postgres:
         condition: service_healthy

@@ -17,6 +17,8 @@ import org.springframework.web.client.RestClient;
 
 import travel_plan.payment.dto.paypal.PayPalCaptureResponse;
 import travel_plan.payment.dto.paypal.PayPalCreateOrderResponse;
+import travel_plan.payment.dto.paypal.PayPalCreatePayoutResponse;
+import travel_plan.payment.dto.paypal.PayPalPayoutDetailsResponse;
 import travel_plan.payment.dto.paypal.PayPalRefundResponse;
 import travel_plan.payment.dto.paypal.PayPalTokenResponse;
 import travel_plan.payment.model.enums.PaymentMethod;
@@ -139,5 +141,45 @@ public class PayPalClient {
 
     private static String format(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    public PayPalCreatePayoutResponse createPayout(
+            String senderBatchId, String recipientEmail,
+            BigDecimal amount, String currency, String senderItemId) {
+        Map<String, Object> body = Map.of(
+                "sender_batch_header", Map.of(
+                        "sender_batch_id", senderBatchId,
+                        "recipient_type", "EMAIL",
+                        "email_subject", "Your Travel Plan payout"),
+                "items", List.of(Map.of(
+                        "receiver", recipientEmail,
+                        "sender_item_id", senderItemId,
+                        "note", "Earnings payout for completed travels",
+                        "amount", Map.of("currency", currency, "value", format(amount)))));
+
+        PayPalCreatePayoutResponse response = restClient.post()
+                .uri("/v1/payments/payouts")
+                .headers(h -> {
+                    h.setBearerAuth(getAccessToken());
+                    h.set("PayPal-Request-Id", senderBatchId);
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(PayPalCreatePayoutResponse.class);
+        if (response == null || response.batchHeader() == null
+                || response.batchHeader().payoutBatchId() == null
+                || response.batchHeader().payoutBatchId().isBlank()) {
+            throw new IllegalStateException("PayPal returned an invalid payout response");
+        }
+        return response;
+    }
+
+    public PayPalPayoutDetailsResponse getPayoutBatch(String payoutBatchId) {
+        return restClient.get()
+                .uri("/v1/payments/payouts/{id}", payoutBatchId)
+                .headers(h -> h.setBearerAuth(getAccessToken()))
+                .retrieve()
+                .body(PayPalPayoutDetailsResponse.class);
     }
 }
