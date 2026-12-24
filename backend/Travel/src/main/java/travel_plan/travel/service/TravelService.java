@@ -128,6 +128,14 @@ public class TravelService {
 
     @Transactional(readOnly = true)
     public List<UUID> getTravelIdsByManager(String managerId) {
+        String currentUserId = getCurrentUserId();
+        String currentRole = getCurrentRole();
+        if (!"TRAVEL_MANAGER".equals(currentRole)) {
+            throw ApiException.forbidden("Only travel managers can access manager travels");
+        }
+        if (!currentUserId.equals(managerId)) {
+            throw ApiException.forbidden("You can only access your own travels");
+        }
         return travelRepository.findByCreatedBy(managerId)
                 .stream()
                 .map(Travel::getId)

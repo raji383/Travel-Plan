@@ -43,6 +43,8 @@ public class AuthorizationPolicy {
             PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}/cancel");
     private final PathPattern travelsCollection = PathPatternParser.defaultInstance.parse("/api/travels");
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
+    private final PathPattern managerTravelIds = PathPatternParser.defaultInstance
+            .parse("/api/travels/internal/managers/{managerId}/travels");
     private final PathPattern travelSubscriptions =
             PathPatternParser.defaultInstance.parse("/api/travels/{travelId}/subscriptions");
     private final PathPattern feedbackTravel =
@@ -99,6 +101,7 @@ public class AuthorizationPolicy {
         boolean subscriptionCancelMatch = subscriptionCancel.matches(pathContainer);
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
+        boolean managerTravelIdsMatch = managerTravelIds.matches(pathContainer);
         boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
 
         // Feedback authorization
@@ -194,6 +197,10 @@ public class AuthorizationPolicy {
 
         if (travelSubscriptionsMatch && method == HttpMethod.GET) {
             return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
+        }
+
+        if (managerTravelIdsMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
         }
 
         if (travelsCollectionMatch || travelsSubpathMatch) {

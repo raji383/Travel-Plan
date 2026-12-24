@@ -2,6 +2,7 @@ package travel_plan.feedback.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -80,6 +81,7 @@ class TravelServiceClientTest {
     @Test
     void getManagerTravelIdsReturnsOwnedTravelIds() {
         var managerId = "manager-1";
+        var userId = "manager-user-1";
         var role = "TRAVEL_MANAGER";
         var expected = List.of(UUID.randomUUID(), UUID.randomUUID());
 
@@ -90,15 +92,19 @@ class TravelServiceClientTest {
         when(restClient.get()).thenReturn(requestHeadersUriSpec);
         when(requestHeadersUriSpec.uri("/api/travels/internal/managers/{managerId}/travels", managerId))
                 .thenReturn(requestHeadersSpec);
-        when(requestHeadersSpec.header("X-Authenticated-User-Id", managerId)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Authenticated-User-Id", userId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(ArgumentMatchers.<ParameterizedTypeReference<List<UUID>>>any()))
                 .thenReturn(expected);
 
         var client = new TravelServiceClient(builder);
-        var result = client.getManagerTravelIds(managerId, managerId, role);
+        var result = client.getManagerTravelIds(managerId, userId, role);
 
         assertThat(result).isEqualTo(expected);
+        verify(requestHeadersUriSpec)
+                .uri("/api/travels/internal/managers/{managerId}/travels", managerId);
+        verify(requestHeadersSpec).header("X-Authenticated-User-Id", userId);
+        verify(requestHeadersSpec).header("X-Authenticated-Role", role);
     }
 }

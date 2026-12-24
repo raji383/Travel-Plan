@@ -169,6 +169,18 @@ class AuthorizationPolicyTest {
     }
 
     @Test
+    void mapsManagerTravelIdsToManagerDashboardReadBeforeGenericTravelRule() {
+        assertEquals(
+                Optional.of(Privilege.MANAGER_DASHBOARD_READ),
+                policy.requiredPrivilege(
+                        HttpMethod.GET, "/api/travels/internal/managers/manager-1/travels"));
+        assertEquals(
+                Optional.of(Privilege.TRAVEL_READ),
+                policy.requiredPrivilege(
+                        HttpMethod.GET, "/api/travels/internal/managers/manager-1/other"));
+    }
+
+    @Test
     void mapsNestedTravelEndpointsAndCancellation() {
         assertEquals(
                 Optional.of(Privilege.TRAVEL_READ),

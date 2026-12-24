@@ -259,6 +259,48 @@ class FilterTest {
 	}
 
 	@Test
+	void requiresManagerDashboardReadForManagerTravelIds() {
+		Claims travelerClaims = Jwts.claims()
+				.subject("traveler-123")
+				.add("role", "TRAVELER")
+				.build();
+		MockServerWebExchange travelerRequest = exchange(
+				"/api/travels/internal/managers/traveler-123/travels", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean travelerDownstreamCalled = new AtomicBoolean();
+
+		filter(new StubJwtUtil(travelerClaims))
+				.filter(travelerRequest, chain -> {
+					travelerDownstreamCalled.set(true);
+					return Mono.empty();
+				})
+				.block();
+
+		assertEquals(HttpStatus.FORBIDDEN, travelerRequest.getResponse().getStatusCode());
+		assertFalse(travelerDownstreamCalled.get());
+
+		Claims managerClaims = Jwts.claims()
+				.subject("manager-123")
+				.add("role", "TRAVEL_MANAGER")
+				.build();
+		MockServerWebExchange managerRequest = exchange(
+				"/api/travels/internal/managers/manager-123/travels", HttpMethod.GET, "Bearer valid");
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		filter(new StubJwtUtil(managerClaims))
+				.filter(managerRequest, sanitized -> {
+					forwarded.set(sanitized);
+					return Mono.empty();
+				})
+				.block();
+
+		assertNull(managerRequest.getResponse().getStatusCode());
+		assertEquals("manager-123",
+				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
+		assertEquals("TRAVEL_MANAGER",
+				forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
+	}
+
+	@Test
 	void authorizesTravelerSubscriptionsAndRestrictsTravelSubscriptionListsToManagers() {
 		Claims travelerClaims = Jwts.claims()
 				.subject("traveler-123")

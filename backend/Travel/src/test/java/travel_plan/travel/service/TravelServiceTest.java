@@ -99,6 +99,8 @@ class TravelServiceTest {
 
     @Test
     void getTravelIdsByManagerReturnsOnlyManagerTravels() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "manager-1", null, List.of(new SimpleGrantedAuthority("ROLE_TRAVEL_MANAGER"))));
         UUID firstId = UUID.randomUUID();
         UUID secondId = UUID.randomUUID();
         Travel first = travel(firstId, "First");
