@@ -436,6 +436,9 @@
           }
         </section>
 
+        <!-- Feedback -->
+        <app-travel-feedback [travel]="t" [canEdit]="canEdit()" [userRole]="userRole()" />
+
         <!-- Record -->
         <section class="card record">
           <h2 class="section-title">
@@ -543,120 +546,6 @@
               <a routerLink="/profile">View your submissions</a>
             </p>
           }
-
-          <!-- ───────────────────────── Feedback ───────────────────────── -->
-          <section class="feedback-card card" aria-labelledby="feedback-heading">
-            <div class="section-heading">
-              <h2 id="feedback-heading">
-                <span class="material-symbols-outlined" aria-hidden="true">rate_review</span>
-                Feedback
-              </h2>
-            </div>
-
-            <!-- Traveler's own feedback form -->
-            @if (!canEdit() && canGiveFeedback() && !myFeedback() && !showFeedbackForm()) {
-              <button type="button" class="btn-primary wide" (click)="toggleFeedbackForm()">
-                <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                Leave feedback
-              </button>
-            }
-
-            @if (showFeedbackForm() && !myFeedback()) {
-              <form class="feedback-form" (submit)="submitFeedback()">
-                <div class="rating-picker" role="radiogroup" aria-label="Rating">
-                  <span class="rating-label">Your rating</span>
-                  @for (star of ratingStars; track star) {
-                    <button
-                      type="button"
-                      role="radio"
-                      [attr.aria-checked]="isRatingSelected(star)"
-                      (click)="selectRating(star)"
-                      [class.selected]="isRatingSelected(star)"
-                      [class.hovered]="star <= (ratingSelected() ?? 0)"
-                    >
-                      <span class="material-symbols-outlined" aria-hidden="true">
-                        {{ star <= (ratingSelected() ?? 0) ? 'star' : 'star_border' }}
-                      </span>
-                    </button>
-                  }
-                </div>
-
-                <label class="feedback-field">
-                  <span>Comment</span>
-                  <textarea
-                    rows="3"
-                    placeholder="Share your experience…"
-                    [value]="feedbackComment.value"
-                    (input)="onFeedbackInput($event)"
-                  ></textarea>
-                </label>
-
-                @if (feedbackError()) {
-                  <p class="feedback-error" role="alert">{{ feedbackError() }}</p>
-                }
-                @if (feedbackMessage()) {
-                  <p class="feedback-success" role="status">{{ feedbackMessage() }}</p>
-                }
-
-                <footer class="feedback-actions">
-                  <button type="button" class="btn-secondary" (click)="cancelFeedbackForm()">Cancel</button>
-                  <button
-                    type="submit"
-                    class="btn-primary"
-                    [disabled]="feedbackBusy() || !ratingSelected() || !feedbackComment.value.trim()"
-                  >
-                    {{ feedbackBusy() ? 'Submitting…' : 'Submit feedback' }}
-                  </button>
-                </footer>
-              </form>
-            }
-
-            <!-- Traveler's submitted feedback -->
-            @if (myFeedback(); as fb) {
-              <div class="feedback-item">
-                <div class="feedback-header">
-                  <span class="feedback-rating">
-                    @for (i of [1, 2, 3, 4, 5]; track i) {
-                      <span class="material-symbols-outlined" [class.filled]="i <= fb.rating" aria-hidden="true">
-                        star
-                      </span>
-                    }
-                  </span>
-                  <span class="feedback-date">{{ fb.createdAt | date: 'mediumDate' }}</span>
-                </div>
-                <p class="feedback-comment">{{ fb.comment }}</p>
-              </div>
-            }
-
-            <!-- Travel-wide feedback (managers/admins) -->
-            @if (canEdit() && feedbackLoading() === false) {
-              @if (travelFeedback().length === 0) {
-                <p class="empty-note">No feedback yet for this travel.</p>
-              } @else {
-                <h3 class="feedback-section-title">
-                  {{ travelFeedback().length }} {{ travelFeedback().length === 1 ? 'review' : 'reviews' }}
-                </h3>
-                <ul class="feedback-list">
-                  @for (fb of travelFeedback(); track fb.id) {
-                    <li class="feedback-list-item">
-                      <div class="feedback-list-header">
-                        <span class="feedback-traveler">{{ fb.travelerId }}</span>
-                        <span class="feedback-list-date">{{ fb.createdAt | date: 'mediumDate' }}</span>
-                      </div>
-                      <div class="feedback-list-rating">
-                        @for (i of [1, 2, 3, 4, 5]; track i) {
-                          <span class="material-symbols-outlined" [class.filled]="i <= fb.rating" aria-hidden="true">
-                            star
-                          </span>
-                        }
-                      </div>
-                      <p class="feedback-list-comment">{{ fb.comment }}</p>
-                    </li>
-                  }
-                </ul>
-              }
-            }
-          </section>
         </div>
 
         <!-- Cost breakdown -->

@@ -1,0 +1,105 @@
+@if (canEdit() || canGiveFeedback() || myFeedback() || feedbackMessage()) {
+  <section class="card fb" aria-labelledby="feedback-heading">
+    <header class="fb-head">
+      <div>
+        <h2 id="feedback-heading">{{ canEdit() ? 'Traveller reviews' : 'Your review' }}</h2>
+        <p>{{ canEdit() ? 'What travellers said about this trip' : 'Tell us how your trip went' }}</p>
+      </div>
+      @if (canEdit() && travelFeedback().length) {
+        <div class="fb-score">
+          <strong>{{ averageRating() | number: '1.1-1' }}</strong>
+          <span class="fb-star on" aria-hidden="true">★</span>
+          <small>{{ plural(travelFeedback().length, 'review') }}</small>
+        </div>
+      }
+    </header>
+
+    @if (feedbackMessage()) {
+      <p class="fb-alert ok" role="status">{{ feedbackMessage() }}</p>
+    }
+
+    @if (canGiveFeedback() && !showFeedbackForm()) {
+      <button type="button" class="btn-primary fb-wide" (click)="toggleFeedbackForm()">★ Write a review</button>
+    }
+
+    @if (showFeedbackForm() && !myFeedback()) {
+      <form class="fb-form" (submit)="$event.preventDefault(); submitFeedback()">
+        <div class="fb-rate">
+          <div class="fb-stars" role="radiogroup" aria-label="Rating">
+            @for (star of ratingStars; track star) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-label]="plural(star, 'star')"
+                [attr.aria-checked]="isRatingSelected(star)"
+                [class.on]="star <= (ratingSelected() ?? 0)"
+                (click)="selectRating(star)"
+              >★</button>
+            }
+          </div>
+          <span class="fb-word">{{ ratingWords[ratingSelected() ?? 0] }}</span>
+        </div>
+
+        <label class="fb-field">
+          <span>Your comment</span>
+          <textarea
+            rows="4"
+            placeholder="What did you like? What could be better?"
+            [value]="feedbackComment.value"
+            (input)="onFeedbackInput($event)"
+          ></textarea>
+        </label>
+
+        @if (feedbackError()) {
+          <p class="fb-alert bad" role="alert">{{ feedbackError() }}</p>
+        }
+
+        <footer class="fb-actions">
+          <button type="button" class="btn-secondary" (click)="cancelFeedbackForm()">Cancel</button>
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="feedbackBusy() || !ratingSelected() || !feedbackComment.value.trim()"
+          >
+            {{ feedbackBusy() ? 'Submitting…' : 'Submit review' }}
+          </button>
+        </footer>
+      </form>
+    }
+
+    @if (!canEdit() && myFeedback(); as fb) {
+      <article class="fb-item">
+        <div class="fb-row">
+          <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
+            @for (i of ratingStars; track i) {
+              <span class="fb-star" [class.on]="i <= fb.rating">★</span>
+            }
+          </span>
+          <time>{{ fb.createdAt | date: 'mediumDate' }}</time>
+        </div>
+        <p>{{ fb.comment }}</p>
+      </article>
+    }
+
+    @if (canEdit() && !feedbackLoading()) {
+      <ul class="fb-list">
+        @for (fb of travelFeedback(); track fb.id) {
+          <li class="fb-item">
+            <div class="fb-row">
+              <strong>Traveller {{ fb.travelerId.slice(0, 8) }}</strong>
+              <time>{{ fb.createdAt | date: 'mediumDate' }}</time>
+            </div>
+            <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
+              @for (i of ratingStars; track i) {
+                <span class="fb-star" [class.on]="i <= fb.rating">★</span>
+              }
+            </span>
+            <p>{{ fb.comment }}</p>
+          </li>
+        } @empty {
+          <li class="empty-note">No reviews yet for this travel.</li>
+        }
+      </ul>
+    }
+  </section>
+}

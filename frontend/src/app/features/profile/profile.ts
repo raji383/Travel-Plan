@@ -178,6 +178,13 @@ export class Profile implements OnInit {
     });
   }
 
+  /** Travel title for a feedback entry, resolved from the user's subscriptions. */
+  feedbackTravelTitle(fb: Feedback): string {
+    const subscription = this.subscriptions().find((s) => s.id === fb.subscriptionId)
+      ?? this.subscriptions().find((s) => s.travelId === fb.travelId);
+    return subscription?.travelTitle || fb.travelId;
+  }
+
   statusLabel(status: SubscriptionStatus): string {
     switch (status) {
       case 'PENDING_PAYMENT':

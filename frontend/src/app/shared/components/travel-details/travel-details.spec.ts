@@ -30,7 +30,7 @@ describe('TravelDetails', () => {
   const mediaService = { create: vi.fn(), delete: vi.fn() };
   const feedbackService = { getMyFeedback: vi.fn(), getTravelFeedback: vi.fn(), createFeedback: vi.fn() };
   const authService = { getMe: vi.fn() };
-  const subscriptionService = { subscribeToTravel: vi.fn() };
+  const subscriptionService = { subscribeToTravel: vi.fn(), listMine: vi.fn() };
   const travel: TravelDetailResponse = {
     id: 'travel-1',
     title: 'Atlas Escape',
@@ -114,6 +114,7 @@ describe('TravelDetails', () => {
       phone: null,
       enabled: true,
     }));
+    subscriptionService.listMine.mockReset().mockReturnValue(of([]));
     subscriptionService.subscribeToTravel.mockReset().mockReturnValue(of({
       id: 'submission-1',
       travelId: travel.id,
