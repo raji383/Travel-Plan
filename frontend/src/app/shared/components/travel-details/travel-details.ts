@@ -19,6 +19,7 @@ import { MediaService } from '../../../core/services/media-service';
 import { Router, RouterLink } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { TravelFeedback } from '../travel-feedback/travel-feedback';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 
@@ -65,7 +66,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, RouterLink],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, RouterLink, TravelFeedback],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -88,6 +89,8 @@ export class TravelDetails {
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
   readonly travelId = input.required<string>();
   readonly canEdit = input(false);
+  /** Separate from `canEdit`: allows viewing all reviews without editing the travel. */
+  readonly canViewFeedback = input(false);
   readonly backUrl = input<string | null>(null);
 
   /** Hooks for the next step (edit / add dialogs). */
@@ -102,6 +105,7 @@ export class TravelDetails {
   protected readonly subscribeBusy = signal(false);
   protected readonly subscriptionError = signal('');
   protected readonly subscriptionMessage = signal('');
+
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -251,7 +255,6 @@ export class TravelDetails {
       });
   }
 
-  /* ----------------------------- actions ----------------------------- */
   protected subscribeToTravel(): void {
     const travel = this.travel();
     if (!travel || !this.canSubscribe() || this.subscribeBusy()) return;

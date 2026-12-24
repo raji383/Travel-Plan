@@ -28,7 +28,6 @@ import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -75,13 +74,23 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getPopularDestinations());
     }
 
+    @GetMapping("/internal/summaries")
+    public ResponseEntity<List<TravelSummaryDto>> getTravelSummaries(
+            @RequestParam List<UUID> ids) {
+        return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
+    }
+
+    @GetMapping("/internal/managers/{managerId}/travels")
+    public ResponseEntity<List<UUID>> getManagerTravelIds(@PathVariable String managerId) {
+        return ResponseEntity.ok(travelService.getTravelIdsByManager(managerId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<TravelDetailResponse> getTravelById(@PathVariable UUID id) {
         return ResponseEntity.ok(travelService.getById(id));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<TravelResponse> create(@Valid @RequestBody CreateTravelRequest request,
             Principal principal) {
         TravelResponse created = travelService.create(request, principal.getName());
@@ -90,7 +99,6 @@ public class TravelController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
             Principal principal, @PathVariable String id) {
 
@@ -98,20 +106,17 @@ public class TravelController {
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
         return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
     }
 
     @PatchMapping("/{id}/discount")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
             @RequestBody @Valid UpdateDiscountRequest request) {
         return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
             @RequestBody @Valid ChangeTravelStatusRequest request) {
         travelService.changeStatus(id, principal.getName(), request.status());
@@ -119,7 +124,6 @@ public class TravelController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
         travelService.deleteTravel(id);
         return ResponseEntity.ok().body("Travel deleted successfully");

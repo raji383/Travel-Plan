@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -14,6 +17,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,15 +26,21 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import travel_plan.travel.client.SearchIndexingClient;
+import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.MediaResponse;
+import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
 import travel_plan.travel.model.Accommodation;
@@ -40,9 +51,11 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
+import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
-import travel_plan.travel.search.service.TravelSearchService;
+import travel_plan.travel.search.TravelIndexDocument;
+import travel_plan.travel.search.TravelIndexDocumentMapper;
 
 @ExtendWith(MockitoExtension.class)
 class TravelServiceTest {
@@ -54,13 +67,19 @@ class TravelServiceTest {
     private MediaRepository mediaRepository;
 
     @Mock
-    private ApplicationEventPublisher eventPublisher;
-
-    @Mock
-    private TravelSearchService travelSearchService;
+    private DestinationRepository destinationRepository;
 
     @Mock
     private TravelGraphService travelGraphService;
+
+    @Mock
+    private TravelIndexDocumentMapper travelIndexDocumentMapper;
+
+    @Mock
+    private SearchServiceClient searchServiceClient;
+
+    @Mock
+    private SearchIndexingClient searchIndexingClient;
 
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
@@ -68,30 +87,67 @@ class TravelServiceTest {
     @InjectMocks
     private TravelService travelService;
 
+    @BeforeEach
+    void setUpSecurityContext() {
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                "admin-user", null,
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
-    void getTravelsDelegatesSearchAndPaginationToElasticsearchSearchService() {
-        var page = new travel_plan.travel.dto.response.PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
-        when(travelSearchService.search(null, null, null, null, null, 0, 10)).thenReturn(page);
+    void getTravelIdsByManagerReturnsOnlyManagerTravels() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "manager-1", null, List.of(new SimpleGrantedAuthority("ROLE_TRAVEL_MANAGER"))));
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        Travel first = travel(firstId, "First");
+        Travel second = travel(secondId, "Second");
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(first, second));
+
+        List<UUID> result = travelService.getTravelIdsByManager("manager-1");
+
+        assertThat(result).containsExactly(firstId, secondId);
+        verify(travelRepository).findByCreatedBy("manager-1");
+    }
+
+    @Test
+    void getTravelsDelegatesSearchAndPaginationToSearchService() {
+        var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        when(searchServiceClient.searchTravels(
+                eq(null), eq(null), eq(null), eq(null), eq(null),
+                eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(page);
 
         assertThat(travelService.getTravels(null, null, null, null, null, 0, 10)).isSameAs(page);
-        verify(travelSearchService).search(null, null, null, null, null, 0, 10);
+        verify(searchServiceClient).searchTravels(
+                null, null, null, null, null, null, null, "date", 0, 10);
     }
 
     @Test
     void getTravelsPassesFiltersToSearchService() {
-        when(travelSearchService.search(
-                "coast", TravelStatus.PUBLISHED,
-                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
-                TransportType.FLIGHT, 1, 20))
-                .thenReturn(new travel_plan.travel.dto.response.PageResponse<>(List.of(), 1, 20, 0, 0));
+        when(searchServiceClient.searchTravels(
+                eq("coast"), eq(TravelStatus.PUBLISHED),
+                eq(LocalDate.of(2026, 1, 1)), eq(LocalDate.of(2026, 1, 10)),
+                eq(TransportType.FLIGHT), eq(BigDecimal.valueOf(1)), eq(BigDecimal.valueOf(20)),
+                eq("price-asc"), eq(1), eq(20)))
+                .thenReturn(new PageResponse<>(List.of(), 1, 20, 0, 0));
 
         travelService.getTravels("coast", TravelStatus.PUBLISHED,
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
-                TransportType.FLIGHT, 1, 20);
+                TransportType.FLIGHT, BigDecimal.valueOf(1), BigDecimal.valueOf(20),
+                "price-asc", 1, 20);
 
-        verify(travelSearchService).search("coast", TravelStatus.PUBLISHED,
+        verify(searchServiceClient).searchTravels(
+                "coast", TravelStatus.PUBLISHED,
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10),
-                TransportType.FLIGHT, 1, 20);
+                TransportType.FLIGHT, BigDecimal.valueOf(1), BigDecimal.valueOf(20),
+                "price-asc", 1, 20);
     }
 
     @Test
@@ -134,13 +190,20 @@ class TravelServiceTest {
     }
 
     @Test
-    void createSetsDraftAndCreatorBeforeSaving() {
+    void createSetsDraftAndCreatorAndIndexesTravel() {
         CreateTravelRequest request = new CreateTravelRequest(
                 "  New trip  ", "Description",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 3),
                 BigDecimal.valueOf(250), null);
+        UUID createdId = UUID.randomUUID();
         when(travelRepository.save(any(Travel.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenAnswer(invocation -> {
+                    Travel t = invocation.getArgument(0);
+                    t.setId(createdId);
+                    return t;
+                });
+        when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
+                .thenReturn(new TravelIndexDocument());
 
         var response = travelService.create(request, "admin-1");
 
@@ -151,10 +214,11 @@ class TravelServiceTest {
                         && saved.getDiscountPercent().compareTo(BigDecimal.ZERO) == 0));
         verify(travelGraphService).syncTravel(org.mockito.ArgumentMatchers.argThat(saved ->
                 saved.getTitle().equals("New trip")));
+        verify(searchIndexingClient).indexTravel(eq(createdId), any(TravelIndexDocument.class));
     }
 
     @Test
-    void updateAppliesRequestAndRecordsUpdater() {
+    void updateAppliesRequestAndRecordsUpdaterAndIndexesTravel() {
         UUID travelId = UUID.randomUUID();
         Travel existing = travel(travelId, "Old title");
         UpdateTravelRequest request = new UpdateTravelRequest(
@@ -163,6 +227,8 @@ class TravelServiceTest {
                 BigDecimal.valueOf(300));
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(existing));
         when(travelRepository.save(existing)).thenReturn(existing);
+        when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
+                .thenReturn(new TravelIndexDocument());
 
         var response = travelService.update(travelId.toString(), request, "admin-2");
 
@@ -171,6 +237,7 @@ class TravelServiceTest {
         assertThat(existing.getUpdatedBy()).isEqualTo("admin-2");
         assertThat(response.basePrice()).isEqualByComparingTo("300");
         verify(travelGraphService).syncTravel(existing);
+        verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
     }
 
     @Test
@@ -185,27 +252,32 @@ class TravelServiceTest {
     }
 
     @Test
-    void cancelTravelUpdatesStatusAndRejectsAlreadyCancelledTravel() {
+    void cancelTravelUpdatesStatusAndIndexesTravel() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Trip");
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(travel));
+        when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
+                .thenReturn(new TravelIndexDocument());
 
         assertThat(travelService.cancelTravel(travelId.toString(), "admin"))
                 .isEqualTo("Travel canceled successfully");
         assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
         assertThat(travel.getUpdatedBy()).isEqualTo("admin");
         verify(travelRepository).save(travel);
+        verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
 
         assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
     }
 
     @Test
-    void discountTravelReturnsUpdatedPrices() {
+    void discountTravelReturnsUpdatedPricesAndIndexesTravel() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Trip");
         travel.setDiscountPercent(BigDecimal.ZERO);
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(travel));
         when(travelRepository.save(travel)).thenReturn(travel);
+        when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
+                .thenReturn(new TravelIndexDocument());
 
         var response = travelService.discountTravel(
                 travelId.toString(), "admin", new UpdateDiscountRequest(BigDecimal.valueOf(20)));
@@ -214,6 +286,7 @@ class TravelServiceTest {
         assertThat(response.discountPercent()).isEqualByComparingTo("20");
         assertThat(response.finalPrice()).isEqualByComparingTo("80.00");
         assertThat(travel.getUpdatedBy()).isEqualTo("admin");
+        verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
     }
 
     @Test
@@ -255,11 +328,14 @@ class TravelServiceTest {
         destination.getActivities().add(optional);
         travel.getDestinations().add(destination);
         when(travelRepository.findByIdForUpdate(travelId)).thenReturn(Optional.of(travel));
+        when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
+                .thenReturn(new TravelIndexDocument());
 
         travelService.changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
 
         assertThat(travel.getStatus()).isEqualTo(TravelStatus.PUBLISHED);
         assertThat(travel.getUpdatedBy()).isEqualTo("admin");
+        verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
     }
 
     @Test
@@ -280,7 +356,7 @@ class TravelServiceTest {
     }
 
     @Test
-    void deleteTravelDeletesDraftAndRejectsNonDraftOrMissingTravel() {
+    void deleteTravelDeletesDraftAndRemovesFromIndex() {
         UUID travelId = UUID.randomUUID();
 
         Travel draft = travel(travelId, "Draft");
@@ -293,6 +369,7 @@ class TravelServiceTest {
 
         verify(travelRepository).delete(draft);
         verify(travelGraphService).deleteTravel(travelId);
+        verify(searchIndexingClient).deleteTravelFromIndex(travelId);
 
         draft.setStatus(TravelStatus.PUBLISHED);
 
@@ -303,6 +380,223 @@ class TravelServiceTest {
                 .thenReturn(Optional.empty());
 
         assertNotFound(() -> travelService.deleteTravel(travelId));
+    }
+
+    @Test
+    void archiveEndedTravelsArchivesPublishedTravelsAndIndexesThem() {
+        LocalDate today = LocalDate.of(2026, 1, 10);
+        UUID travelId = UUID.randomUUID();
+        Travel travel = travel(travelId, "Ended");
+        travel.setStatus(TravelStatus.PUBLISHED);
+        TravelIndexDocument document = new TravelIndexDocument();
+        when(travelRepository.findByStatusAndEndDateLessThanEqual(TravelStatus.PUBLISHED, today))
+                .thenReturn(List.of(travel));
+        when(travelRepository.save(travel)).thenReturn(travel);
+        when(travelIndexDocumentMapper.toDocument(travel)).thenReturn(document);
+
+        int archived = travelService.archiveEndedTravels(today);
+
+        assertThat(archived).isEqualTo(1);
+        assertThat(travel.getStatus()).isEqualTo(TravelStatus.ARCHIVED);
+        assertThat(travel.getUpdatedBy()).isEqualTo("system");
+        verify(travelRepository).save(travel);
+        verify(searchIndexingClient).indexTravel(travelId, document);
+    }
+
+    @Test
+    void archiveEndedTravelsReturnsZeroWhenNoneEnded() {
+        LocalDate today = LocalDate.of(2026, 1, 10);
+        when(travelRepository.findByStatusAndEndDateLessThanEqual(TravelStatus.PUBLISHED, today))
+                .thenReturn(List.of());
+
+        assertThat(travelService.archiveEndedTravels(today)).isZero();
+        verify(travelRepository, never()).save(any(Travel.class));
+        verifyNoInteractions(travelIndexDocumentMapper, searchIndexingClient);
+    }
+
+    @Test
+    void getTravelsForManagerUsesOnlyOwnedTravelIds() {
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        Travel first = travel(firstId, "First");
+        Travel second = travel(secondId, "Second");
+        var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 2);
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(first, second));
+        when(searchServiceClient.searchTravelsByIds(
+                eq(List.of(firstId, secondId)), eq("q"), eq(TravelStatus.DRAFT),
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(page);
+
+        assertThat(travelService.getTravels("q", TravelStatus.DRAFT, null, null, null, 0, 10))
+                .isSameAs(page);
+        verify(searchServiceClient).searchTravelsByIds(
+                List.of(firstId, secondId), "q", TravelStatus.DRAFT,
+                null, null, null, null, null, "date", 0, 10);
+    }
+
+    @Test
+    void getTravelsForManagerReturnsEmptyPageWhenNoOwnedTravels() {
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of());
+
+        var result = travelService.getTravels(null, null, null, null, null, 1, 20);
+
+        assertThat(result.content()).isEmpty();
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.size()).isEqualTo(20);
+        assertThat(result.totalElements()).isZero();
+        assertThat(result.totalPages()).isZero();
+        verifyNoInteractions(searchServiceClient);
+    }
+
+    @Test
+    void getTravelsForTravelerDefaultsToPublishedStatus() {
+        authenticate("traveler-1", "TRAVELER");
+        var publishedPage = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        var draftPage = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        when(searchServiceClient.searchTravels(
+                eq(null), eq(TravelStatus.PUBLISHED),
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(publishedPage);
+        when(searchServiceClient.searchTravels(
+                eq(null), eq(TravelStatus.DRAFT),
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(draftPage);
+
+        assertThat(travelService.getTravels(null, null, null, null, null, 0, 10))
+                .isSameAs(publishedPage);
+        assertThat(travelService.getTravels(null, TravelStatus.DRAFT, null, null, null, 0, 10))
+                .isSameAs(draftPage);
+        verify(searchServiceClient).searchTravels(
+                null, TravelStatus.PUBLISHED, null, null, null, null, null, "date", 0, 10);
+        verify(searchServiceClient).searchTravels(
+                null, TravelStatus.DRAFT, null, null, null, null, null, "date", 0, 10);
+    }
+
+    @Test
+    void getSuggestionsDelegatesToSearchService() {
+        var suggestions = List.of(new TravelSuggestionDto(
+                UUID.randomUUID(), "Rabat", TravelSuggestionDto.Type.DESTINATION));
+        when(searchServiceClient.getSuggestions("rab")).thenReturn(suggestions);
+
+        assertThat(travelService.getSuggestions("rab")).isEqualTo(suggestions);
+        verify(searchServiceClient).getSuggestions("rab");
+    }
+
+    @Test
+    void getTravelSummariesByIdsReturnsEmptyForNullOrEmptyIds() {
+        assertThat(travelService.getTravelSummariesByIds(null)).isEmpty();
+        assertThat(travelService.getTravelSummariesByIds(List.of())).isEmpty();
+        verifyNoInteractions(travelRepository, destinationRepository, mediaRepository);
+    }
+
+    @Test
+    void getTravelSummariesByIdsMapsDestinationCountsAndFirstMediaUrl() {
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        Travel first = travel(firstId, "First");
+        first.setStatus(TravelStatus.PUBLISHED);
+        first.setDiscountPercent(BigDecimal.TEN);
+        Travel second = travel(secondId, "Second");
+        List<UUID> ids = List.of(firstId, secondId);
+
+        DestinationRepository.TravelCount count = mock(DestinationRepository.TravelCount.class);
+        when(count.getTravelId()).thenReturn(firstId);
+        when(count.getTotal()).thenReturn(3L);
+        MediaRepository.TravelMedia firstMedia = mock(MediaRepository.TravelMedia.class);
+        when(firstMedia.getTravelId()).thenReturn(firstId);
+        when(firstMedia.getMediaUrl()).thenReturn("first-url");
+        MediaRepository.TravelMedia duplicateMedia = mock(MediaRepository.TravelMedia.class);
+        when(duplicateMedia.getTravelId()).thenReturn(firstId);
+        when(duplicateMedia.getMediaUrl()).thenReturn("second-url");
+
+        when(travelRepository.findAllById(ids)).thenReturn(List.of(first, second));
+        when(destinationRepository.countByTravelIds(ids)).thenReturn(List.of(count));
+        when(mediaRepository.findTravelMediaByTravelIds(ids))
+                .thenReturn(List.of(firstMedia, duplicateMedia));
+
+        List<TravelSummaryDto> summaries = travelService.getTravelSummariesByIds(ids);
+
+        assertThat(summaries).hasSize(2);
+        TravelSummaryDto firstSummary = summaries.get(0);
+        assertThat(firstSummary.id()).isEqualTo(firstId);
+        assertThat(firstSummary.title()).isEqualTo("First");
+        assertThat(firstSummary.startDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(firstSummary.endDate()).isEqualTo(LocalDate.of(2026, 1, 2));
+        assertThat(firstSummary.basePrice()).isEqualByComparingTo("100");
+        assertThat(firstSummary.discountPercent()).isEqualByComparingTo("10");
+        assertThat(firstSummary.status()).isEqualTo(TravelStatus.PUBLISHED);
+        assertThat(firstSummary.destinationCount()).isEqualTo(3L);
+        assertThat(firstSummary.mediaUrl()).isEqualTo("first-url");
+
+        TravelSummaryDto secondSummary = summaries.get(1);
+        assertThat(secondSummary.id()).isEqualTo(secondId);
+        assertThat(secondSummary.destinationCount()).isZero();
+        assertThat(secondSummary.mediaUrl()).isNull();
+    }
+
+    @Test
+    void getByIdEnforcesManagerOwnershipAndTravelerPublishedVisibility() {
+        UUID travelId = UUID.randomUUID();
+        Travel travel = travel(travelId, "Travel");
+        travel.setCreatedBy("manager-1");
+        travel.setStatus(TravelStatus.PUBLISHED);
+        when(travelRepository.findDetailById(travelId)).thenReturn(Optional.of(travel));
+        when(mediaRepository.findByTravelIdOrderByIdAsc(travelId)).thenReturn(List.of());
+
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        assertThat(travelService.getById(travelId)).isNotNull();
+
+        authenticate("manager-2", "TRAVEL_MANAGER");
+        assertForbidden(() -> travelService.getById(travelId));
+
+        authenticate("traveler-1", "TRAVELER");
+        assertThat(travelService.getById(travelId)).isNotNull();
+
+        travel.setStatus(TravelStatus.DRAFT);
+        assertForbidden(() -> travelService.getById(travelId));
+    }
+
+    @Test
+    void managerCanOnlyModifyOwnTravelsAndTravelerCannotModify() {
+        UUID travelId = UUID.randomUUID();
+        Travel own = travel(travelId, "Own");
+        own.setCreatedBy("manager-1");
+        when(travelRepository.findById(travelId)).thenReturn(Optional.of(own));
+        when(travelIndexDocumentMapper.toDocument(own)).thenReturn(new TravelIndexDocument());
+
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        assertThat(travelService.cancelTravel(travelId.toString(), "manager-1"))
+                .isEqualTo("Travel canceled successfully");
+
+        Travel other = travel(travelId, "Other");
+        other.setCreatedBy("manager-2");
+        when(travelRepository.findById(travelId)).thenReturn(Optional.of(other));
+        assertForbidden(() -> travelService.cancelTravel(travelId.toString(), "manager-1"));
+
+        authenticate("traveler-1", "TRAVELER");
+        assertForbidden(() -> travelService.cancelTravel(travelId.toString(), "traveler-1"));
+    }
+
+    @Test
+    void cancelAndDiscountThrowNotFoundWhenTravelDoesNotExist() {
+        UUID travelId = UUID.randomUUID();
+        when(travelRepository.findById(travelId)).thenReturn(Optional.empty());
+
+        assertNotFound(() -> travelService.cancelTravel(travelId.toString(), "admin"));
+        assertNotFound(() -> travelService.discountTravel(
+                travelId.toString(), "admin", new UpdateDiscountRequest(BigDecimal.TEN)));
+    }
+
+    @Test
+    void requestsRequireAuthenticationAndARoleAuthority() {
+        SecurityContextHolder.clearContext();
+        assertUnauthorized(() -> travelService.getTravels(null, null, null, null, null, 0, 10));
+
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "user-1", null, List.of(new SimpleGrantedAuthority("SCOPE_read"))));
+        assertForbidden(() -> travelService.getTravels(null, null, null, null, null, 0, 10));
     }
 
     private static Travel travel(UUID id, String title) {
@@ -327,6 +621,25 @@ class TravelServiceTest {
                 .isInstanceOf(ApiException.class)
                 .extracting("status")
                 .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    private static void assertForbidden(Runnable action) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    private static void assertUnauthorized(Runnable action) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    private static void authenticate(String userId, String role) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                userId, null, List.of(new SimpleGrantedAuthority("ROLE_" + role))));
     }
 
     private static Media media(String url, String publicId) {

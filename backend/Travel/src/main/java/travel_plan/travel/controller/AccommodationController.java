@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,7 +26,6 @@ public class AccommodationController {
     private final AccommodationService accommodationService;
 
     @PostMapping("{destinationId}/accommodations")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<AccommodationResponse> create(@PathVariable UUID destinationId,
             @Valid @RequestBody CreateAccommodationRequest request) {
@@ -36,7 +34,6 @@ public class AccommodationController {
     }
 
     @PutMapping("{id}/accommodations")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<AccommodationResponse> update(@PathVariable UUID id,
             @Valid @RequestBody UpdateAccommodationRequest request) {
@@ -44,7 +41,6 @@ public class AccommodationController {
     }
 
     @DeleteMapping("{id}/accommodations")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
     
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         accommodationService.deleteAccommodation(id);

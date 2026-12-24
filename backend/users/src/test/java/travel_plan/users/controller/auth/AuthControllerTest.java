@@ -32,9 +32,7 @@ import java.util.UUID;
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
 
-        private static final String VALID_REGISTER = """
-                        {"username":"reda","email":"reda@test.com","password":"Passw0rd!","confirmPassword":"Passw0rd!","lastName":"User","phone":"555-0100"}
-                        """;
+      
 
         private static final String VALID_LOGIN = """
                         {"username":"reda","password":"Passw0rd!"}

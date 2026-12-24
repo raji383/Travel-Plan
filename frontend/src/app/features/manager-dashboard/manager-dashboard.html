@@ -1,0 +1,75 @@
+<main class="manager-page">
+  <header class="page-head">
+    <div>
+      <p class="eyebrow">TRAVEL MANAGER</p>
+      <h1>Manager dashboard</h1>
+      <p class="intro">Feedback and ratings for the travels you organize.</p>
+    </div>
+    <a class="btn-secondary" routerLink="/home">Explore travels</a>
+  </header>
+
+  @if (loading()) {
+    <p class="state" role="status">Loading your feedback…</p>
+  } @else if (error()) {
+    <div class="state error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadFeedback()">Try again</button>
+    </div>
+  } @else if (!feedback().length) {
+    <section class="state empty">
+      <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
+      <h2>No feedback yet</h2>
+      <p>Reviews from travellers on your travels will appear here.</p>
+    </section>
+  } @else {
+    <section class="metrics" aria-label="Feedback overview">
+      <article class="metric">
+        <strong>{{ feedback().length }}</strong>
+        <span>Total reviews</span>
+      </article>
+      <article class="metric">
+        <strong>{{ averageRating() | number: '1.1-1' }}</strong>
+        <span>Average rating</span>
+      </article>
+      <article class="metric">
+        <strong>{{ groups().length }}</strong>
+        <span>Travels reviewed</span>
+      </article>
+    </section>
+
+    <div class="travel-groups">
+      @for (group of groups(); track group.travelId) {
+        <section class="travel-card" [attr.aria-labelledby]="'travel-' + group.travelId">
+          <header class="travel-head">
+            <div>
+              <h2 [id]="'travel-' + group.travelId">{{ group.title }}</h2>
+              <span class="rating">
+                <span class="star on" aria-hidden="true">★</span>
+                <strong>{{ group.average | number: '1.1-1' }}</strong>
+                <small>({{ group.reviews.length }} {{ group.reviews.length === 1 ? 'review' : 'reviews' }})</small>
+              </span>
+            </div>
+            <a class="travel-link" [routerLink]="['/manager/travels', group.travelId]">View travel</a>
+          </header>
+
+          <ul class="review-list">
+            @for (item of group.reviews; track item.id) {
+              <li class="review-item">
+                <div class="review-top">
+                  <strong>Traveller {{ shortId(item.travelerId) }}</strong>
+                  <time>{{ item.createdAt | date: 'mediumDate' }}</time>
+                </div>
+                <span class="stars" role="img" [attr.aria-label]="item.rating + ' out of 5 stars'">
+                  @for (star of ratingStars; track star) {
+                    <span class="star" [class.on]="star <= item.rating">★</span>
+                  }
+                </span>
+                <p>{{ item.comment }}</p>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  }
+</main>

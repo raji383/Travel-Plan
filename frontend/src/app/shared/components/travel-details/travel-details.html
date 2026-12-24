@@ -436,6 +436,14 @@
           }
         </section>
 
+        <!-- Feedback -->
+        <app-travel-feedback
+          [travel]="t"
+          [canEdit]="canEdit()"
+          [canViewFeedback]="canViewFeedback()"
+          [userRole]="userRole()"
+        />
+
         <!-- Record -->
         <section class="card record">
           <h2 class="section-title">

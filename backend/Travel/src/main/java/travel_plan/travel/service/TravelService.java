@@ -3,13 +3,17 @@ package travel_plan.travel.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import travel_plan.travel.client.SearchIndexingClient;
+import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
@@ -28,189 +32,330 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
+import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
-import travel_plan.travel.search.event.TravelDeletedEvent;
-import travel_plan.travel.search.event.TravelIndexingEvent;
-import travel_plan.travel.search.service.TravelSearchService;
+import travel_plan.travel.search.TravelIndexDocument;
+import travel_plan.travel.search.TravelIndexDocumentMapper;
 
 @Service
 @RequiredArgsConstructor
 public class TravelService {
-        private final TravelRepository travelRepository;
-        private final TravelMapper travelMapper;
-        private final MediaRepository mediaRepository;
-        private final TravelGraphService travelGraphService;
-        private final ApplicationEventPublisher eventPublisher;
-        private final TravelSearchService travelSearchService;
 
-        @Transactional
-        public int archiveEndedTravels(LocalDate today) {
-                List<Travel> endedTravels = travelRepository.findByStatusAndEndDateLessThanEqual(
-                                TravelStatus.PUBLISHED, today);
-                for (Travel travel : endedTravels) {
-                        travel.setStatus(TravelStatus.ARCHIVED);
-                        travel.setUpdatedBy("system");
-                        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
-                }
-                return endedTravels.size();
+    private final TravelRepository travelRepository;
+    private final TravelMapper travelMapper;
+    private final MediaRepository mediaRepository;
+    private final DestinationRepository destinationRepository;
+    private final TravelGraphService travelGraphService;
+    private final TravelIndexDocumentMapper travelIndexDocumentMapper;
+    private final SearchServiceClient searchServiceClient;
+    private final SearchIndexingClient searchIndexingClient;
+
+    @Transactional
+    public int archiveEndedTravels(LocalDate today) {
+        List<Travel> endedTravels = travelRepository.findByStatusAndEndDateLessThanEqual(
+                TravelStatus.PUBLISHED, today);
+        for (Travel travel : endedTravels) {
+            travel.setStatus(TravelStatus.ARCHIVED);
+            travel.setUpdatedBy("system");
+            Travel savedTravel = travelRepository.save(travel);
+            TravelIndexDocument document = travelIndexDocumentMapper.toDocument(savedTravel);
+            searchIndexingClient.indexTravel(savedTravel.getId(), document);
+        }
+        return endedTravels.size();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TravelSummaryDto> getTravels(
+            String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
+            TransportType transportType, int page, int size) {
+        return getTravels(q, status, startDate, endDate, transportType,
+                null, null, "date", page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TravelSummaryDto> getTravels(
+            String q,
+            TravelStatus status,
+            LocalDate startDate,
+            LocalDate endDate,
+            TransportType transportType,
+            java.math.BigDecimal minPrice,
+            java.math.BigDecimal maxPrice,
+            String sort,
+            int page,
+            int size) {
+        String currentUserId = getCurrentUserId();
+        String currentRole = getCurrentRole();
+
+        // TRAVEL_MANAGER sees only their own travels
+        if ("TRAVEL_MANAGER".equals(currentRole)) {
+            List<Travel> owned = travelRepository.findByCreatedBy(currentUserId);
+            if (owned.isEmpty()) {
+                return new PageResponse<>(List.of(), page, size, 0, 0);
+            }
+            List<UUID> ownedIds = owned.stream().map(Travel::getId).toList();
+            return searchServiceClient.searchTravelsByIds(
+                    ownedIds, q, status, startDate, endDate, transportType,
+                    minPrice, maxPrice, sort, page, size);
         }
 
-        @Transactional(readOnly = true)
-        public PageResponse<TravelSummaryDto> getTravels(
-                        String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
-                        TransportType transportType, int page, int size) {
-                return travelSearchService.search(q, status, startDate, endDate, transportType, page, size);
+        // TRAVELER sees only published travels
+        if ("TRAVELER".equals(currentRole)) {
+            if (status == null) {
+                status = TravelStatus.PUBLISHED;
+            }
         }
 
-        @Transactional(readOnly = true)
-        public PageResponse<TravelSummaryDto> getTravels(
-                        String q,
-                        TravelStatus status,
-                        LocalDate startDate,
-                        LocalDate endDate,
-                        TransportType transportType,
-                        java.math.BigDecimal minPrice,
-                        java.math.BigDecimal maxPrice,
-                        String sort,
-                        int page,
-                        int size) {
-                return travelSearchService.search(q, status, startDate, endDate,
-                                transportType, minPrice, maxPrice, sort, page, size);
+        return searchServiceClient.searchTravels(q, status, startDate, endDate,
+                transportType, minPrice, maxPrice, sort, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TravelSuggestionDto> getSuggestions(String q) {
+        return searchServiceClient.getSuggestions(q);
+    }
+
+    @Transactional(readOnly = true)
+    public TravelDetailResponse getById(UUID id) {
+        Travel travel = travelRepository.findDetailById(id)
+                .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        checkTravelAccess(travel);
+        return travelMapper.toDetailResponse(
+                travel,
+                mediaRepository.findByTravelIdOrderByIdAsc(travel.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> getTravelIdsByManager(String managerId) {
+        String currentUserId = getCurrentUserId();
+        String currentRole = getCurrentRole();
+        if (!"TRAVEL_MANAGER".equals(currentRole)) {
+            throw ApiException.forbidden("Only travel managers can access manager travels");
+        }
+        if (!currentUserId.equals(managerId)) {
+            throw ApiException.forbidden("You can only access your own travels");
+        }
+        return travelRepository.findByCreatedBy(managerId)
+                .stream()
+                .map(Travel::getId)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PopularDestinationResponse> getPopularDestinations() {
+        return travelGraphService.getPopularDestinations();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TravelSummaryDto> getTravelSummariesByIds(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<Travel> travels = travelRepository.findAllById(ids);
+        Map<UUID, Long> destinationCounts = destinationRepository.countByTravelIds(ids).stream()
+                .collect(Collectors.toMap(
+                        DestinationRepository.TravelCount::getTravelId,
+                        DestinationRepository.TravelCount::getTotal));
+        Map<UUID, String> mediaUrls = mediaRepository.findTravelMediaByTravelIds(ids).stream()
+                .collect(Collectors.toMap(
+                        MediaRepository.TravelMedia::getTravelId,
+                        MediaRepository.TravelMedia::getMediaUrl,
+                        (first, ignored) -> first));
+        return travels.stream()
+                .map(travel -> new TravelSummaryDto(
+                        travel.getId(),
+                        travel.getTitle(),
+                        travel.getStartDate(),
+                        travel.getEndDate(),
+                        travel.getBasePrice(),
+                        travel.getDiscountPercent(),
+                        travel.getStatus(),
+                        destinationCounts.getOrDefault(travel.getId(), 0L),
+                        mediaUrls.get(travel.getId())))
+                .toList();
+    }
+
+    @Transactional
+    public TravelResponse create(CreateTravelRequest request, String adminId) {
+        Travel travel = travelMapper.toEntity(request);
+        travel.setStatus(TravelStatus.DRAFT);
+        travel.setCreatedBy(adminId);
+        Travel savedTravel = travelRepository.save(travel);
+        travelGraphService.syncTravel(savedTravel);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(savedTravel);
+        searchIndexingClient.indexTravel(savedTravel.getId(), document);
+        return travelMapper.toResponse(savedTravel);
+    }
+
+    @Transactional
+    public TravelResponse update(String id, UpdateTravelRequest request, String adminId) {
+        Travel travel = travelRepository.findById(UUID.fromString(id))
+                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
+        travelMapper.updateEntity(travel, request);
+        travel.setUpdatedBy(adminId);
+        Travel updatedTravel = travelRepository.save(travel);
+        travelGraphService.syncTravel(updatedTravel);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(updatedTravel);
+        searchIndexingClient.indexTravel(updatedTravel.getId(), document);
+        return travelMapper.toResponse(updatedTravel);
+    }
+
+    @Transactional
+    public String cancelTravel(String id, String adminId) {
+        Travel travel = travelRepository.findById(UUID.fromString(id))
+                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
+        if (travel.getStatus() == TravelStatus.CANCELLED) {
+            throw ApiException.badRequest("Travel is already cancelled");
+        }
+        travel.setStatus(TravelStatus.CANCELLED);
+        travel.setUpdatedBy(adminId);
+        travelRepository.save(travel);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
+        searchIndexingClient.indexTravel(travel.getId(), document);
+        return "Travel canceled successfully";
+    }
+
+    @Transactional
+    public DiscountResponse discountTravel(String id, String adminId, UpdateDiscountRequest request) {
+        Travel travel = travelRepository.findById(UUID.fromString(id))
+                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+
+        travel.setDiscountPercent(request.discountPercent());
+        travel.setUpdatedBy(adminId);
+        Travel updatedTravel = travelRepository.save(travel);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(updatedTravel);
+        searchIndexingClient.indexTravel(updatedTravel.getId(), document);
+        return new DiscountResponse(updatedTravel.getBasePrice(), updatedTravel.getDiscountPercent(),
+                updatedTravel.getFinalPrice());
+    }
+
+    @Transactional
+    public void changeStatus(
+            UUID id,
+            String adminId,
+            TravelStatus nextStatus) {
+
+        Travel travel = travelRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
+
+        if (!travel.getStatus().canMoveTo(nextStatus)) {
+            throw ApiException.badRequest(
+                    "Cannot move from " + travel.getStatus() + " to " + nextStatus);
+        }
+        if (nextStatus == TravelStatus.PUBLISHED) {
+            validateReadyToPublish(travel);
+        }
+        travel.setStatus(nextStatus);
+        travel.setUpdatedBy(adminId);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
+        searchIndexingClient.indexTravel(travel.getId(), document);
+    }
+
+    private void validateReadyToPublish(Travel travel) {
+        if (travel.getDestinations().isEmpty()) {
+            throw ApiException.badRequest("Add at least one destination before publishing");
         }
 
-        @Transactional(readOnly = true)
-        public List<TravelSuggestionDto> getSuggestions(String q) {
-                return travelSearchService.suggest(q);
+        BigDecimal transportationTotal = travel.getTransportations().stream()
+                .map(Transportation::getPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal accommodationTotal = travel.getDestinations().stream()
+                .flatMap(d -> d.getAccommodations().stream())
+                .map(Accommodation::getPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal includedActivitiesTotal = travel.getDestinations().stream()
+                .flatMap(d -> d.getActivities().stream())
+                .filter(a -> !a.isOptional())
+                .map(Activity::getPrice)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal includedCosts = transportationTotal
+                .add(accommodationTotal)
+                .add(includedActivitiesTotal);
+
+        if (includedCosts.compareTo(travel.getFinalPrice()) > 0) {
+            throw ApiException.conflict("Included costs (" + includedCosts
+                    + ") exceed the selling price (" + travel.getFinalPrice() + ")");
+        }
+    }
+
+    @Transactional
+    public void deleteTravel(UUID id) {
+        Travel travel = travelRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
+
+        if (travel.getStatus() != TravelStatus.DRAFT) {
+            throw ApiException.forbidden(
+                    "Only draft travels can be deleted");
         }
 
-        @Transactional(readOnly = true)
-        public TravelDetailResponse getById(UUID id) {
-                Travel travel = travelRepository.findDetailById(id)
-                                .orElseThrow(() -> ApiException.notFound("Travel not found"));
-                return travelMapper.toDetailResponse(
-                                travel,
-                                mediaRepository.findByTravelIdOrderByIdAsc(travel.getId()));
+        travelRepository.delete(travel);
+        travelGraphService.deleteTravel(id);
+        searchIndexingClient.deleteTravelFromIndex(id);
+    }
+
+    /* ----------------------------- ownership helpers ----------------------------- */
+
+    private String getCurrentUserId() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw ApiException.unauthorized("Authentication required");
         }
+        return authentication.getName();
+    }
 
-        @Transactional(readOnly = true)
-        public List<PopularDestinationResponse> getPopularDestinations() {
-                return travelGraphService.getPopularDestinations();
+    private String getCurrentRole() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw ApiException.unauthorized("Authentication required");
         }
+        return authentication.getAuthorities().stream()
+                .map(a -> a.getAuthority())
+                .filter(a -> a.startsWith("ROLE_"))
+                .map(a -> a.substring(5))
+                .findFirst()
+                .orElseThrow(() -> ApiException.forbidden("User role is missing"));
+    }
 
-        @Transactional
-        public TravelResponse create(CreateTravelRequest request, String adminId) {
-                Travel travel = travelMapper.toEntity(request);
-                travel.setStatus(TravelStatus.DRAFT);
-                travel.setCreatedBy(adminId);
-                Travel savedTravel = travelRepository.save(travel);
-                travelGraphService.syncTravel(savedTravel);
-                eventPublisher.publishEvent(new TravelIndexingEvent(savedTravel.getId()));
-                return travelMapper.toResponse(savedTravel);
+    private void checkTravelAccess(Travel travel) {
+        String role = getCurrentRole();
+        String userId = getCurrentUserId();
+
+        if ("ADMIN".equals(role)) {
+            return;
         }
-
-        @Transactional
-        public TravelResponse update(String id, UpdateTravelRequest request, String adminId) {
-                Travel travel = travelRepository.findById(UUID.fromString(id))
-                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
-                travelMapper.updateEntity(travel, request);
-                travel.setUpdatedBy(adminId);
-                Travel updatedTravel = travelRepository.save(travel);
-                travelGraphService.syncTravel(updatedTravel);
-                eventPublisher.publishEvent(new TravelIndexingEvent(updatedTravel.getId()));
-                return travelMapper.toResponse(updatedTravel);
+        if ("TRAVEL_MANAGER".equals(role)) {
+            if (!userId.equals(travel.getCreatedBy())) {
+                throw ApiException.forbidden("You can only access your own travels");
+            }
+            return;
         }
-
-        @Transactional
-        public String cancelTravel(String id, String adminId) {
-                Travel travel = travelRepository.findById(UUID.fromString(id))
-                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
-                if (travel.getStatus() == TravelStatus.CANCELLED) {
-                        throw ApiException.badRequest("Travel is already cancelled");
-                }
-                travel.setStatus(TravelStatus.CANCELLED);
-                travel.setUpdatedBy(adminId);
-                travelRepository.save(travel);
-                eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
-                return "Travel canceled successfully";
+        // TRAVELER: only published travels are accessible
+        if (travel.getStatus() != TravelStatus.PUBLISHED) {
+            throw ApiException.forbidden("Travel is not publicly available");
         }
+    }
 
-        @Transactional
-        public DiscountResponse discountTravel(String id, String adminId, UpdateDiscountRequest request) {
-                Travel travel = travelRepository.findById(UUID.fromString(id))
-                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+    private void checkTravelModification(Travel travel) {
+        String role = getCurrentRole();
+        String userId = getCurrentUserId();
 
-                travel.setDiscountPercent(request.discountPercent());
-                travel.setUpdatedBy(adminId);
-                Travel updatedTravel = travelRepository.save(travel);
-                eventPublisher.publishEvent(new TravelIndexingEvent(updatedTravel.getId()));
-                return new DiscountResponse(updatedTravel.getBasePrice(), updatedTravel.getDiscountPercent(),
-                                updatedTravel.getFinalPrice());
+        if ("ADMIN".equals(role)) {
+            return;
         }
-
-        @Transactional
-        public void changeStatus(
-                        UUID id,
-                        String adminId,
-                        TravelStatus nextStatus) {
-
-                Travel travel = travelRepository.findByIdForUpdate(id)
-                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
-
-                if (!travel.getStatus().canMoveTo(nextStatus)) {
-                        throw ApiException.badRequest(
-                                        "Cannot move from " + travel.getStatus() + " to " + nextStatus);
-                }
-                if (nextStatus == TravelStatus.PUBLISHED) {
-                        validateReadyToPublish(travel);
-                }
-                travel.setStatus(nextStatus);
-                travel.setUpdatedBy(adminId);
-                eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        if ("TRAVEL_MANAGER".equals(role)) {
+            if (!userId.equals(travel.getCreatedBy())) {
+                throw ApiException.forbidden("You can only modify your own travels");
+            }
+            return;
         }
-
-        private void validateReadyToPublish(Travel travel) {
-                if (travel.getDestinations().isEmpty()) {
-                        throw ApiException.badRequest("Add at least one destination before publishing");
-                }
-
-                BigDecimal transportationTotal = travel.getTransportations().stream()
-                                .map(Transportation::getPrice)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                BigDecimal accommodationTotal = travel.getDestinations().stream()
-                                .flatMap(d -> d.getAccommodations().stream())
-                                .map(Accommodation::getPrice)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                BigDecimal includedActivitiesTotal = travel.getDestinations().stream()
-                                .flatMap(d -> d.getActivities().stream())
-                                .filter(a -> !a.isOptional())
-                                .map(Activity::getPrice)
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-                BigDecimal includedCosts = transportationTotal
-                                .add(accommodationTotal)
-                                .add(includedActivitiesTotal);
-
-                if (includedCosts.compareTo(travel.getFinalPrice()) > 0) {
-                        throw ApiException.conflict("Included costs (" + includedCosts
-                                        + ") exceed the selling price (" + travel.getFinalPrice() + ")");
-                }
-        }
-
-        @Transactional
-        public void deleteTravel(UUID id) {
-                Travel travel = travelRepository.findById(id)
-                                .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
-
-                if (travel.getStatus() != TravelStatus.DRAFT) {
-                        throw ApiException.forbidden(
-                                        "Only draft travels can be deleted");
-                }
-
-                travelRepository.delete(travel);
-                travelGraphService.deleteTravel(id);
-                eventPublisher.publishEvent(new TravelDeletedEvent(id));
-        }
+        throw ApiException.forbidden("Travelers cannot modify travels");
+    }
 }

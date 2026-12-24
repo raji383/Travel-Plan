@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +89,7 @@ class TravelSpecificationTest {
         entityManager.flush();
         entityManager.clear();
 
-        var filters = TravelSpecification.<Travel>hasStatus(TravelStatus.PUBLISHED)
+        var filters = TravelSpecification.hasStatus(TravelStatus.PUBLISHED)
                 .and(TravelSpecification.startsAfterOrOn(LocalDate.of(2026, 8, 15)))
                 .and(TravelSpecification.endsBeforeOrOn(LocalDate.of(2026, 8, 25)))
                 .and(TravelSpecification.hasTransportType(TransportType.FLIGHT));

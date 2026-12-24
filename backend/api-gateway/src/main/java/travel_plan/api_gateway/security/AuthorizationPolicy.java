@@ -43,8 +43,20 @@ public class AuthorizationPolicy {
             PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}/cancel");
     private final PathPattern travelsCollection = PathPatternParser.defaultInstance.parse("/api/travels");
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
+    private final PathPattern managerTravelIds = PathPatternParser.defaultInstance
+            .parse("/api/travels/internal/managers/{managerId}/travels");
     private final PathPattern travelSubscriptions =
             PathPatternParser.defaultInstance.parse("/api/travels/{travelId}/subscriptions");
+    private final PathPattern feedbackTravel =
+            PathPatternParser.defaultInstance.parse("/api/feedback/travels/{travelId}");
+    private final PathPattern feedbackMine =
+            PathPatternParser.defaultInstance.parse("/api/feedback/me");
+    private final PathPattern feedbackManager =
+            PathPatternParser.defaultInstance.parse("/api/feedback/manager");
+    private final PathPattern feedbackAdmin =
+            PathPatternParser.defaultInstance.parse("/api/feedback/admin");
+    private final PathPattern feedbackResource =
+            PathPatternParser.defaultInstance.parse("/api/feedback/{id}");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
@@ -57,6 +69,8 @@ public class AuthorizationPolicy {
                 || path.startsWith("/api/subscriptions/")
                 || path.equals("/api/travels")
                 || path.startsWith("/api/travels/")
+                || path.equals("/api/feedback")
+                || path.startsWith("/api/feedback/")
                 || path.equals("/api/traveler/role-request");
     }
 
@@ -64,6 +78,12 @@ public class AuthorizationPolicy {
             HttpMethod method,
             String path) {
         PathContainer pathContainer = PathContainer.parsePath(path);
+
+        boolean feedbackTravelMatch = feedbackTravel.matches(pathContainer);
+        boolean feedbackMineMatch = feedbackMine.matches(pathContainer);
+        boolean feedbackManagerMatch = feedbackManager.matches(pathContainer);
+        boolean feedbackAdminMatch = feedbackAdmin.matches(pathContainer);
+        boolean feedbackResourceMatch = feedbackResource.matches(pathContainer);
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
@@ -81,7 +101,25 @@ public class AuthorizationPolicy {
         boolean subscriptionCancelMatch = subscriptionCancel.matches(pathContainer);
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
+        boolean managerTravelIdsMatch = managerTravelIds.matches(pathContainer);
         boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
+
+        // Feedback authorization
+        if (method == HttpMethod.POST && feedbackTravelMatch) {
+            return Optional.of(Privilege.FEEDBACK_CREATE);
+        }
+
+        if (method == HttpMethod.GET
+                && (feedbackTravelMatch
+                    || feedbackMineMatch
+                    || feedbackManagerMatch
+                    || feedbackAdminMatch)) {
+            return Optional.of(Privilege.FEEDBACK_READ);
+        }
+
+        if (method == HttpMethod.DELETE && feedbackResourceMatch) {
+            return Optional.of(Privilege.FEEDBACK_DELETE);
+        }
 
         if (roleChangeRequestsMatch && method == HttpMethod.GET) {
             return Optional.of(Privilege.ROLE_CHANGE_REQUEST_READ);
@@ -159,6 +197,10 @@ public class AuthorizationPolicy {
 
         if (travelSubscriptionsMatch && method == HttpMethod.GET) {
             return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
+        }
+
+        if (managerTravelIdsMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
         }
 
         if (travelsCollectionMatch || travelsSubpathMatch) {

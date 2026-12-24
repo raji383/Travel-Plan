@@ -91,6 +91,45 @@
             }
           </section>
         }
+
+        <section class="card my-reviews" aria-labelledby="my-feedback-heading">
+          <header class="reviews-head">
+            <h2 id="my-feedback-heading">My reviews</h2>
+            @if (feedback().length) {
+              <span class="reviews-count">{{ feedback().length }}</span>
+            }
+          </header>
+
+          @if (feedbackLoading()) {
+            <p class="reviews-note" role="status">Loading your reviews…</p>
+          } @else if (feedbackError()) {
+            <div class="error-state" role="alert">
+              <span>{{ feedbackError() }}</span>
+              <button type="button" (click)="loadFeedback()">Try again</button>
+            </div>
+          } @else {
+            <ul class="reviews-list">
+              @for (fb of feedback(); track fb.id) {
+                <li>
+                  <a class="review" [routerLink]="['/travels', fb.travelId]">
+                    <strong>{{ feedbackTravelTitle(fb) }}</strong>
+                    <span class="review-meta">
+                      <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
+                        @for (i of [1, 2, 3, 4, 5]; track i) {
+                          <span class="star" [class.on]="i <= fb.rating">★</span>
+                        }
+                      </span>
+                      <time>{{ fb.createdAt | date: 'mediumDate' }}</time>
+                    </span>
+                    <span class="review-text">{{ fb.comment }}</span>
+                  </a>
+                </li>
+              } @empty {
+                <li class="reviews-note">No reviews yet. You can leave one after a completed trip.</li>
+              }
+            </ul>
+          }
+        </section>
       </aside>
 
       <section class="submission-column" aria-labelledby="submissions-heading">

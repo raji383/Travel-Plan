@@ -13,3 +13,4 @@ EOSQL
 create_db travel_db  travel_user  "$TRAVEL_DB_PASSWORD"
 create_db users_db   users_user   "$USERS_DB_PASSWORD"
 create_db payment_db payment_user "$PAYMENT_DB_PASSWORD"
+create_db feedback_db feedback_user "$FEEDBACK_DB_PASSWORD"

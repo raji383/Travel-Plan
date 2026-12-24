@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import jakarta.transaction.Transactional;
@@ -20,7 +19,6 @@ import travel_plan.travel.model.Destination;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
-import travel_plan.travel.search.event.TravelIndexingEvent;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +27,6 @@ public class DestinationService {
     private final TravelMapper travelMapper;
     private final DestinationRepository destinationRepository;
     private final TravelGraphService travelGraphService;
-    private final ApplicationEventPublisher eventPublisher;
 
     private static final int MAX_DESTINATIONS = 10;
 
@@ -61,7 +58,6 @@ public class DestinationService {
         travel.addDestination(d);
         Destination savedDestination = destinationRepository.save(d);
         travelGraphService.syncTravel(travel);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
 
         return travelMapper.toDestination(savedDestination);
     }
@@ -133,7 +129,6 @@ public class DestinationService {
         d.setDepartureDate(req.departureDate());
         d.setPosition(position);
         travelGraphService.syncTravel(travel);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
 
         return travelMapper.toDestination(d);
     }
@@ -144,7 +139,6 @@ public class DestinationService {
         travel.assertEditable();
         travel.removeDestination(findIn(travel, id));
         travelGraphService.syncTravel(travel);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 
     private Travel lockTravelOf(UUID destinationId) {

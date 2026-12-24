@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { FeedbackService } from '../../core/services/feedback.service';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { Profile } from './profile';
 
@@ -13,6 +14,7 @@ describe('Profile', () => {
   const authService = { getMe: vi.fn() };
   const adminService = { getMyRoleChangeRequest: vi.fn(), requestTravelManagerRole: vi.fn() };
   const subscriptionService = { listMine: vi.fn(), cancel: vi.fn() };
+  const feedbackService = { getMyFeedback: vi.fn() };
   const pending: TravelSubscription = {
     id: 'submission-current',
     travelId: 'travel-current',
@@ -57,6 +59,7 @@ describe('Profile', () => {
       id: 'role-request-1', travelerId: 'traveler-1', firstName: 'Taylor', lastName: 'Traveler',
       email: 'taylor@example.com', status: 'PENDING', createdAt: '2026-06-01T12:00:00Z', reviewedAt: null,
     }));
+    feedbackService.getMyFeedback.mockReset().mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [Profile],
@@ -65,6 +68,7 @@ describe('Profile', () => {
         { provide: AdminService, useValue: adminService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
+        { provide: FeedbackService, useValue: feedbackService },
       ],
     }).compileComponents();
 

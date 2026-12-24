@@ -85,11 +85,14 @@ class ControllerDelegationTest {
         List<PopularDestinationResponse> popularDestinations = List.of(
                 new PopularDestinationResponse("Rabat", 3));
         when(travelService.getPopularDestinations()).thenReturn(popularDestinations);
+        when(travelService.getTravelIdsByManager("manager-1")).thenReturn(List.of(travelId));
 
         assertThat(travelController.getTravels(null, null, null, null, null, 0, 10).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(travelController.getTravelById(travelId).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(travelController.getPopularDestinations().getBody()).isEqualTo(popularDestinations);
+        assertThat(travelController.getManagerTravelIds("manager-1").getBody())
+                .containsExactly(travelId);
         var createResponse = travelController.create(
                 new CreateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN, null), principal);
         assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -108,6 +111,7 @@ class ControllerDelegationTest {
         verify(travelService).changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
         verify(travelService).deleteTravel(travelId);
         verify(travelService).getPopularDestinations();
+        verify(travelService).getTravelIdsByManager("manager-1");
     }
 
     @Test

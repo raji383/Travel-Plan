@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: search-service
+  data:
+    elasticsearch:
+      uris: ${SPRING_DATA_ELASTICSEARCH_URIS:http://localhost:9200}
+
+server:
+  port: 0
+
+eureka:
+  client:
+    enabled: false
+
+jwt:
+  secret: ${JWT_SECRET:test-secret-key-that-is-at-least-32-bytes-long}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
