@@ -30,20 +30,19 @@ public class SubscriptionService {
     private static final int MAX_ACTIVE_PAYMENT_HOLDS_PER_TRAVELER = 3;
     private static final long RESUBSCRIBE_COOLDOWN_MINUTES = 45;
 
-    private static final List<SubscriptionStatus> ACTIVE =
-            List.of(SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CONFIRMED);
+    private static final List<SubscriptionStatus> ACTIVE = List.of(SubscriptionStatus.PENDING_PAYMENT,
+            SubscriptionStatus.CONFIRMED);
 
     private final TravelRepository travelRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-
     @Transactional
     public SubscriptionResponse subscribe(UUID travelId, String travelerId) {
         // row lock: two travelers cannot take the last seat at the same time
         Travel travel = travelRepository.findByIdForUpdate(travelId)
-                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+                .orElseThrow(() -> ApiException.notFound("Travel not found"));
         Instant now = clock.instant();
 
         travel.assertSubscribable(LocalDate.now(clock));
@@ -51,7 +50,10 @@ public class SubscriptionService {
         subscriptionRepository
                 .findByTravel_IdAndTravelerIdAndStatus(travelId, travelerId, SubscriptionStatus.PENDING_PAYMENT)
                 .filter(s -> s.getExpiresAt() != null && s.getExpiresAt().isBefore(now))
-                .ifPresent(s -> { s.expire(); subscriptionRepository.saveAndFlush(s); });
+                .ifPresent(s -> {
+                    s.expire();
+                    subscriptionRepository.saveAndFlush(s);
+                });
 
         if (subscriptionRepository.existsActive(travelId, travelerId, ACTIVE)) {
             throw ApiException.conflict("You already have an active subscription to this travel");
@@ -110,7 +112,6 @@ public class SubscriptionService {
         return SubscriptionResponse.from(s);
     }
 
-
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> listForTravel(UUID travelId, String userId, boolean admin) {
         Travel travel = travelRepository.findById(travelId)
@@ -121,7 +122,6 @@ public class SubscriptionService {
         return subscriptionRepository.findByTravel_IdOrderByCreatedAtDesc(travelId)
                 .stream().map(SubscriptionResponse::from).toList();
     }
-
 
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(UUID travelId) {
@@ -138,7 +138,9 @@ public class SubscriptionService {
         Subscription subscription = load(subscriptionId);
         return new SubscriptionPaymentInfo(subscription.getId(), subscription.getTravel().getId(),
                 subscription.getTravelerId(), subscription.getStatus().name(), subscription.getAmount(),
-                subscription.getCurrency(), subscription.getExpiresAt());
+                subscription.getCurrency(), subscription.getExpiresAt(),
+                subscription.getTravel().getCreatedBy(), subscription.getTravel().getEndDate());
+
     }
 
     @Transactional
@@ -162,7 +164,6 @@ public class SubscriptionService {
                 s.getId(), s.getTravel().getId(), s.getTravelerId()));
         return true;
     }
-
 
     @Transactional
     public int expirePending() {
@@ -191,7 +192,6 @@ public class SubscriptionService {
         }
         return active.size();
     }
-
 
     private Subscription load(UUID id) {
         return subscriptionRepository.findById(id)

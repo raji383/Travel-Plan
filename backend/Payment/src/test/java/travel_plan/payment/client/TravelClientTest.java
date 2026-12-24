@@ -46,7 +46,8 @@ class TravelClientTest {
     @Test
     void delegatesPaymentInfoAndConfirmationToFeign() {
         var info = new SubscriptionPaymentInfo(SUBSCRIPTION_ID, UUID.randomUUID(), "traveler-1",
-                "PENDING_PAYMENT", new BigDecimal("10.00"), "USD", Instant.now());
+                "PENDING_PAYMENT", new BigDecimal("10.00"), "USD", Instant.now(), "manager-1",
+                java.time.LocalDate.of(2027, 6, 1));
         var confirmation = new TravelConfirmation(true, null);
         when(feignClient.getPaymentInfo(SUBSCRIPTION_ID)).thenReturn(info);
         when(feignClient.confirm(SUBSCRIPTION_ID, new PaymentConfirmationRequest(PAYMENT_ID)))

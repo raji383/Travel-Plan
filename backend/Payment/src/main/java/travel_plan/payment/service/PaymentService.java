@@ -97,8 +97,6 @@ public class PaymentService {
             throw ApiException.badRequest("Method " + req.method() + " is not supported by " + provider);
         }
 
-
-        
         if (!gatewayRepository.existsByProviderAndEnvironmentAndEnabledTrue(provider, props.environment())) {
             throw ApiException.conflict("This payment method is currently unavailable");
         }
@@ -134,6 +132,8 @@ public class PaymentService {
         var conv = converter.toChargeCurrency(sub.amount(), sub.currency());
         Payment draft = Payment.create(sub.subscriptionId(), sub.travelId(), userId,
                 provider, req.method(), conv.amount(), conv.currency());
+        draft.setManagerId(sub.managerId());
+        draft.setTravelEndDate(sub.travelEndDate());
         if (conv.rate() != null) {
             draft.setOriginalAmount(sub.amount());
             draft.setOriginalCurrency(sub.currency());

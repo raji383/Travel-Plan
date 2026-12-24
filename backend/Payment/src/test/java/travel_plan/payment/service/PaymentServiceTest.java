@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +114,8 @@ class PaymentServiceTest {
         assertThat(response.amount()).isEqualByComparingTo("10.00");
         assertThat(storedPayment.get().getProviderOrderId()).isEqualTo("order-1");
         assertThat(storedPayment.get().getOriginalCurrency()).isEqualTo("MAD");
+        assertThat(storedPayment.get().getManagerId()).isEqualTo("manager-1");
+        assertThat(storedPayment.get().getTravelEndDate()).isEqualTo(LocalDate.of(2027, 6, 1));
     }
 
     @Test
@@ -186,7 +189,8 @@ class PaymentServiceTest {
 
     private static SubscriptionPaymentInfo subscription(String travelerId) {
         return new SubscriptionPaymentInfo(SUBSCRIPTION_ID, TRAVEL_ID, travelerId,
-                "PENDING_PAYMENT", new BigDecimal("100.00"), "MAD", NOW.plusSeconds(600));
+                "PENDING_PAYMENT", new BigDecimal("100.00"), "MAD", NOW.plusSeconds(600),
+                "manager-1", LocalDate.of(2027, 6, 1));
     }
 
     private static Payment payment(PaymentStatus status) {

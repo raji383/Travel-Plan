@@ -2,6 +2,7 @@ package travel_plan.payment.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -122,6 +123,11 @@ public class Payment {
     @Version
     private Long version;
 
+    @Column(name = "manager_id")
+    private String managerId;
+
+    @Column(name = "travel_end_date")
+    private LocalDate travelEndDate;
 
     public static Payment create(UUID subscriptionId, UUID travelId, String travelerId,
             PaymentProvider provider, PaymentMethod method,
@@ -142,7 +148,6 @@ public class Payment {
         require(status == PaymentStatus.CREATED, "Only a created payment can start processing");
         status = PaymentStatus.PROCESSING;
     }
-
 
     public boolean markSucceeded(String captureId, Instant now) {
         if (status == PaymentStatus.SUCCEEDED && captureId.equals(providerCaptureId)) {
@@ -207,9 +212,8 @@ public class Payment {
             throw ApiException.conflict(message);
     }
 
-
     public void backToCreated() {
-    require(status == PaymentStatus.PROCESSING, "Only a processing payment can go back to created");
-    status = PaymentStatus.CREATED;
-}
+        require(status == PaymentStatus.PROCESSING, "Only a processing payment can go back to created");
+        status = PaymentStatus.CREATED;
+    }
 }
