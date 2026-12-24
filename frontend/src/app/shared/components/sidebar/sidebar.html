@@ -17,7 +17,7 @@
 <nav aria-label="Main navigation">
   <ul class="sidebar-menu">
     @for (item of menuItems; track item.route) {
-      @if (item.route !== '/dashboard' || user()?.role === 'ADMIN') {
+      @if (item.route !== '/dashboard' || ['ADMIN', 'TRAVEL_MANAGER'].includes(user()?.role ?? '')) {
         <li
           routerLinkActive="active"
           [routerLinkActiveOptions]="item.route === '/dashboard' ? { exact: false } : { exact: true }"

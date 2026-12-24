@@ -97,6 +97,16 @@ class TravelServiceTest {
                 TransportType.FLIGHT, 1, 20);
     }
 
+        @Test
+        void managerTravelSearchIsScopedToManagerId() {
+                when(travelSearchService.search(null, null, null, null, null, 0, 10, "manager-1"))
+                                .thenReturn(new travel_plan.travel.dto.response.PageResponse<>(List.of(), 0, 10, 0, 0));
+
+                travelService.getTravels(null, null, null, null, null, 0, 10, "manager-1");
+
+                verify(travelSearchService).search(null, null, null, null, null, 0, 10, "manager-1");
+        }
+
     @Test
     void getByIdReturnsAllTravelMedia() {
         UUID travelId = UUID.randomUUID();
@@ -186,6 +196,23 @@ class TravelServiceTest {
                 new UpdateTravelRequest("Title", null, null, null, null),
                 "admin"));
     }
+
+        @Test
+        void managerCanUpdateOwnedTravelButNotAnotherManagersTravel() {
+                UUID travelId = UUID.randomUUID();
+                Travel owned = travel(travelId, "Owned trip");
+                owned.setCreatedBy("manager-1");
+                when(travelRepository.findById(travelId)).thenReturn(Optional.of(owned));
+                when(travelRepository.save(owned)).thenReturn(owned);
+                UpdateTravelRequest request = new UpdateTravelRequest("Updated", null, null, null, null);
+
+                travelService.update(travelId.toString(), request, "manager-1", false);
+
+                assertThatThrownBy(() -> travelService.update(travelId.toString(), request, "manager-2", false))
+                                .isInstanceOf(ApiException.class)
+                                .extracting("status")
+                                .isEqualTo(HttpStatus.FORBIDDEN);
+        }
 
     @Test
     void cancelTravelUpdatesStatusAndRejectsAlreadyCancelledTravel() {

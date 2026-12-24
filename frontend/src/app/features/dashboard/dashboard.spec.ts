@@ -2,15 +2,23 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { Dashboard } from './dashboard';
+import { AuthService } from '../../core/services/auth.service';
+import { of, throwError } from 'rxjs';
 
 describe('Dashboard', () => {
   let component: Dashboard;
   let fixture: ComponentFixture<Dashboard>;
+  const authService = { getMe: vi.fn(() => of({ role: 'ADMIN' })) };
 
   beforeEach(async () => {
+    authService.getMe.mockReset().mockReturnValue(of({ role: 'ADMIN' }));
     await TestBed.configureTestingModule({
       imports: [Dashboard],
-      providers: [provideHttpClient(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        { provide: AuthService, useValue: authService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Dashboard);
@@ -20,5 +28,29 @@ describe('Dashboard', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('hides admin tabs from travel managers while keeping travel management visible', async () => {
+    authService.getMe.mockReturnValueOnce(of({ role: 'TRAVEL_MANAGER' }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(Dashboard);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Travels');
+    expect(text).not.toContain('Users');
+    expect(text).not.toContain('Role requests');
+    expect(text).not.toContain('Payments');
+  });
+
+  it('defaults to manager-safe tabs when loading the current user fails', async () => {
+    authService.getMe.mockReturnValueOnce(throwError(() => new Error('offline')));
+    fixture.destroy();
+    fixture = TestBed.createComponent(Dashboard);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+
+    expect(component.isAdmin()).toBe(false);
   });
 });

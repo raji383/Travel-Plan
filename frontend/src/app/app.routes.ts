@@ -67,20 +67,22 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: Dashboard,
-        canActivate: [roleGuard(['ADMIN'])],
+        canActivate: [roleGuard(['ADMIN', 'TRAVEL_MANAGER'])],
         children: [
           {
             path: '',
-            redirectTo: 'users',
+            redirectTo: 'travels',
             pathMatch: 'full',
           },
           {
             path: 'users',
             component: Users,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'role-requests',
             component: RoleRequests,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'travels',
@@ -97,10 +99,12 @@ export const routes: Routes = [
           {
             path: 'popular-destinations',
             component: PopularDestinations,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'payment',
             component: Payment,
+            canActivate: [roleGuard(['ADMIN'])],
           },
         ],
       },

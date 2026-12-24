@@ -71,6 +71,20 @@ public class TravelService {
         }
 
         @Transactional(readOnly = true)
+        public PageResponse<TravelSummaryDto> getTravels(
+                        String q,
+                        TravelStatus status,
+                        LocalDate startDate,
+                        LocalDate endDate,
+                        TransportType transportType,
+                        int page,
+                        int size,
+                        String managerId) {
+                return travelSearchService.search(q, status, startDate, endDate,
+                                transportType, page, size, managerId);
+        }
+
+        @Transactional(readOnly = true)
         public List<TravelSuggestionDto> getSuggestions(String q) {
                 return travelSearchService.suggest(q);
         }
@@ -102,10 +116,16 @@ public class TravelService {
 
         @Transactional
         public TravelResponse update(String id, UpdateTravelRequest request, String adminId) {
+                return update(id, request, adminId, true);
+        }
+
+        @Transactional
+        public TravelResponse update(String id, UpdateTravelRequest request, String userId, boolean admin) {
                 Travel travel = travelRepository.findById(UUID.fromString(id))
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                assertOwnerOrAdmin(travel, userId, admin);
                 travelMapper.updateEntity(travel, request);
-                travel.setUpdatedBy(adminId);
+                travel.setUpdatedBy(userId);
                 Travel updatedTravel = travelRepository.save(travel);
                 travelGraphService.syncTravel(updatedTravel);
                 eventPublisher.publishEvent(new TravelIndexingEvent(updatedTravel.getId()));
@@ -114,26 +134,38 @@ public class TravelService {
 
         @Transactional
         public String cancelTravel(String id, String adminId) {
+                return cancelTravel(id, adminId, true);
+        }
+
+        @Transactional
+        public String cancelTravel(String id, String userId, boolean admin) {
                 Travel travel = travelRepository.findById(UUID.fromString(id))
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                assertOwnerOrAdmin(travel, userId, admin);
                 if (travel.getStatus() == TravelStatus.CANCELLED) {
                         throw ApiException.badRequest("Travel is already cancelled");
                 }
                 travel.setStatus(TravelStatus.CANCELLED);
-                travel.setUpdatedBy(adminId);
+                travel.setUpdatedBy(userId);
                 travelRepository.save(travel);
-                releaseSubscriptionsForCancelledTravel(travel, adminId);
+                releaseSubscriptionsForCancelledTravel(travel, userId);
                 eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
                 return "Travel canceled successfully";
         }
 
         @Transactional
         public DiscountResponse discountTravel(String id, String adminId, UpdateDiscountRequest request) {
+                return discountTravel(id, adminId, true, request);
+        }
+
+        @Transactional
+        public DiscountResponse discountTravel(String id, String userId, boolean admin, UpdateDiscountRequest request) {
                 Travel travel = travelRepository.findById(UUID.fromString(id))
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                assertOwnerOrAdmin(travel, userId, admin);
 
                 travel.setDiscountPercent(request.discountPercent());
-                travel.setUpdatedBy(adminId);
+                travel.setUpdatedBy(userId);
                 Travel updatedTravel = travelRepository.save(travel);
                 eventPublisher.publishEvent(new TravelIndexingEvent(updatedTravel.getId()));
                 return new DiscountResponse(updatedTravel.getBasePrice(), updatedTravel.getDiscountPercent(),
@@ -145,9 +177,19 @@ public class TravelService {
                         UUID id,
                         String adminId,
                         TravelStatus nextStatus) {
+                changeStatus(id, adminId, true, nextStatus);
+        }
+
+        @Transactional
+        public void changeStatus(
+                        UUID id,
+                        String userId,
+                        boolean admin,
+                        TravelStatus nextStatus) {
 
                 Travel travel = travelRepository.findByIdForUpdate(id)
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                assertOwnerOrAdmin(travel, userId, admin);
 
                 if (!travel.getStatus().canMoveTo(nextStatus)) {
                         throw ApiException.badRequest(
@@ -157,9 +199,9 @@ public class TravelService {
                         validateReadyToPublish(travel);
                 }
                 travel.setStatus(nextStatus);
-                travel.setUpdatedBy(adminId);
+                travel.setUpdatedBy(userId);
                 if (nextStatus == TravelStatus.CANCELLED) {
-                        releaseSubscriptionsForCancelledTravel(travel, adminId);
+                        releaseSubscriptionsForCancelledTravel(travel, userId);
                 }
                 eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
         }
@@ -200,8 +242,14 @@ public class TravelService {
 
         @Transactional
         public void deleteTravel(UUID id) {
+                deleteTravel(id, null, true);
+        }
+
+        @Transactional
+        public void deleteTravel(UUID id, String userId, boolean admin) {
                 Travel travel = travelRepository.findById(id)
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+                assertOwnerOrAdmin(travel, userId, admin);
 
                 if (travel.getStatus() != TravelStatus.DRAFT) {
                         throw ApiException.forbidden(
@@ -211,5 +259,11 @@ public class TravelService {
                 travelRepository.delete(travel);
                 travelGraphService.deleteTravel(id);
                 eventPublisher.publishEvent(new TravelDeletedEvent(id));
+        }
+
+        private void assertOwnerOrAdmin(Travel travel, String userId, boolean admin) {
+                if (!admin && (userId == null || !userId.equals(travel.getCreatedBy()))) {
+                        throw ApiException.forbidden("Not your travel");
+                }
         }
 }

@@ -37,4 +37,14 @@ describe('Sidebar', () => {
 
     expect(component.collapsed()).toBe(true);
   });
+
+  it('shows the dashboard link to travel managers', () => {
+    component.user.set({
+      id: 'manager-1', username: 'manager', email: 'manager@example.com',
+      role: 'TRAVEL_MANAGER', lastName: null, phone: null, enabled: true,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Dashboard');
+  });
 });

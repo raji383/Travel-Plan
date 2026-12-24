@@ -26,32 +26,32 @@ public class SubscriptionController {
     private final SubscriptionService service;
 
     @PostMapping("/travels/{travelId}/subscriptions")
-    @PreAuthorize("hasAnyRole('TRAVELER', 'TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     @ResponseStatus(HttpStatus.CREATED)
     public SubscriptionResponse subscribe(@PathVariable UUID travelId, Authentication auth) {
         return service.subscribe(travelId, auth.getName());
     }
 
     @GetMapping("/subscriptions/me")
-    @PreAuthorize("hasAnyRole('TRAVELER', 'TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     public List<SubscriptionResponse> mine(Authentication auth) {
         return service.listMine(auth.getName());
     }
 
     @GetMapping("/subscriptions/{id}")
-    @PreAuthorize("hasAnyRole('TRAVELER', 'TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     public SubscriptionResponse get(@PathVariable UUID id, Authentication auth) {
         return service.get(id, auth.getName(), isAdmin(auth));
     }
 
     @PostMapping("/subscriptions/{id}/cancel")
-    @PreAuthorize("hasAnyRole('TRAVELER', 'TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     public SubscriptionResponse cancel(@PathVariable UUID id, Authentication auth) {
         return service.cancel(id, auth.getName(), isAdmin(auth));
     }
 
     @GetMapping("/travels/{travelId}/subscriptions")
-    @PreAuthorize("hasAnyRole('MANAGER', 'TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TRAVEL_MANAGER')")
     public List<SubscriptionResponse> forTravel(@PathVariable UUID travelId, Authentication auth) {
         return service.listForTravel(travelId, auth.getName(), isAdmin(auth));
     }

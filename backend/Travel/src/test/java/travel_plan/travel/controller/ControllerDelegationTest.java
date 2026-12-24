@@ -86,7 +86,7 @@ class ControllerDelegationTest {
                 new PopularDestinationResponse("Rabat", 3));
         when(travelService.getPopularDestinations()).thenReturn(popularDestinations);
 
-        assertThat(travelController.getTravels(null, null, null, null, null, 0, 10).getStatusCode())
+        assertThat(travelController.getTravels(null, null, null, null, null, 0, 10, principal, "ADMIN").getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(travelController.getTravelById(travelId).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(travelController.getPopularDestinations().getBody()).isEqualTo(popularDestinations);
@@ -97,16 +97,16 @@ class ControllerDelegationTest {
 
         travelController.putMethodName(
                 new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN),
-                principal, travelId.toString());
-        travelController.postMethodName(principal, travelId.toString());
-        travelController.discountTravel(principal, travelId.toString(), new UpdateDiscountRequest(BigDecimal.TEN));
-        travelController.changeStatus(principal, travelId, new ChangeTravelStatusRequest(TravelStatus.PUBLISHED));
-        travelController.deleteTravel(travelId);
+                principal, travelId.toString(), "ADMIN");
+        travelController.postMethodName(principal, travelId.toString(), "ADMIN");
+        travelController.discountTravel(principal, travelId.toString(), new UpdateDiscountRequest(BigDecimal.TEN), "ADMIN");
+        travelController.changeStatus(principal, travelId, new ChangeTravelStatusRequest(TravelStatus.PUBLISHED), "ADMIN");
+        travelController.deleteTravel(travelId, principal, "ADMIN");
 
         verify(travelService).update(travelId.toString(),
-                new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin");
-        verify(travelService).changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
-        verify(travelService).deleteTravel(travelId);
+                new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin", true);
+        verify(travelService).changeStatus(travelId, "admin", true, TravelStatus.PUBLISHED);
+        verify(travelService).deleteTravel(travelId, "admin", true);
         verify(travelService).getPopularDestinations();
     }
 

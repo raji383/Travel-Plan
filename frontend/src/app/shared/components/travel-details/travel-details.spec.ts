@@ -181,6 +181,17 @@ describe('TravelDetails', () => {
     expect(fixture.nativeElement.textContent).toContain('Credit or debit card');
   });
 
+  it('allows admins to reserve a published travel', () => {
+    fixture.componentRef.setInput('canEdit', false);
+    component['userRole'].set('ADMIN');
+    fixture.detectChanges();
+
+    expect(component['canSubscribe']()).toBe(true);
+    component['subscribeToTravel']();
+
+    expect(subscriptionService.subscribeToTravel).toHaveBeenCalledWith(travel.id);
+  });
+
   it('shows an existing pending hold and does not offer another reservation', () => {
     subscriptionService.listMine.mockReturnValue(of([{
       id: 'existing-submission', travelId: 'test-travel-id', travelTitle: travel.title,

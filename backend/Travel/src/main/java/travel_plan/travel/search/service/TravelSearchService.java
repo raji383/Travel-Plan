@@ -66,11 +66,26 @@ public class TravelSearchService {
             TransportType transportType,
             int page,
             int size) {
+        return search(text, status, startDate, endDate, transportType, page, size, null);
+    }
+
+    public PageResponse<TravelSummaryDto> search(
+            String text,
+            TravelStatus status,
+            LocalDate startDate,
+            LocalDate endDate,
+            TransportType transportType,
+            int page,
+            int size,
+            String createdBy) {
         if (page < 0 || size < 1 || size > 100) {
             throw ApiException.badRequest("Invalid page or size parameters");
         }
         if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
             throw ApiException.badRequest("Start date cannot be after end date");
+        }
+        if (createdBy != null) {
+            return searchPostgres(text, status, startDate, endDate, transportType, page, size, createdBy);
         }
 
         BoolQuery.Builder bool = new BoolQuery.Builder();
@@ -127,7 +142,7 @@ public class TravelSearchService {
             hits = elasticsearchOperations.search(query, TravelDocument.class);
         } catch (RuntimeException exception) {
             log.warn("Elasticsearch travel search failed; using PostgreSQL search as a fallback", exception);
-            return searchPostgres(text, status, startDate, endDate, transportType, page, size);
+            return searchPostgres(text, status, startDate, endDate, transportType, page, size, createdBy);
         }
         List<UUID> ids = hits.getSearchHits().stream()
                 .map(SearchHit::getContent)
@@ -199,7 +214,8 @@ public class TravelSearchService {
             LocalDate endDate,
             TransportType transportType,
             int page,
-            int size) {
+            int size,
+            String createdBy) {
         Specification<Travel> specification = (root, query, builder) -> builder.conjunction();
         if (text != null && !text.isBlank()) {
             specification = specification.and(TravelSpecification.hasKeyword(text.trim()));
@@ -215,6 +231,10 @@ public class TravelSearchService {
         }
         if (transportType != null) {
             specification = specification.and(TravelSpecification.hasTransportType(transportType));
+        }
+        if (createdBy != null) {
+            specification = specification.and((root, query, builder) ->
+                    builder.equal(root.get("createdBy"), createdBy));
         }
 
         Page<Travel> travelPage = travelRepository.findAll(

@@ -21,6 +21,7 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.event.TravelIndexingEvent;
+import travel_plan.travel.security.TravelOwnerAuthorization;
 
 @Service
 @RequiredArgsConstructor
@@ -37,6 +38,7 @@ public class DestinationService {
     public DestinationResponse addDestination(UUID travelId, CreateDestinationRequest req) {
         Travel travel = travelRepository.findByIdForUpdate(travelId)
                 .orElseThrow(() -> ApiException.badRequest("Travel not found"));
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         List<Destination> existing = travel.getDestinations();
@@ -113,6 +115,7 @@ public class DestinationService {
     @Transactional
     public DestinationResponse updateDestination(UUID id, UpdateDestinationRequest req) {
         Travel travel = lockTravelOf(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         Destination d = findIn(travel, id);
@@ -141,6 +144,7 @@ public class DestinationService {
     @Transactional
     public void deleteDestination(UUID id) {
         Travel travel = lockTravelOf(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
         travel.removeDestination(findIn(travel, id));
         travelGraphService.syncTravel(travel);

@@ -183,7 +183,7 @@ export class TravelDetails {
   protected readonly canSubscribe = computed(() =>
     !this.canEdit()
     && this.travel()?.status === TravelStatus.PUBLISHED
-    && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
+    && ['ADMIN', 'TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
   );
 
   protected readonly destinations = computed<DestinationResponse[]>(() =>

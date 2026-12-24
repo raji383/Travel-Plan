@@ -229,14 +229,3 @@ You only need **one PayPal Developer account**. Inside **Testing Tools → Sandb
 
 
 
-  SELECT id, manager_id, travel_id, net_amount, currency, travel_end_date, status
-FROM manager_earning
-WHERE travel_id = '7dbf6fb2-1814-459e-8a49-226b7af91ccb'
-  AND status = 'PENDING';
-
-
-  UPDATE manager_earning
-SET travel_end_date = CURRENT_DATE - 1
-WHERE id = '<EARNING_ID>'
-  AND status = 'PENDING'
-RETURNING id, net_amount, currency, travel_end_date, status;

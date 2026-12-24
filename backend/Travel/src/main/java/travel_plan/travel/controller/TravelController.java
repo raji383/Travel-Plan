@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 @RestController
 @RequestMapping("api/travels")
@@ -56,8 +57,12 @@ public class TravelController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) TransportType transportType,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size));
+            @RequestParam(defaultValue = "10") int size,
+            Principal principal,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        boolean manager = "TRAVEL_MANAGER".equals(role);
+        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size,
+                manager ? principal.getName() : null));
     }
 
     @GetMapping("/destinations/popular")
@@ -80,32 +85,37 @@ public class TravelController {
 
     @PutMapping("/{id}")
     public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
-            Principal principal, @PathVariable String id) {
+            Principal principal, @PathVariable String id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
 
-        return ResponseEntity.ok(travelService.update(id, request, principal.getName()));
+        return ResponseEntity.ok(travelService.update(id, request, principal.getName(), "ADMIN".equals(role)));
     }
 
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
-        return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
+    public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName(), "ADMIN".equals(role)));
     }
 
     @PatchMapping("/{id}/discount")
     public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
-            @RequestBody @Valid UpdateDiscountRequest request) {
-        return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
+            @RequestBody @Valid UpdateDiscountRequest request,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), "ADMIN".equals(role), request));
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
-            @RequestBody @Valid ChangeTravelStatusRequest request) {
-        travelService.changeStatus(id, principal.getName(), request.status());
+            @RequestBody @Valid ChangeTravelStatusRequest request,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        travelService.changeStatus(id, principal.getName(), "ADMIN".equals(role), request.status());
         return ResponseEntity.ok().body("Travel status changed successfully");
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
-        travelService.deleteTravel(id);
+    public ResponseEntity<String> deleteTravel(@PathVariable UUID id, Principal principal,
+            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+        travelService.deleteTravel(id, principal.getName(), "ADMIN".equals(role));
         return ResponseEntity.ok().body("Travel deleted successfully");
     }
 }
