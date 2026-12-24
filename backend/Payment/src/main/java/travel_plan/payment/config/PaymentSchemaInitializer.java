@@ -20,8 +20,7 @@ public class PaymentSchemaInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        // The migration uses PostgreSQL partial-index syntax. H2 is used by the
-        // unit and application-context tests and does not support that syntax.
+     
         try (var connection = dataSource.getConnection()) {
             if (!connection.getMetaData().getDatabaseProductName().equalsIgnoreCase("PostgreSQL")) {
                 return;

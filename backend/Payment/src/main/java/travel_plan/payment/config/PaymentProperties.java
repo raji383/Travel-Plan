@@ -9,7 +9,7 @@ import travel_plan.payment.model.enums.PaymentEnvironment;
 
 @ConfigurationProperties(prefix = "payments")
 public record PaymentProperties(
-                PaymentEnvironment environment, // SANDBOX or PRODUCTION: which gateways are allowed
+                PaymentEnvironment environment,
                 String chargeCurrency, // USD
                 Map<String, BigDecimal> rates, // MAD -> 0.10 (1 MAD = 0.10 USD)
                 String internalToken, // shared secret between services

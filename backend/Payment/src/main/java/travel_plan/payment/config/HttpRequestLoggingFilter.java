@@ -17,7 +17,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Emits one structured completion event per HTTP request without logging request data. */
 @Component
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class HttpRequestLoggingFilter extends OncePerRequestFilter {

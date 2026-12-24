@@ -14,5 +14,5 @@ public interface PaymentProcessor {
     ProviderOrder createOrder(OrderCommand command);
     CaptureResult capture(String providerOrderId, String idempotencyKey);
     RefundResult refund(String captureId, BigDecimal amount, String currency, String idempotencyKey);
-    default void cancel(String providerOrderId) { }   // PayPal orders just expire
+    default void cancel(String providerOrderId) { }  
 }

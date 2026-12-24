@@ -54,8 +54,6 @@ export interface TravelDetailResponse {
   images: MediaResponse[];
   destinations: DestinationResponse[];
   transportations: TransportationResponse[];
-  createdBy: string;
-  updatedBy: string;
   createdAt: string; // Instant: ISO 8601
   updatedAt: string; // Instant: ISO 8601
 }

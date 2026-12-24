@@ -43,7 +43,6 @@ public class PayoutService {
     @Value("${payments.max-payout-attempts:10}")
     private int maxAttempts;
 
-    /** Creates one payout per (managerId, currency) for ended travels and submits it to PayPal. */
     public void runPayouts() {
         if (!payoutsEnabled) return;
 
@@ -63,7 +62,7 @@ public class PayoutService {
                 return;
             }
             if (emailOpt.isEmpty()) {
-                return; // stays PENDING until manager sets a PayPal email
+                return;
             }
 
             List<UUID> earningIds = group.stream().map(ManagerEarning::getId).toList();
@@ -74,7 +73,6 @@ public class PayoutService {
         });
     }
 
-    /** Retries SENDING payouts (same sender_batch_id) and polls PROCESSING payouts. */
     public void reconcilePayouts() {
         if (!payoutsEnabled) return;
 
@@ -135,7 +133,6 @@ public class PayoutService {
                 log.warn("PayPal rejected payout {}: {}", payout.getId(), body);
                 failAndRelease(payout.getId(), "PayPal rejected the payout");
             } else {
-                // 5xx or duplicate sender_batch_id: keep earnings locked and retry/reconcile safely
                 log.error("Payout {} submission needs retry or review: {}", payout.getId(), body);
                 tx.executeWithoutResult(status -> {
                     ManagerPayout p = payoutRepository.findById(payout.getId()).orElseThrow();
@@ -170,7 +167,6 @@ public class PayoutService {
                 case "SUCCESS" -> markPaid(payout.getId());
                 case "FAILED", "DENIED", "CANCELED", "RETURNED", "BLOCKED", "REFUNDED", "REVERSED" ->
                         failAndRelease(payout.getId(), "PayPal status: " + effective);
-                // PENDING, PROCESSING, ONHOLD, UNCLAIMED: keep waiting (never re-pay an unclaimed payout)
                 default -> log.debug("Payout {} still in status {}", payout.getId(), effective);
             }
         } catch (RuntimeException e) {

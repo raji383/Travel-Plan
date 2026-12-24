@@ -61,10 +61,7 @@ public class PaymentService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    // =====================================================================
-    // Read
-    // =====================================================================
-
+ 
     @Transactional(readOnly = true)
     public List<ProviderOption> availableProviders() {
         return gatewayRepository.findByEnvironmentAndEnabledTrue(props.environment()).stream()
@@ -85,10 +82,6 @@ public class PaymentService {
         return paymentRepository.findByTravelerIdOrderByCreatedAtDesc(userId)
                 .stream().map(PaymentResponse::from).toList();
     }
-
-    // =====================================================================
-    // Create: step 1 of the checkout
-    // =====================================================================
 
     public PaymentResponse createPayment(String userId, CreatePaymentRequest req) {
         PaymentProvider provider = req.provider();
@@ -128,7 +121,6 @@ public class PaymentService {
             cancelUnpaid(existing); // traveler changed method
         }
 
-        // 3. save first, so the unique index stops a concurrent second request
         var conv = converter.toChargeCurrency(sub.amount(), sub.currency());
         Payment draft = Payment.create(sub.subscriptionId(), sub.travelId(), userId,
                 provider, req.method(), conv.amount(), conv.currency());
@@ -149,7 +141,6 @@ public class PaymentService {
                     .orElseThrow(() -> ApiException.conflict("A payment is already in progress"));
         }
 
-        // 4. create the order at the provider (outside any DB transaction)
         try {
             ProviderOrder order = processor.createOrder(new OrderCommand(
                     saved.getId(),
@@ -167,10 +158,7 @@ public class PaymentService {
         }
     }
 
-    // =====================================================================
-    // Capture: step 2, after the buyer approved (PayPal onApprove)
-    // =====================================================================
-
+  
     public PaymentResponse capture(UUID paymentId, String userId) {
         Payment p = load(paymentId);
         assertOwnerOrAdmin(p, userId, false);
@@ -205,8 +193,7 @@ public class PaymentService {
         return applyCaptureResult(p, result);
     }
 
-    // shared by the capture endpoint, the reconciliation job and (later) the
-    // webhooks
+   
     private PaymentResponse applyCaptureResult(Payment p, CaptureResult r) {
         final UUID id = p.getId();
 
@@ -241,10 +228,7 @@ public class PaymentService {
         return PaymentResponse.from(paymentRepository.findById(id).orElse(done));
     }
 
-    // =====================================================================
-    // Tell the travel-service that the money arrived
-    // =====================================================================
-
+   
     void notifyTravel(Payment p) {
         if (p.getTravelNotifiedAt() != null)
             return;
@@ -265,27 +249,18 @@ public class PaymentService {
                 earnings.record(x);
         });
         if (!confirmation.confirmed()) {
-            // paid too late, or the subscription was cancelled meanwhile: give the money
-            // back
+           
             log.warn("Travel refused payment {} ({}): refunding", id, confirmation.reason());
             refund(id, "SUBSCRIPTION_NOT_PENDING");
         }
     }
 
-    // =====================================================================
-    // Refunds and releases (called by the travel-service)
-    // =====================================================================
-
-    /**
-     * Called when a subscription is cancelled, expired, or its travel is cancelled.
-     */
+   
     public RefundOutcome releaseSubscription(UUID subscriptionId, String reason) {
         List<Payment> payments = paymentRepository.findBySubscriptionIdAndStatusIn(subscriptionId, RELEASABLE);
         if (payments.isEmpty())
             return RefundOutcome.NOTHING_TO_DO;
-        // a PROCESSING payment is left alone on purpose: when its capture ends,
-        // the travel-service refuses it and notifyTravel() refunds it
-
+     
         RefundOutcome outcome = RefundOutcome.UNPAID_CANCELLED;
         for (Payment p : payments) {
             if (p.getStatus() == PaymentStatus.CREATED) {
@@ -338,21 +313,13 @@ public class PaymentService {
         }
     }
 
-    // =====================================================================
-    // Jobs
-    // =====================================================================
-
-    /** Succeeded payments that Travel never heard about. */
     public void retryTravelNotifications() {
         Instant before = clock.instant().minusSeconds(30);
         paymentRepository.findUnnotified(PaymentStatus.SUCCEEDED, before, props.maxNotifyAttempts())
                 .forEach(p -> safely("notify", p, () -> notifyTravel(p)));
     }
 
-    /**
-     * Captures whose outcome we never learned: ask PayPal again (same idempotency
-     * key).
-     */
+ 
     public void reconcileProcessing() {
         Instant before = clock.instant().minusSeconds(120);
         paymentRepository.findByStatusInAndUpdatedAtBefore(EnumSet.of(PaymentStatus.PROCESSING), before)
@@ -366,9 +333,7 @@ public class PaymentService {
                 .forEach(p -> safely("refund retry", p, () -> refund(p.getId(), "RETRY")));
     }
 
-    // =====================================================================
-    // Helpers
-    // =====================================================================
+  
 
     private Payment load(UUID id) {
         return paymentRepository.findById(id).orElseThrow(() -> ApiException.notFound("Payment not found"));
