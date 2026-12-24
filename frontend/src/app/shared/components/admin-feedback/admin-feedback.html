@@ -1,0 +1,89 @@
+<section class="admin-feedback" aria-labelledby="admin-feedback-heading">
+  <header class="page-head">
+    <div>
+      <h2 id="admin-feedback-heading">Feedback</h2>
+      <p>Review what travellers say about every travel.</p>
+    </div>
+  </header>
+
+  @if (actionMessage()) {
+    <p class="notice ok" role="status">{{ actionMessage() }}</p>
+  }
+  @if (actionError()) {
+    <p class="notice bad" role="alert">{{ actionError() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state" role="status">Loading feedback…</p>
+  } @else if (error()) {
+    <div class="state error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadFeedback()">Try again</button>
+    </div>
+  } @else if (!feedback().length) {
+    <div class="state empty">
+      <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
+      <h3>No feedback yet</h3>
+      <p>Traveller reviews will appear here once trips are completed.</p>
+    </div>
+  } @else {
+    <div class="summary" aria-label="Feedback overview">
+      <article class="metric">
+        <strong>{{ feedback().length }}</strong>
+        <span>Total reviews</span>
+      </article>
+      <article class="metric">
+        <strong>{{ averageRating() | number: '1.1-1' }}</strong>
+        <span>Average rating</span>
+      </article>
+    </div>
+
+    <ul class="review-list">
+      @for (item of feedback(); track item.id) {
+        <li class="review-card">
+          <div class="review-top">
+            <div>
+              <strong>Traveller {{ shortId(item.travelerId) }}</strong>
+              <small>Travel {{ shortId(item.travelId) }}</small>
+            </div>
+            <time>{{ item.createdAt | date: 'medium' }}</time>
+          </div>
+
+          <span class="stars" role="img" [attr.aria-label]="item.rating + ' out of 5 stars'">
+            @for (star of ratingStars; track star) {
+              <span class="star" [class.on]="star <= item.rating">★</span>
+            }
+          </span>
+
+          <p class="comment">{{ item.comment }}</p>
+
+          @if (pendingDelete()?.id === item.id) {
+            <div class="confirm" role="group" aria-label="Confirm feedback deletion">
+              <span>Delete this review?</span>
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="deletingId() === item.id"
+                (click)="cancelDelete()"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="btn-danger"
+                [disabled]="deletingId() === item.id"
+                (click)="confirmDelete()"
+              >
+                {{ deletingId() === item.id ? 'Deleting…' : 'Confirm delete' }}
+              </button>
+            </div>
+          } @else {
+            <div class="actions">
+              <button type="button" class="danger-link" (click)="requestDelete(item)">Delete</button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

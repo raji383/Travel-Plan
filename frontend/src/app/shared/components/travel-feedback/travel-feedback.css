@@ -94,6 +94,8 @@ ul {
 .fb-alert { padding: 10px 12px; border-radius: 10px; font-size: 13px; }
 .fb-alert.ok { background: #ecfdf5; color: var(--ok); }
 .fb-alert.bad { background: var(--danger-soft); color: var(--danger); }
+.fb-alert.loading { background: var(--page); color: var(--muted); }
+.fb-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fb-list { display: flex; flex-direction: column; gap: 10px; }
 .fb-item { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
 .fb-item.empty-note { border-style: dashed; }

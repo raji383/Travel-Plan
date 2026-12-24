@@ -23,11 +23,15 @@ export class TravelFeedback {
 
   readonly travel = input.required<TravelDetailResponse>();
   readonly canEdit = input(false);
+  /** Whether the signed-in user may view every review for this travel. */
+  readonly canViewFeedback = input(false);
   readonly userRole = input('');
 
   protected readonly travelFeedback = signal<Feedback[]>([]);
   protected readonly feedbackLoading = signal(false);
+  protected readonly feedbackLoadError = signal(false);
   protected readonly feedbackBusy = signal(false);
+  private readonly feedbackRefreshTick = signal(0);
   protected readonly feedbackError = signal('');
   protected readonly feedbackMessage = signal('');
   protected readonly myFeedback = signal<Feedback | null>(null);
@@ -47,7 +51,7 @@ export class TravelFeedback {
 
   private readonly mayReview = computed(() => {
     const t = this.travel();
-    if (this.canEdit()) return false;
+    if (this.canEdit() || this.canViewFeedback()) return false;
     if (this.userRole() !== 'TRAVELER') return false;
     if (t.status === TravelStatus.CANCELLED) return false;
     const today = new Date();
@@ -95,17 +99,27 @@ export class TravelFeedback {
       )
       .subscribe();
 
-    // Load the reviews list for travel managers.
-    toObservable(computed(() => ({ id: this.travel().id, canEdit: this.canEdit() })))
+    // Load the reviews list for users who can view feedback (managers/admins).
+    toObservable(computed(() => ({
+      id: this.travel().id,
+      canViewFeedback: this.canViewFeedback(),
+      tick: this.feedbackRefreshTick(),
+    })))
       .pipe(
-        switchMap(({ id, canEdit }) => {
-          if (!canEdit) {
+        switchMap(({ id, canViewFeedback }) => {
+          if (!canViewFeedback) {
             this.travelFeedback.set([]);
+            this.feedbackLoading.set(false);
+            this.feedbackLoadError.set(false);
             return of(null);
           }
           this.feedbackLoading.set(true);
+          this.feedbackLoadError.set(false);
           return this.feedbackService.getTravelFeedback(id).pipe(
-            catchError(() => of([] as Feedback[])),
+            catchError(() => {
+              this.feedbackLoadError.set(true);
+              return of([] as Feedback[]);
+            }),
           );
         }),
         takeUntilDestroyed(),
@@ -116,6 +130,10 @@ export class TravelFeedback {
         }
         this.feedbackLoading.set(false);
       });
+  }
+
+  protected retryFeedback(): void {
+    this.feedbackRefreshTick.update((n) => n + 1);
   }
 
   protected selectRating(rating: FeedbackRating): void {

@@ -1,11 +1,11 @@
-@if (canEdit() || canGiveFeedback() || myFeedback() || feedbackMessage()) {
+@if (canViewFeedback() || canGiveFeedback() || myFeedback() || feedbackMessage()) {
   <section class="card fb" aria-labelledby="feedback-heading">
     <header class="fb-head">
       <div>
-        <h2 id="feedback-heading">{{ canEdit() ? 'Traveller reviews' : 'Your review' }}</h2>
-        <p>{{ canEdit() ? 'What travellers said about this trip' : 'Tell us how your trip went' }}</p>
+        <h2 id="feedback-heading">{{ canViewFeedback() ? 'Traveller reviews' : 'Your review' }}</h2>
+        <p>{{ canViewFeedback() ? 'What travellers said about this trip' : 'Tell us how your trip went' }}</p>
       </div>
-      @if (canEdit() && travelFeedback().length) {
+      @if (canViewFeedback() && !feedbackLoading() && !feedbackLoadError() && travelFeedback().length) {
         <div class="fb-score">
           <strong>{{ averageRating() | number: '1.1-1' }}</strong>
           <span class="fb-star on" aria-hidden="true">★</span>
@@ -69,7 +69,7 @@
       </form>
     }
 
-    @if (!canEdit() && myFeedback(); as fb) {
+    @if (!canEdit() && !canViewFeedback() && myFeedback(); as fb) {
       <article class="fb-item">
         <div class="fb-row">
           <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
@@ -83,25 +83,34 @@
       </article>
     }
 
-    @if (canEdit() && !feedbackLoading()) {
-      <ul class="fb-list">
-        @for (fb of travelFeedback(); track fb.id) {
-          <li class="fb-item">
-            <div class="fb-row">
-              <strong>Traveller {{ fb.travelerId.slice(0, 8) }}</strong>
-              <time>{{ fb.createdAt | date: 'mediumDate' }}</time>
-            </div>
-            <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
-              @for (i of ratingStars; track i) {
-                <span class="fb-star" [class.on]="i <= fb.rating">★</span>
-              }
-            </span>
-            <p>{{ fb.comment }}</p>
-          </li>
-        } @empty {
-          <li class="empty-note">No reviews yet for this travel.</li>
-        }
-      </ul>
+    @if (canViewFeedback()) {
+      @if (feedbackLoading()) {
+        <p class="fb-alert loading" role="status">Loading reviews…</p>
+      } @else if (feedbackLoadError()) {
+        <div class="fb-alert bad fb-state" role="alert">
+          <span>We couldn’t load reviews. Please try again.</span>
+          <button type="button" class="btn-secondary" (click)="retryFeedback()">Try again</button>
+        </div>
+      } @else {
+        <ul class="fb-list">
+          @for (fb of travelFeedback(); track fb.id) {
+            <li class="fb-item">
+              <div class="fb-row">
+                <strong>Traveller {{ fb.travelerId.slice(0, 8) }}</strong>
+                <time>{{ fb.createdAt | date: 'mediumDate' }}</time>
+              </div>
+              <span role="img" [attr.aria-label]="fb.rating + ' out of 5 stars'">
+                @for (i of ratingStars; track i) {
+                  <span class="fb-star" [class.on]="i <= fb.rating">★</span>
+                }
+              </span>
+              <p>{{ fb.comment }}</p>
+            </li>
+          } @empty {
+            <li class="fb-item empty-note">No reviews yet for this travel.</li>
+          }
+        </ul>
+      }
     }
   </section>
 }

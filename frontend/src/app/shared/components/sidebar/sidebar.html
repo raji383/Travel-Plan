@@ -17,10 +17,10 @@
 <nav aria-label="Main navigation">
   <ul class="sidebar-menu">
     @for (item of menuItems; track item.route) {
-      @if (item.route !== '/dashboard' || user()?.role === 'ADMIN') {
+      @if (!item.roles || item.roles.includes(user()?.role ?? '')) {
         <li
           routerLinkActive="active"
-          [routerLinkActiveOptions]="item.route === '/dashboard' ? { exact: false } : { exact: true }"
+          [routerLinkActiveOptions]="item.route === '/dashboard' || item.route === '/manager' ? { exact: false } : { exact: true }"
         >
           <a [routerLink]="item.route" [attr.aria-label]="item.label">
             <span class="material-symbols-outlined" aria-hidden="true">

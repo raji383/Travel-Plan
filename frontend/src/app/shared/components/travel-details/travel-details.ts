@@ -89,6 +89,8 @@ export class TravelDetails {
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
   readonly travelId = input.required<string>();
   readonly canEdit = input(false);
+  /** Separate from `canEdit`: allows viewing all reviews without editing the travel. */
+  readonly canViewFeedback = input(false);
   readonly backUrl = input<string | null>(null);
 
   /** Hooks for the next step (edit / add dialogs). */
