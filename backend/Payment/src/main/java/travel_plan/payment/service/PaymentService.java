@@ -42,7 +42,7 @@ import travel_plan.payment.repository.PaymentRepository;
 @RequiredArgsConstructor
 @Slf4j
 public class PaymentService {
-
+    private final EarningService earnings;
     private static final Set<PaymentStatus> ACTIVE = EnumSet.of(PaymentStatus.CREATED, PaymentStatus.PROCESSING,
             PaymentStatus.SUCCEEDED);
 
@@ -259,7 +259,11 @@ public class PaymentService {
             return;
         }
 
-        update(id, x -> x.markTravelNotified(clock.instant()));
+        update(id, x -> {
+            x.markTravelNotified(clock.instant());
+            if (confirmation.confirmed())
+                earnings.record(x);
+        });
         if (!confirmation.confirmed()) {
             // paid too late, or the subscription was cancelled meanwhile: give the money
             // back
@@ -302,7 +306,10 @@ public class PaymentService {
             return PaymentResponse.from(p);
 
         final UUID id = p.getId();
-        p = update(id, Payment::startRefund);
+        p = update(id, x -> {
+            x.startRefund();
+            earnings.reverse(x.getId());
+        });
         String refundKey = p.getIdempotencyKey() + "-refund"; // same key on every retry
 
         RefundResult result;

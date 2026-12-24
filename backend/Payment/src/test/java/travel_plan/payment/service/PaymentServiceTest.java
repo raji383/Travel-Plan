@@ -64,6 +64,7 @@ class PaymentServiceTest {
     @Mock private ChargeCurrencyConverter converter;
     @Mock private TransactionTemplate transactionTemplate;
     @Mock private PaymentProcessor processor;
+    @Mock private EarningService earningService;
 
     private PaymentService service;
     private AtomicReference<Payment> storedPayment;
@@ -71,7 +72,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new PaymentService(paymentRepository, gatewayRepository, processors, travelClient,
+        service = new PaymentService(earningService, paymentRepository, gatewayRepository, processors, travelClient,
                 converter, new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", Map.of("MAD",
                         new BigDecimal("0.10")), "test-token", 10, "http://localhost:3000"), transactionTemplate, clock);
 
