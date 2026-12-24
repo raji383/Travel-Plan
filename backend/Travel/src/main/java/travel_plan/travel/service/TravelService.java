@@ -122,7 +122,7 @@ public class TravelService {
                 travel.setStatus(TravelStatus.CANCELLED);
                 travel.setUpdatedBy(adminId);
                 travelRepository.save(travel);
-                subscriptionService.cancelAllForTravel(travel.getId(), adminId);
+                releaseSubscriptionsForCancelledTravel(travel, adminId);
                 eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
                 return "Travel canceled successfully";
         }
@@ -158,7 +158,14 @@ public class TravelService {
                 }
                 travel.setStatus(nextStatus);
                 travel.setUpdatedBy(adminId);
+                if (nextStatus == TravelStatus.CANCELLED) {
+                        releaseSubscriptionsForCancelledTravel(travel, adminId);
+                }
                 eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
+        }
+
+        private void releaseSubscriptionsForCancelledTravel(Travel travel, String adminId) {
+                subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         }
 
         private void validateReadyToPublish(Travel travel) {

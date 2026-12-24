@@ -204,6 +204,19 @@ class TravelServiceTest {
     }
 
     @Test
+    void changingStatusToCancelledAlsoCancelsSubscriptions() {
+        UUID travelId = UUID.randomUUID();
+        Travel travel = travel(travelId, "Trip");
+        travel.setStatus(TravelStatus.PUBLISHED);
+        when(travelRepository.findByIdForUpdate(travelId)).thenReturn(Optional.of(travel));
+
+        travelService.changeStatus(travelId, "admin", TravelStatus.CANCELLED);
+
+        assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
+        verify(subscriptionService).cancelAllForTravel(travelId, "admin");
+    }
+
+    @Test
     void discountTravelReturnsUpdatedPrices() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Trip");
