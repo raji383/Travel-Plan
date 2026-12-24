@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,6 +124,14 @@ public class TravelService {
         return travelMapper.toDetailResponse(
                 travel,
                 mediaRepository.findByTravelIdOrderByIdAsc(travel.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> getTravelIdsByManager(String managerId) {
+        return travelRepository.findByCreatedBy(managerId)
+                .stream()
+                .map(Travel::getId)
+                .toList();
     }
 
     @Transactional(readOnly = true)

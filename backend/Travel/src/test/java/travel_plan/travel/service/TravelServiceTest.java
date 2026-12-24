@@ -98,6 +98,20 @@ class TravelServiceTest {
     }
 
     @Test
+    void getTravelIdsByManagerReturnsOnlyManagerTravels() {
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        Travel first = travel(firstId, "First");
+        Travel second = travel(secondId, "Second");
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(first, second));
+
+        List<UUID> result = travelService.getTravelIdsByManager("manager-1");
+
+        assertThat(result).containsExactly(firstId, secondId);
+        verify(travelRepository).findByCreatedBy("manager-1");
+    }
+
+    @Test
     void getTravelsDelegatesSearchAndPaginationToSearchService() {
         var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
         when(searchServiceClient.searchTravels(

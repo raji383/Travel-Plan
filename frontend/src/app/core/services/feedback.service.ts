@@ -22,6 +22,23 @@ export class FeedbackService {
     );
   }
 
+  /** Get feedback for travels owned by the signed-in manager (GET /api/feedback/manager). */
+  getManagerFeedback(): Observable<Feedback[]> {
+    return this.http.get<Feedback[]>(`${this.apiUrl}/manager`);
+  }
+
+  /** Get all feedback for administrators (GET /api/feedback/admin). */
+  getAdminFeedback(): Observable<Feedback[]> {
+    return this.http.get<Feedback[]>(`${this.apiUrl}/admin`);
+  }
+
+  /** Moderate/delete a feedback entry as an administrator (DELETE /api/feedback/{id}). */
+  deleteFeedback(feedbackId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.apiUrl}/${encodeURIComponent(feedbackId)}`,
+    );
+  }
+
   /** Submit feedback for a travel (POST /api/feedback/travels/{travelId}). */
   createFeedback(travelId: string, request: CreateFeedbackRequest): Observable<Feedback> {
     return this.http.post<Feedback>(

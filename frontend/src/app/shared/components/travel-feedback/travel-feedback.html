@@ -44,10 +44,12 @@
           <span>Your comment</span>
           <textarea
             rows="4"
+            [attr.maxlength]="commentMaxLength"
             placeholder="What did you like? What could be better?"
             [value]="feedbackComment.value"
             (input)="onFeedbackInput($event)"
           ></textarea>
+          <small>{{ feedbackComment.value.length }}/{{ commentMaxLength }}</small>
         </label>
 
         @if (feedbackError()) {
@@ -59,7 +61,7 @@
           <button
             type="submit"
             class="btn-primary"
-            [disabled]="feedbackBusy() || !ratingSelected() || !feedbackComment.value.trim()"
+            [disabled]="feedbackBusy() || !ratingSelected() || !feedbackComment.value.trim() || feedbackComment.invalid"
           >
             {{ feedbackBusy() ? 'Submitting…' : 'Submit review' }}
           </button>

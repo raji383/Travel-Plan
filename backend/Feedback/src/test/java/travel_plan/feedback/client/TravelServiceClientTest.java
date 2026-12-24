@@ -5,12 +5,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.RestClient;
 
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
@@ -70,6 +73,31 @@ class TravelServiceClientTest {
 
         var client = new TravelServiceClient(builder);
         var result = client.getTravel(travelId, userId, role);
+
+        assertThat(result).isEqualTo(expected);
+    }
+
+    @Test
+    void getManagerTravelIdsReturnsOwnedTravelIds() {
+        var managerId = "manager-1";
+        var role = "TRAVEL_MANAGER";
+        var expected = List.of(UUID.randomUUID(), UUID.randomUUID());
+
+        var builder = mock(RestClient.Builder.class);
+        when(builder.baseUrl("http://travel")).thenReturn(builder);
+        when(builder.build()).thenReturn(restClient);
+
+        when(restClient.get()).thenReturn(requestHeadersUriSpec);
+        when(requestHeadersUriSpec.uri("/api/travels/internal/managers/{managerId}/travels", managerId))
+                .thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Authenticated-User-Id", managerId)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
+        when(responseSpec.body(ArgumentMatchers.<ParameterizedTypeReference<List<UUID>>>any()))
+                .thenReturn(expected);
+
+        var client = new TravelServiceClient(builder);
+        var result = client.getManagerTravelIds(managerId, managerId, role);
 
         assertThat(result).isEqualTo(expected);
     }

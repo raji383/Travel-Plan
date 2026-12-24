@@ -111,35 +111,88 @@ public class FeedbackService {
         }
 
         public List<FeedbackResponse> getTravelFeedback(UUID travelId, Authentication authentication) {
-            String userId = authentication.getName();
-            String role = extractRole(authentication);
+                String userId = authentication.getName();
+                String role = extractRole(authentication);
 
-            // Verify the travel exists and check ownership for managers
-            TravelSnapshot travel = travelServiceClient.getTravel(travelId, userId, role);
+                // Verify the travel exists and check ownership for managers
+                TravelSnapshot travel = travelServiceClient.getTravel(travelId, userId, role);
 
-            if ("TRAVEL_MANAGER".equals(role)) {
-                if (!userId.equals(travel.createdBy())) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN,
-                            "You can only view feedback for your own travels");
+                return switch (role) {
+                        case "TRAVELER" -> feedbackRepository
+                                        .findAllByTravelIdAndTravelerId(travelId, userId)
+                                        .stream()
+                                        .map(FeedbackResponse::from)
+                                        .toList();
+                        case "TRAVEL_MANAGER" -> {
+                                if (!userId.equals(travel.createdBy())) {
+                                        throw new ResponseStatusException(
+                                                        HttpStatus.FORBIDDEN,
+                                                        "You can only view feedback for your own travels");
+                                }
+                                yield feedbackRepository
+                                                .findAllByTravelIdOrderByCreatedAtDesc(travelId)
+                                                .stream()
+                                                .map(FeedbackResponse::from)
+                                                .toList();
+                        }
+                        case "ADMIN" -> feedbackRepository
+                                        .findAllByTravelIdOrderByCreatedAtDesc(travelId)
+                                        .stream()
+                                        .map(FeedbackResponse::from)
+                                        .toList();
+                        default -> throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "You are not allowed to view feedback");
+                };
+        }
+
+        public List<FeedbackResponse> getManagerFeedback(Authentication authentication) {
+                String userId = authentication.getName();
+                requireRole(authentication, "TRAVEL_MANAGER");
+
+                List<UUID> travelIds = travelServiceClient.getManagerTravelIds(
+                                userId,
+                                userId,
+                                "TRAVEL_MANAGER");
+
+                if (travelIds.isEmpty()) {
+                        return List.of();
                 }
-            }
 
-            if ("TRAVELER".equals(role)) {
-                // Travelers can only see their own feedback
                 return feedbackRepository
-                        .findAllByTravelIdAndTravelerId(travelId, userId)
-                        .stream()
-                        .map(FeedbackResponse::from)
-                        .toList();
-            }
+                                .findAllByTravelIdInOrderByCreatedAtDesc(travelIds)
+                                .stream()
+                                .map(FeedbackResponse::from)
+                                .toList();
+        }
 
-            // ADMIN: all feedback for the travel
-            return feedbackRepository
-                        .findAllByTravelIdOrderByCreatedAtDesc(travelId)
-                        .stream()
-                        .map(FeedbackResponse::from)
-                        .toList();
+        public List<FeedbackResponse> getAdminFeedback(Authentication authentication) {
+                requireRole(authentication, "ADMIN");
+
+                return feedbackRepository
+                                .findAllByOrderByCreatedAtDesc()
+                                .stream()
+                                .map(FeedbackResponse::from)
+                                .toList();
+        }
+
+        public void deleteFeedback(UUID feedbackId, Authentication authentication) {
+                requireRole(authentication, "ADMIN");
+
+                Feedback feedback = feedbackRepository.findById(feedbackId)
+                                .orElseThrow(() -> new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Feedback not found"));
+                feedbackRepository.delete(feedback);
+        }
+
+        private void requireRole(Authentication authentication, String expectedRole) {
+                String role = extractRole(authentication);
+                if (!expectedRole.equals(role)) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "This action requires the " + expectedRole + " role");
+                }
         }
 
         private String extractRole(Authentication authentication) {

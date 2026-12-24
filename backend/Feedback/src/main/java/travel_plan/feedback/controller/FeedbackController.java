@@ -48,4 +48,26 @@ public class FeedbackController {
         return ResponseEntity.ok(
                 feedbackService.getTravelFeedback(travelId, authentication));
     }
+
+    @GetMapping("/manager")
+    public ResponseEntity<List<FeedbackResponse>> getManagerFeedback(
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                feedbackService.getManagerFeedback(authentication));
+    }
+
+    @GetMapping("/admin")
+    public ResponseEntity<List<FeedbackResponse>> getAdminFeedback(
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                feedbackService.getAdminFeedback(authentication));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteFeedback(
+            @PathVariable UUID id,
+            Authentication authentication) {
+        feedbackService.deleteFeedback(id, authentication);
+        return ResponseEntity.noContent().build();
+    }
 }

@@ -86,6 +86,21 @@ Travel and destination changes are mirrored to that graph.
 An example travel payload collection is available in
 [testTravel.json](testTravel.json).
 
+## Feedback
+
+| Method | Route | Roles | Description |
+|---|---|---|---|
+| POST | `/api/feedback/travels/{travelId}` | Traveler | Submit feedback for an eligible confirmed subscription |
+| GET | `/api/feedback/me` | Authenticated user | List the signed-in traveler's own feedback |
+| GET | `/api/feedback/travels/{travelId}` | Traveler, Travel Manager, Admin | Traveler sees own feedback; manager sees feedback for owned travels; admin sees all |
+| GET | `/api/feedback/manager` | Travel Manager | List feedback for travels owned by the signed-in manager |
+| GET | `/api/feedback/admin` | Admin | List all feedback |
+| DELETE | `/api/feedback/{id}` | Admin | Moderate and delete a feedback entry |
+
+Feedback comments are required and limited to 2000 characters; ratings must be
+between 1 and 5. These limits are enforced by both the backend and the Angular
+client.
+
 ## Payment Gateway administration
 
 | Method | Route | Description |

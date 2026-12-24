@@ -61,6 +61,27 @@ describe('FeedbackService', () => {
     request.flush(expected);
   });
 
+  it('gets manager feedback for owned travels', () => {
+    service.getManagerFeedback().subscribe();
+    const request = http.expectOne(`${apiUrl}/manager`);
+    expect(request.request.method).toBe('GET');
+    request.flush([]);
+  });
+
+  it('gets all feedback for admins', () => {
+    service.getAdminFeedback().subscribe();
+    const request = http.expectOne(`${apiUrl}/admin`);
+    expect(request.request.method).toBe('GET');
+    request.flush([]);
+  });
+
+  it('deletes feedback as a moderator', () => {
+    service.deleteFeedback('fb-1').subscribe();
+    const request = http.expectOne(`${apiUrl}/fb-1`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
+  });
+
   it('creates feedback with the correct payload', () => {
     const created: Feedback = {
       id: 'fb-1',

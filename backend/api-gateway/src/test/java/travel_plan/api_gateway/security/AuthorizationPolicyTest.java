@@ -28,6 +28,9 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/subscriptions/me"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels"));
         assertTrue(policy.isProtectedAdministrationPath("/api/travels/123"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/feedback"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/feedback/admin"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/feedback/manager"));
         assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
@@ -198,6 +201,28 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.empty(),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/traveler/role-request"));
+    }
+
+    @Test
+    void mapsFeedbackEndpointsToPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/me"));
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/travels/123"));
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/manager"));
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/admin"));
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/feedback/travels/123"));
+        assertEquals(
+                Optional.of(Privilege.FEEDBACK_DELETE),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/feedback/123"));
     }
 
     @Test

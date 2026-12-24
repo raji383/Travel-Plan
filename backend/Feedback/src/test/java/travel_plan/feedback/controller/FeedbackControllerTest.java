@@ -1,6 +1,7 @@
 package travel_plan.feedback.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -70,5 +71,42 @@ class FeedbackControllerTest {
 
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(result.getBody()).isEqualTo(response);
+    }
+
+    @Test
+    void getManagerFeedbackReturnsOk() {
+        var auth = new UsernamePasswordAuthenticationToken("manager-1", "",
+                List.of(new SimpleGrantedAuthority("ROLE_TRAVEL_MANAGER")));
+        var response = List.<FeedbackResponse>of();
+        when(feedbackService.getManagerFeedback(auth)).thenReturn(response);
+
+        var result = controller.getManagerFeedback(auth);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).isEqualTo(response);
+    }
+
+    @Test
+    void getAdminFeedbackReturnsOk() {
+        var auth = new UsernamePasswordAuthenticationToken("admin-1", "",
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        var response = List.<FeedbackResponse>of();
+        when(feedbackService.getAdminFeedback(auth)).thenReturn(response);
+
+        var result = controller.getAdminFeedback(auth);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody()).isEqualTo(response);
+    }
+
+    @Test
+    void deleteFeedbackReturnsNoContent() {
+        var auth = new UsernamePasswordAuthenticationToken("admin-1", "",
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        var result = controller.deleteFeedback(FEEDBACK_ID, auth);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(feedbackService).deleteFeedback(FEEDBACK_ID, auth);
     }
 }

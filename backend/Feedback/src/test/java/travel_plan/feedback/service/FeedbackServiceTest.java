@@ -215,9 +215,126 @@ class FeedbackServiceTest {
                 List.of(new SimpleGrantedAuthority("SCOPE_read")));
 
         assertThatThrownBy(() -> service.create(TRAVEL_ID,
-                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), noRoleAuth))
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, "Good trip"), noRoleAuth))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void getManagerFeedbackReturnsOnlyFeedbackForOwnedTravels() {
+        var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
+        var feedback = feedback(TRAVEL_ID, "manager-review");
+        when(travelServiceClient.getManagerTravelIds("manager-1", "manager-1", "TRAVEL_MANAGER"))
+                .thenReturn(List.of(TRAVEL_ID));
+        when(feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(List.of(TRAVEL_ID)))
+                .thenReturn(List.of(feedback));
+
+        var result = service.getManagerFeedback(managerAuth);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).comment()).isEqualTo("manager-review");
+        verify(feedbackRepository).findAllByTravelIdInOrderByCreatedAtDesc(List.of(TRAVEL_ID));
+    }
+
+    @Test
+    void getManagerFeedbackReturnsEmptyWhenManagerOwnsNoTravels() {
+        var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
+        when(travelServiceClient.getManagerTravelIds("manager-1", "manager-1", "TRAVEL_MANAGER"))
+                .thenReturn(List.of());
+
+        var result = service.getManagerFeedback(managerAuth);
+
+        assertThat(result).isEmpty();
+        verify(feedbackRepository, never()).findAllByTravelIdInOrderByCreatedAtDesc(any());
+    }
+
+    @Test
+    void getManagerFeedbackRejectsAdminAndTraveler() {
+        assertForbidden(() -> service.getManagerFeedback(authFor("admin-1", "ROLE_ADMIN")));
+        assertForbidden(() -> service.getManagerFeedback(authFor("traveler-1", "ROLE_TRAVELER")));
+        verify(travelServiceClient, never()).getManagerTravelIds(any(), any(), any());
+    }
+
+    @Test
+    void getAdminFeedbackReturnsAllFeedback() {
+        var adminAuth = authFor("admin-1", "ROLE_ADMIN");
+        var feedback = feedback(TRAVEL_ID, "admin-review");
+        when(feedbackRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(feedback));
+
+        var result = service.getAdminFeedback(adminAuth);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).comment()).isEqualTo("admin-review");
+    }
+
+    @Test
+    void getAdminFeedbackRejectsManagerAndTraveler() {
+        assertForbidden(() -> service.getAdminFeedback(authFor("manager-1", "ROLE_TRAVEL_MANAGER")));
+        assertForbidden(() -> service.getAdminFeedback(authFor("traveler-1", "ROLE_TRAVELER")));
+        verify(feedbackRepository, never()).findAllByOrderByCreatedAtDesc();
+    }
+
+    @Test
+    void deleteFeedbackDeletesForAdmin() {
+        var adminAuth = authFor("admin-1", "ROLE_ADMIN");
+        var feedback = feedback(TRAVEL_ID, "to-remove");
+        when(feedbackRepository.findById(feedback.getId())).thenReturn(java.util.Optional.of(feedback));
+
+        service.deleteFeedback(feedback.getId(), adminAuth);
+
+        verify(feedbackRepository).delete(feedback);
+    }
+
+    @Test
+    void deleteFeedbackRejectsManagerAndTraveler() {
+        UUID feedbackId = UUID.randomUUID();
+        assertForbidden(() -> service.deleteFeedback(feedbackId, authFor("manager-1", "ROLE_TRAVEL_MANAGER")));
+        assertForbidden(() -> service.deleteFeedback(feedbackId, authFor("traveler-1", "ROLE_TRAVELER")));
+        verify(feedbackRepository, never()).findById(any());
+    }
+
+    @Test
+    void deleteFeedbackReturnsNotFoundWhenMissing() {
+        UUID feedbackId = UUID.randomUUID();
+        when(feedbackRepository.findById(feedbackId)).thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> service.deleteFeedback(feedbackId, authFor("admin-1", "ROLE_ADMIN")))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(HttpStatus.NOT_FOUND);
+        verify(feedbackRepository, never()).delete(any(Feedback.class));
+    }
+
+    @Test
+    void getTravelFeedbackAllowsManagerForOwnedTravelAndRejectsOtherManager() {
+        var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
+        var feedback = feedback(TRAVEL_ID, "owned");
+        when(travelServiceClient.getTravel(TRAVEL_ID, "manager-1", "TRAVEL_MANAGER"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "manager-1"));
+        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+                .thenReturn(List.of(feedback));
+
+        assertThat(service.getTravelFeedback(TRAVEL_ID, managerAuth)).hasSize(1);
+
+        var otherManagerAuth = authFor("manager-2", "ROLE_TRAVEL_MANAGER");
+        when(travelServiceClient.getTravel(TRAVEL_ID, "manager-2", "TRAVEL_MANAGER"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "manager-1"));
+        assertForbidden(() -> service.getTravelFeedback(TRAVEL_ID, otherManagerAuth));
+    }
+
+    @Test
+    void getTravelFeedbackAllowsAdminAndRejectsUnknownRole() {
+        var adminAuth = authFor("admin-1", "ROLE_ADMIN");
+        when(travelServiceClient.getTravel(TRAVEL_ID, "admin-1", "ADMIN"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "manager-1"));
+        when(feedbackRepository.findAllByTravelIdOrderByCreatedAtDesc(TRAVEL_ID))
+                .thenReturn(List.of(feedback(TRAVEL_ID, "all")));
+
+        assertThat(service.getTravelFeedback(TRAVEL_ID, adminAuth)).hasSize(1);
+
+        var supportAuth = authFor("support-1", "ROLE_SUPPORT");
+        when(travelServiceClient.getTravel(TRAVEL_ID, "support-1", "SUPPORT"))
+                .thenReturn(new TravelSnapshot(TRAVEL_ID, "Trip", null, null, "COMPLETED", "manager-1"));
+        assertForbidden(() -> service.getTravelFeedback(TRAVEL_ID, supportAuth));
     }
 
     @Test
@@ -228,9 +345,31 @@ class FeedbackServiceTest {
                 .thenThrow(new DataIntegrityViolationException("duplicate"));
 
         assertThatThrownBy(() -> service.create(TRAVEL_ID,
-                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, null), authentication))
+                new CreateFeedbackRequest(SUBSCRIPTION_ID, 4, "Good trip"), authentication))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    private void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable callable) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting("statusCode").isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    private UsernamePasswordAuthenticationToken authFor(String userId, String authority) {
+        return new UsernamePasswordAuthenticationToken(userId, "",
+                List.of(new SimpleGrantedAuthority(authority)));
+    }
+
+    private Feedback feedback(UUID travelId, String comment) {
+        var feedback = new Feedback();
+        feedback.setId(UUID.randomUUID());
+        feedback.setTravelId(travelId);
+        feedback.setSubscriptionId(SUBSCRIPTION_ID);
+        feedback.setTravelerId(USER_ID);
+        feedback.setRating(4);
+        feedback.setComment(comment);
+        return feedback;
     }
 
     private void stubEligibleSubscription(String status, String travelerId, LocalDate endDate, String travelStatus) {

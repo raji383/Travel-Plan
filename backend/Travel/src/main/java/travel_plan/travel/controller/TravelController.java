@@ -80,6 +80,11 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
     }
 
+    @GetMapping("/internal/managers/{managerId}/travels")
+    public ResponseEntity<List<UUID>> getManagerTravelIds(@PathVariable String managerId) {
+        return ResponseEntity.ok(travelService.getTravelIdsByManager(managerId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<TravelDetailResponse> getTravelById(@PathVariable UUID id) {
         return ResponseEntity.ok(travelService.getById(id));

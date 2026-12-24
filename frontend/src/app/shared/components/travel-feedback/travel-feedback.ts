@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { FormControl } from '@angular/forms';
+import { FormControl, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -33,7 +33,11 @@ export class TravelFeedback {
   protected readonly myFeedback = signal<Feedback | null>(null);
   protected readonly ratingSelected = signal<FeedbackRating | null>(null);
   protected readonly showFeedbackForm = signal(false);
-  protected readonly feedbackComment = new FormControl('', { nonNullable: true });
+  protected readonly commentMaxLength = 2000;
+  protected readonly feedbackComment = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(this.commentMaxLength)],
+  });
 
   /** The signed-in traveler's own subscriptions, loaded for eligibility checks. */
   protected readonly subscriptions = signal<TravelSubscription[]>([]);
@@ -138,8 +142,16 @@ export class TravelFeedback {
 
     const rating = this.ratingSelected();
     const comment = this.feedbackComment.value.trim();
-    if (!rating || !comment) {
-      this.feedbackError.set('Please select a rating and add a comment.');
+    if (!rating) {
+      this.feedbackError.set('Please select a rating.');
+      return;
+    }
+    if (!comment) {
+      this.feedbackError.set('Please add a comment.');
+      return;
+    }
+    if (comment.length > this.commentMaxLength) {
+      this.feedbackError.set(`Comment cannot exceed ${this.commentMaxLength} characters.`);
       return;
     }
 
