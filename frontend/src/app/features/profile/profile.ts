@@ -1,16 +1,18 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService, RoleChangeRequest } from '../../core/services/admin.service';
+import { ManagerPayoutService } from '../../core/services/manager-payout.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { User } from '../../shared/models/auth';
 import { SubscriptionStatus, TravelSubscription } from '../../shared/models/subscription';
 import { CurrentSubmission } from './current-submission';
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, RouterLink, CurrentSubmission],
+  imports: [CurrencyPipe, DatePipe, RouterLink, ReactiveFormsModule, CurrentSubmission],
   selector: 'app-profile',
   styleUrl: './profile.css',
   templateUrl: './profile.html',
@@ -18,6 +20,7 @@ import { CurrentSubmission } from './current-submission';
 export class Profile implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly adminService = inject(AdminService);
+  private readonly payoutService = inject(ManagerPayoutService);
   private readonly subscriptionService = inject(SubscriptionService);
 
   readonly user = signal<User | null>(null);
@@ -33,6 +36,17 @@ export class Profile implements OnInit {
   readonly roleRequestError = signal('');
   readonly roleRequestMessage = signal('');
   readonly roleRequestSubmitting = signal(false);
+  readonly payoutLoading = signal(false);
+  readonly payoutSaving = signal(false);
+  readonly payoutError = signal('');
+  readonly payoutMessage = signal('');
+
+  readonly payoutForm = new FormGroup({
+    paypalEmail: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email, Validators.maxLength(127)],
+    }),
+  });
 
   readonly currentSubmission = computed(() =>
     this.subscriptions().find((item) =>
@@ -71,6 +85,7 @@ export class Profile implements OnInit {
         this.user.set(user);
         this.userLoading.set(false);
         if (user.role === 'TRAVELER') this.loadRoleRequest();
+        if (user.role === 'TRAVEL_MANAGER' || user.role === 'ADMIN') this.loadPayoutProfile();
       },
       error: () => {
         this.userError.set('We could not load your profile. Please try again.');
@@ -110,6 +125,44 @@ export class Profile implements OnInit {
       error: (error) => {
         this.roleRequestError.set(error?.error?.message ?? 'Could not submit your request. Please try again.');
         this.roleRequestSubmitting.set(false);
+      },
+    });
+  }
+
+  loadPayoutProfile(): void {
+    this.payoutLoading.set(true);
+    this.payoutError.set('');
+    this.payoutService.getPaypalEmail().subscribe({
+      next: (response) => {
+        this.payoutForm.controls.paypalEmail.setValue(response.paypalEmail ?? '');
+        this.payoutLoading.set(false);
+      },
+      error: () => {
+        this.payoutError.set('We could not load your payout account. Please try again.');
+        this.payoutLoading.set(false);
+      },
+    });
+  }
+
+  savePayoutProfile(): void {
+    if (this.payoutSaving() || this.payoutForm.invalid) {
+      this.payoutForm.markAllAsTouched();
+      return;
+    }
+
+    this.payoutSaving.set(true);
+    this.payoutError.set('');
+    this.payoutMessage.set('');
+    const paypalEmail = this.payoutForm.controls.paypalEmail.value.trim();
+    this.payoutService.updatePaypalEmail(paypalEmail).subscribe({
+      next: (response) => {
+        this.payoutForm.controls.paypalEmail.setValue(response.paypalEmail ?? paypalEmail);
+        this.payoutMessage.set('Your PayPal payout account has been saved.');
+        this.payoutSaving.set(false);
+      },
+      error: (error) => {
+        this.payoutError.set(error?.error?.message ?? 'We could not save your payout account. Please try again.');
+        this.payoutSaving.set(false);
       },
     });
   }

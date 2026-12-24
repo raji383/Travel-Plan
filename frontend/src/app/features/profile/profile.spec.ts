@@ -8,6 +8,7 @@ import { AdminService } from '../../core/services/admin.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { CheckoutPaymentService } from '../../core/services/checkout-payment.service';
 import { CheckoutRedirectService } from '../../core/services/checkout-redirect.service';
+import { ManagerPayoutService } from '../../core/services/manager-payout.service';
 import { CheckoutPaymentMethod, PaymentProvider } from '../../shared/models/payment';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { Profile } from './profile';
@@ -19,6 +20,7 @@ describe('Profile', () => {
   const subscriptionService = { listMine: vi.fn(), cancel: vi.fn() };
   const checkoutPaymentService = { create: vi.fn() };
   const checkoutRedirectService = { go: vi.fn() };
+  const payoutService = { getPaypalEmail: vi.fn(), updatePaypalEmail: vi.fn() };
   const pending: TravelSubscription = {
     id: 'submission-current',
     travelId: 'travel-current',
@@ -65,6 +67,12 @@ describe('Profile', () => {
       completedAt: null, approveUrl: 'https://paypal.test/checkoutnow?token=order-1',
     }));
     checkoutRedirectService.go.mockReset();
+    payoutService.getPaypalEmail.mockReset().mockReturnValue(of({
+      userId: 'traveler-1', paypalEmail: 'manager@example.com',
+    }));
+    payoutService.updatePaypalEmail.mockReset().mockImplementation((email: string) => of({
+      userId: 'traveler-1', paypalEmail: email,
+    }));
     adminService.getMyRoleChangeRequest.mockReset().mockReturnValue(of(null));
     adminService.requestTravelManagerRole.mockReset().mockReturnValue(of({
       id: 'role-request-1', travelerId: 'traveler-1', firstName: 'Taylor', lastName: 'Traveler',
@@ -80,6 +88,7 @@ describe('Profile', () => {
         { provide: SubscriptionService, useValue: subscriptionService },
         { provide: CheckoutPaymentService, useValue: checkoutPaymentService },
         { provide: CheckoutRedirectService, useValue: checkoutRedirectService },
+        { provide: ManagerPayoutService, useValue: payoutService },
       ],
     }).compileComponents();
 
@@ -97,6 +106,24 @@ describe('Profile', () => {
     expect(text).toContain('Atlas Escape');
     expect(text).toContain('City Weekend');
     expect(fixture.componentInstance.currentSubmission()?.id).toBe(pending.id);
+  });
+
+  it('loads and saves the travel manager PayPal payout account', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(payoutService.getPaypalEmail).toHaveBeenCalledOnce();
+    expect(element.textContent).toContain('PayPal payout account');
+
+    const emailInput = element.querySelector<HTMLInputElement>('#paypal-email');
+    expect(emailInput?.value).toBe('manager@example.com');
+
+    emailInput!.value = 'payments@example.com';
+    emailInput!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.payout-button')?.click();
+    fixture.detectChanges();
+
+    expect(payoutService.updatePaypalEmail).toHaveBeenCalledWith('payments@example.com');
+    expect(element.textContent).toContain('Your PayPal payout account has been saved.');
   });
 
   it('creates a PayPal checkout for a pending submission without marking it paid', () => {

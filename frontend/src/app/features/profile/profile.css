@@ -44,6 +44,21 @@ dd { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
 .manager-status.rejected { background: #fef2f2; color: #b91c1c; }
 .manager-status small { display: block; margin-top: 3px; line-height: 1.4; }
 
+.payout-card { padding: 22px; }
+.payout-heading { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; }
+.payout-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; background: var(--soft); color: var(--blue); }
+.payout-heading h2 { font-size: 1.05rem; }
+.payout-heading p { margin-top: 4px; color: var(--muted); font-size: .82rem; line-height: 1.45; }
+.payout-card form { display: flex; flex-direction: column; }
+.payout-card label { margin-bottom: 7px; color: #334155; font-size: .78rem; font-weight: 700; }
+.payout-card input { width: 100%; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 12px; color: #16213e; font: inherit; }
+.payout-card input:focus { border-color: var(--blue); outline: 3px solid #dbeafe; }
+.payout-status { color: var(--muted); font-size: .875rem; }
+.field-error, .payout-error { color: #b91c1c; font-size: .78rem; margin-top: 7px; }
+.payout-success { color: #047857; font-size: .78rem; margin-top: 7px; }
+.payout-button { width: 100%; min-height: 44px; margin-top: 14px; border: 0; border-radius: 8px; background: var(--blue); color: #fff; font: 700 .875rem inherit; cursor: pointer; }
+.payout-button:disabled { opacity: .55; cursor: wait; }
+
 .section-heading h2 { font-size: 1.35rem; }
 .count { display: grid; place-items: center; min-width: 36px; height: 36px; border-radius: 10px; background: var(--soft); color: var(--blue); font-weight: 700; }
 app-current-submission { display: block; }
