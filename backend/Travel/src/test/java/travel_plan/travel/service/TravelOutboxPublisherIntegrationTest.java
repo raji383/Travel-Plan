@@ -23,6 +23,8 @@ import travel_plan.travel.model.enums.OutboxStatus;
 import travel_plan.travel.repository.OutboxEventRepository;
 
 @SpringBootTest(properties = {
+        "INTERNAL_TOKEN=test-internal-token",
+        "travel.payment-release-outbox.enabled=false",
         "travel.recommendation-outbox.enabled=false",
         "travel.recommendation-outbox.backfill-enabled=false"
 })

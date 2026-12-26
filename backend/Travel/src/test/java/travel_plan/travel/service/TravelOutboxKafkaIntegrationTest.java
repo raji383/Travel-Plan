@@ -25,6 +25,8 @@ import travel_plan.travel.repository.OutboxEventRepository;
 
 @SpringBootTest(properties = {
         "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}",
+        "INTERNAL_TOKEN=test-internal-token",
+        "travel.payment-release-outbox.enabled=false",
         "travel.recommendation-outbox.enabled=false",
         "travel.recommendation-outbox.backfill-enabled=false"
 })
