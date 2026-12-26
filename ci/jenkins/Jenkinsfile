@@ -187,7 +187,7 @@ pipeline {
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
                     ]) {
-                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
+                        sh 'ci/jenkins/scripts/prepare-production-env.sh "$PROD_ENV_FILE"'
 
                         try {
                             echo "Deploying release: ${imageTag}"
@@ -302,7 +302,7 @@ pipeline {
                     withCredentials([
                         file(credentialsId: 'travel-plan-env', variable: 'PROD_ENV_FILE')
                     ]) {
-                        sh "ci/jenkins/scripts/prepare-production-env.sh '${env.PROD_ENV_FILE}'"
+                        sh 'ci/jenkins/scripts/prepare-production-env.sh "$PROD_ENV_FILE"'
 
                         try {
                             sh "ci/jenkins/scripts/rollback-production.sh '${selectedTag}' '${currentTag}' ${deployServices.join(' ')}"
