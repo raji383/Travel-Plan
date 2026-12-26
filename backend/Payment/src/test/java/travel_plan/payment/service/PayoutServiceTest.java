@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -135,6 +139,43 @@ class PayoutServiceTest {
         verify(earningRepository).findByStatusAndTravelEndDateBefore(EarningStatus.PENDING, TODAY);
         verifyNoInteractions(userClient, payPalClient, payoutRepository);
     }
+
+        @Test
+        void skipsManagersWithoutPaypalEmail() {
+        ManagerEarning earning = earning(TODAY.minusDays(1));
+        when(earningRepository.findByStatusAndTravelEndDateBefore(EarningStatus.PENDING, TODAY))
+            .thenReturn(List.of(earning));
+        when(userClient.getPaypalEmail(MANAGER_ID)).thenReturn(Optional.empty());
+
+        service.runPayouts();
+
+        verifyNoInteractions(payPalClient, payoutRepository);
+        }
+
+        @Test
+        void releasesEarningsAfterPaypalRejectsPayout() {
+        runTransactionCallbacks();
+        ManagerEarning earning = earning(TODAY.minusDays(1));
+        ManagerPayout payout = ManagerPayout.create(
+            MANAGER_ID, MANAGER_EMAIL, new BigDecimal("90.00"), "USD");
+        ReflectionTestUtils.setField(payout, "id", PAYOUT_ID);
+        when(earningRepository.findByStatusAndTravelEndDateBefore(EarningStatus.PENDING, TODAY))
+            .thenReturn(List.of(earning));
+        when(userClient.getPaypalEmail(MANAGER_ID)).thenReturn(Optional.of(MANAGER_EMAIL));
+        when(earningRepository.findAllById(List.of(EARNING_ID))).thenReturn(List.of(earning));
+        when(payoutRepository.saveAndFlush(any(ManagerPayout.class))).thenReturn(payout);
+        when(payoutRepository.findById(PAYOUT_ID)).thenReturn(Optional.of(payout));
+        when(earningRepository.findByPayoutId(PAYOUT_ID.toString())).thenReturn(List.of(earning));
+        when(payPalClient.createPayout(anyString(), eq(MANAGER_EMAIL), eq(new BigDecimal("90.00")),
+            eq("USD"), eq(PAYOUT_ID.toString())))
+            .thenThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "Bad Request",
+                HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
+
+        service.runPayouts();
+
+        assertThat(payout.getStatus()).isEqualTo(PayoutStatus.FAILED);
+        assertThat(earning.getStatus()).isEqualTo(EarningStatus.PENDING);
+        }
 
     private ManagerEarning earning(LocalDate travelEndDate) {
         Payment payment = Payment.create(
