@@ -91,11 +91,6 @@ export interface TravelSuggestionDto {
   type: 'TRAVEL' | 'DESTINATION';
 }
 
-export interface PopularDestination {
-  name: string;
-  total: number;
-}
-
 export interface travelSearchParams {
   q?: string;
   status?: TravelStatus;

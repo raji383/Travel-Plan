@@ -141,6 +141,12 @@ services:
       REGISTRY_PORT: 8761
     ports:
       - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -164,9 +170,15 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8081}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
     
@@ -197,13 +209,19 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${TRAVEL_SERVER_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -217,9 +235,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     depends_on:
       eureka:
-        condition: service_started
+        condition: service_healthy
       elasticsearch:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SEARCH_SERVER_PORT:-8085}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -242,11 +266,18 @@ services:
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
       PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
       PAYPAL_CHECKOUT_URL: https://www.paypal.com/checkoutnow
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL to the public HTTPS origin in .env}
     depends_on:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8083}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -270,11 +301,17 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8084}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -304,7 +341,7 @@ services:
       RECOMMENDATION_KAFKA_RETRY_INTERVAL_MS: 1000
     depends_on:
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
@@ -338,17 +375,25 @@ services:
       redis:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       users:
-        condition: service_started
+        condition: service_healthy
       travel:
-        condition: service_started
+        condition: service_healthy
+      search-service:
+        condition: service_healthy
       payment:
-        condition: service_started
+        condition: service_healthy
       feedback:
-        condition: service_started
+        condition: service_healthy
       recommendation:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost:$${API_GATEWAY_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -361,7 +406,13 @@ services:
       - ./frontend/certs:/etc/nginx/certs:ro
     depends_on:
       api-gateway:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     networks:
       - travel-network
 

@@ -250,8 +250,6 @@ services:
         condition: service_healthy
       eureka:
         condition: service_healthy
-      neo4j:
-        condition: service_started
       elasticsearch:
         condition: service_healthy
       kafka:
@@ -268,9 +266,6 @@ services:
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
-      NEO4J_URI: bolt://neo4j:7687
-      NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
       SPRING_ELASTICSEARCH_URIS: ${SPRING_ELASTICSEARCH_URIS:-http://elasticsearch:9200}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       RECOMMENDATION_TRAVEL_TOPIC: travel-events
@@ -344,7 +339,7 @@ services:
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
       PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
       PAYPAL_CHECKOUT_URL: https://www.sandbox.paypal.com/checkoutnow
-      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4201}
     volumes:
       - ./backend/Payment:/app
       - maven_repository:/root/.m2

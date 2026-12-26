@@ -44,13 +44,14 @@ public class Filter implements GlobalFilter, Ordered {
     private final ReactiveStringRedisTemplate reactiveRedis;
     private final WebClient.Builder webClientBuilder;
     private final String internalToken;
+    private final String gatewaySecret;
 
     public Filter(
         jwtUtil jwtUtil,
         AuthorizationPolicy authorizationPolicy,
         RolePrivilegeMapper rolePrivilegeMapper
     ) {
-        this(jwtUtil, authorizationPolicy, rolePrivilegeMapper, null, null, "");
+        this(jwtUtil, authorizationPolicy, rolePrivilegeMapper, null, null, "", "");
     }
 
     @Autowired
@@ -60,7 +61,8 @@ public class Filter implements GlobalFilter, Ordered {
         RolePrivilegeMapper rolePrivilegeMapper,
         ReactiveStringRedisTemplate reactiveRedis,
         WebClient.Builder webClientBuilder,
-        @Value("${app.internal-token:}") String internalToken
+        @Value("${app.internal-token:}") String internalToken,
+        @Value("${internal.gateway.secret:${INTERNAL_GATEWAY_SECRET:}}") String gatewaySecret
     ) {
         this.jwtUtil = jwtUtil;
         this.authorizationPolicy = authorizationPolicy;
@@ -68,6 +70,7 @@ public class Filter implements GlobalFilter, Ordered {
         this.reactiveRedis = reactiveRedis;
         this.webClientBuilder = webClientBuilder;
         this.internalToken = internalToken;
+        this.gatewaySecret = gatewaySecret;
     }
 
     @Override
@@ -81,6 +84,7 @@ public class Filter implements GlobalFilter, Ordered {
                 headers.remove("X-Authenticated-User-Id");
                 headers.remove("X-Authenticated-Role");
                 headers.remove("X-Internal-Token");
+                headers.remove(GATEWAY_SECRET_HEADER);
             })
             .build();
 
@@ -174,6 +178,9 @@ public class Filter implements GlobalFilter, Ordered {
                     .request(request -> request.headers(headers -> {
                         headers.set("X-Authenticated-User-Id", userId);
                         headers.set("X-Authenticated-Role", forwardedRole);
+                        if (gatewaySecret != null && !gatewaySecret.isBlank()) {
+                            headers.set(GATEWAY_SECRET_HEADER, gatewaySecret);
+                        }
                     }))
                     .build();
 

@@ -25,7 +25,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.dto.events.TravelDeletedEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent;
@@ -67,8 +66,6 @@ class TravelOutboxIntegrationTest {
 
     @MockBean
     private SearchIndexingClient searchIndexingClient;
-    @MockBean
-    private RecommendationServiceClient recommendationServiceClient;
     @MockBean
     private UserServiceFeignClient userServiceClient;
 

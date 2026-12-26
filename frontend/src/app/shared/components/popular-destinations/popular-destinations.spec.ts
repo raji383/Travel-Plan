@@ -7,7 +7,7 @@ import { PopularDestinations } from './popular-destinations';
 describe('PopularDestinations', () => {
   let fixture: ComponentFixture<PopularDestinations>;
   let httpTestingController: HttpTestingController;
-  const endpoint = `${environment.apiUrl}/api/travels/destinations/popular`;
+  const endpoint = `${environment.apiUrl}/api/recommendations/destinations/popular`;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -21,7 +21,7 @@ describe('PopularDestinations', () => {
 
   afterEach(() => httpTestingController.verify());
 
-  it('loads and displays ranked destinations from the Travel API', () => {
+  it('loads and displays ranked destinations from the Recommendation API', () => {
     fixture.detectChanges();
 
     const request = httpTestingController.expectOne(endpoint);

@@ -22,7 +22,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.exceptions.GlobalExceptionHandler;
@@ -51,9 +50,6 @@ class TravelControllerManagerSecurityTest {
 
     @Mock
     private DestinationRepository destinationRepository;
-
-    @Mock
-    private RecommendationServiceClient recommendationServiceClient;
 
     @Mock
     private TravelIndexDocumentMapper travelIndexDocumentMapper;
