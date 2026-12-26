@@ -66,18 +66,6 @@ public class ElasticsearchService {
             String sort,
             int page,
             int size) {
-        return search(text, status, startDate, endDate, transportType, page, size, null);
-    }
-
-    public PageResponse<TravelSummaryDto> search(
-            String text,
-            TravelStatus status,
-            LocalDate startDate,
-            LocalDate endDate,
-            TransportType transportType,
-            int page,
-            int size,
-            String createdBy) {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Invalid page or size parameters");
         }
@@ -90,9 +78,6 @@ public class ElasticsearchService {
         }
         if (!List.of("date", "price-asc", "price-desc").contains(sort)) {
             throw new IllegalArgumentException("Invalid sort option");
-        }
-        if (createdBy != null) {
-            return searchPostgres(text, status, startDate, endDate, transportType, page, size, createdBy);
         }
 
         BoolQuery.Builder bool = new BoolQuery.Builder();
@@ -165,8 +150,6 @@ public class ElasticsearchService {
         try {
             hits = elasticsearchOperations.search(query, TravelDocument.class);
         } catch (RuntimeException exception) {
-            log.warn("Elasticsearch travel search failed; using PostgreSQL search as a fallback", exception);
-            return searchPostgres(text, status, startDate, endDate, transportType, page, size, createdBy);
             log.warn("Elasticsearch travel search failed", exception);
             throw new IllegalStateException("Elasticsearch search unavailable", exception);
         }
