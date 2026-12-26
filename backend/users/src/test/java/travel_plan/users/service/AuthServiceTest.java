@@ -43,6 +43,9 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private AuthStateService authStateService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -170,7 +173,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token");
 
-        LoginResponse response = authService.login(loginRequest("reda@test.com", PASSWORD));
+        LoginResponse response = authService.login(loginRequest("reda@test.com", PASSWORD)).loginResponse();
 
         assertThat(response.token()).isEqualTo("jwt-token");
     }
@@ -182,7 +185,7 @@ class AuthServiceTest {
         when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt-token");
 
-        LoginResponse response = authService.login(loginRequest(" Reda@Test.com ", PASSWORD));
+        LoginResponse response = authService.login(loginRequest(" Reda@Test.com ", PASSWORD)).loginResponse();
 
         assertThat(response.token()).isEqualTo("jwt-token");
     }

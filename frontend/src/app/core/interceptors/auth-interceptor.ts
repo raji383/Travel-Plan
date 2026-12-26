@@ -1,8 +1,8 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core/primitives/di';
 import { Router } from '@angular/router';
-import { throwError } from 'rxjs/internal/observable/throwError';
-import { catchError } from 'rxjs/internal/operators/catchError';
+import { catchError } from 'rxjs';
+import { throwError } from 'rxjs';
 import { ErrorMessage } from '../services/error-message';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
@@ -20,7 +20,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
   return next(authReq).pipe(
     catchError((error: unknown) => {
-       if (error instanceof HttpErrorResponse && error.status === 401 && token) {
+      if (error instanceof HttpErrorResponse && error.status === 401 && token) {
         localStorage.removeItem('jwtToken');
         router.navigate(['/login']);
       }

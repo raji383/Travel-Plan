@@ -29,6 +29,9 @@ class RoleChangeRequestServiceTest {
     @Mock
     private UserRepository users;
 
+    @Mock
+    private AuthStateService authStateService;
+
     @InjectMocks
     private RoleChangeRequestService service;
 

@@ -94,6 +94,9 @@ jwt:
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION:3600000}
 
+app:
+  internal-token: ${INTERNAL_TOKEN:}
+
 eureka:
   instance:
     prefer-ip-address: true

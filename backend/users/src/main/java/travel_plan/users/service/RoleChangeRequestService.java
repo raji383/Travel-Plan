@@ -20,10 +20,13 @@ import travel_plan.users.repository.UserRepository;
 public class RoleChangeRequestService {
     private final RoleChangeRequestRepository requests;
     private final UserRepository users;
+    private final AuthStateService authStateService;
 
-    public RoleChangeRequestService(RoleChangeRequestRepository requests, UserRepository users) {
+    public RoleChangeRequestService(RoleChangeRequestRepository requests, UserRepository users,
+            AuthStateService authStateService) {
         this.requests = requests;
         this.users = users;
+        this.authStateService = authStateService;
     }
 
     @Transactional
@@ -57,10 +60,19 @@ public class RoleChangeRequestService {
         if (request.getStatus() != RoleChangeRequest.Status.PENDING)
             throw ApiException.conflict("This request has already been reviewed");
         User user = findUser(request.getTravelerId());
-        if (approve) user.setRole(Role.TRAVEL_MANAGER);
+        if (approve) {
+            user.setRole(Role.TRAVEL_MANAGER);
+            user.setTokenVersion(user.getTokenVersion() + 1);
+        }
         request.setStatus(approve ? RoleChangeRequest.Status.APPROVED : RoleChangeRequest.Status.REJECTED);
         request.setReviewedAt(Instant.now());
         users.save(user);
+        if (approve) {
+            UUID userId = user.getId();
+            String role = user.getRole().name();
+            int version = user.getTokenVersion();
+            authStateService.afterCommit(() -> authStateService.syncActiveUser(userId, role, version));
+        }
         return response(requests.save(request));
     }
 

@@ -2,6 +2,7 @@ package travel_plan.users.service;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,10 +23,13 @@ import travel_plan.users.repository.UserRepository;
 public class UsersService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthStateService authStateService;
 
-    public UsersService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UsersService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+            AuthStateService authStateService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.authStateService = authStateService;
     }
 
     public List<UserResponse> getAllUsers() {
@@ -60,12 +64,14 @@ public class UsersService {
         return saveUser(user);
     }
 
+    @Transactional
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
         User user = findUser(id);
         String email = normalizeEmail(request.getEmail());
         ensureEmailAvailableForUser(email, id);
         updatePasswordIfProvided(user, request);
 
+        Role previousRole = user.getRole();
         user.setFirstName(request.getUsername().trim());
         user.setLastName(request.getLastName());
         user.setEmail(email);
@@ -75,6 +81,17 @@ public class UsersService {
                 throw ApiException.badRequest("User role cannot be changed to ADMIN");
             }
             user.setRole(request.getRole());
+        }
+        boolean roleChanged = !Objects.equals(previousRole, user.getRole());
+        if (roleChanged) {
+            user.setTokenVersion(user.getTokenVersion() + 1);
+        }
+        userRepository.save(user);
+        if (roleChanged) {
+            UUID userId = user.getId();
+            String newRole = user.getRole().name();
+            int newVer = user.getTokenVersion();
+            authStateService.afterCommit(() -> authStateService.syncActiveUser(userId, newRole, newVer));
         }
 
         return saveUser(user);
@@ -90,6 +107,7 @@ public class UsersService {
             }
         }
         userRepository.delete(user);
+        authStateService.afterCommit(() -> authStateService.markUserDeleted(id));
     }
 
     // @Transactional
