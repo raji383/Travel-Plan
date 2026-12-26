@@ -1,0 +1,40 @@
+package travel_plan.recommendation.dto.events;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public record TravelUpsertedEvent(
+        UUID eventId,
+        String eventType,
+        Instant occurredAt,
+
+        UUID travelId,
+        String title,
+        String status,
+
+        LocalDate startDate,
+        LocalDate endDate,
+
+        BigDecimal finalPrice,
+        String currency,
+        long durationDays,
+
+        List<DestinationData> destinations,
+        List<String> transportTypes
+) {
+    public record DestinationData(
+            String city,
+            String country,
+            int position,
+            List<ActivityData> activities
+    ) {}
+
+    public record ActivityData(
+            String name,
+            BigDecimal price,
+            boolean optional
+    ) {}
+}

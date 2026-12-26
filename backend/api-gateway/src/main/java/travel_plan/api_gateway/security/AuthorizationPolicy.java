@@ -57,6 +57,10 @@ public class AuthorizationPolicy {
             PathPatternParser.defaultInstance.parse("/api/feedback/admin");
     private final PathPattern feedbackResource =
             PathPatternParser.defaultInstance.parse("/api/feedback/{id}");
+    private final PathPattern recommendationsCollection =
+            PathPatternParser.defaultInstance.parse("/api/recommendations");
+    private final PathPattern recommendationsSubpath =
+            PathPatternParser.defaultInstance.parse("/api/recommendations/{*segments}");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
@@ -71,6 +75,8 @@ public class AuthorizationPolicy {
                 || path.startsWith("/api/travels/")
                 || path.equals("/api/feedback")
                 || path.startsWith("/api/feedback/")
+                || path.equals("/api/recommendations")
+                || path.startsWith("/api/recommendations/")
                 || path.equals("/api/traveler/role-request");
     }
 
@@ -84,6 +90,8 @@ public class AuthorizationPolicy {
         boolean feedbackManagerMatch = feedbackManager.matches(pathContainer);
         boolean feedbackAdminMatch = feedbackAdmin.matches(pathContainer);
         boolean feedbackResourceMatch = feedbackResource.matches(pathContainer);
+        boolean recommendationsMatch = recommendationsCollection.matches(pathContainer)
+                || recommendationsSubpath.matches(pathContainer);
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
@@ -119,6 +127,10 @@ public class AuthorizationPolicy {
 
         if (method == HttpMethod.DELETE && feedbackResourceMatch) {
             return Optional.of(Privilege.FEEDBACK_DELETE);
+        }
+
+        if (method == HttpMethod.GET && recommendationsMatch) {
+            return Optional.of(Privilege.RECOMMENDATION_READ);
         }
 
         if (roleChangeRequestsMatch && method == HttpMethod.GET) {

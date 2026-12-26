@@ -133,3 +133,18 @@ Backend services use centralized exception handlers. Clients should handle:
 - `500` unexpected server failures
 
 Do not expose stack traces or secrets to end users.
+
+## Recommendations
+
+| Method | Route | Roles | Description |
+|---|---|---|---|
+| GET | `/api/recommendations` | Authenticated traveler | Personalized upcoming travels scored from prior participation and feedback; optional `limit` (1-50, default 10) |
+| GET | `/api/recommendations/history` | Authenticated traveler | Subscription history enriched with travel dates and feedback |
+
+The recommendation service consumes `travel-events` from Kafka and mirrors
+travel attributes (destinations, countries, activities, transport types,
+price, duration, status, and dates) into Neo4j. At request time it combines
+that graph with the caller's confirmed/cancelled subscriptions and feedback
+ratings. Already booked travels are excluded. When a traveler has no history,
+results fall back to popular upcoming published travels. If Travel or Feedback
+is unavailable, recommendations still return using the available signals.

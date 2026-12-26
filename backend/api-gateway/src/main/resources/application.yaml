@@ -65,6 +65,11 @@ spring:
               predicates:
                 - Path=/api/feedback/**
 
+            - id: recommendation-service
+              uri: lb://recommendation
+              predicates:
+                - Path=/api/recommendations/**
+
             - id: search-service
               uri: lb://search-service
               predicates:
