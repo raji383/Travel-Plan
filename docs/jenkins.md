@@ -53,6 +53,13 @@ Create Jenkins file credentials with these IDs:
 | `gateway` | API Gateway PKCS12 keystore |
 | `travel-plan-env` | Complete production `.env` file |
 
+If the production credential predates newer Compose requirements,
+`prepare-production-env.sh` supplies stable fallback values for
+`KAFKA_SASL_USERNAME`, `KAFKA_SASL_PASSWORD`, and `INTERNAL_GATEWAY_SECRET`.
+The password and gateway secret are derived with domain-separated HMAC-SHA256
+from the credential's `JWT_SECRET`; add explicit values to `travel-plan-env`
+when independent rotation is required.
+
 Restrict these credentials to the authorized deployment job and protected
 branches. Do not make them available to untrusted fork pull requests.
 
