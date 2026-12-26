@@ -53,6 +53,19 @@ scrape_configs:
         regex: UP
         action: keep
 
+  - job_name: recommendation
+    metrics_path: /actuator/prometheus
+    eureka_sd_configs:
+      - server: http://eureka:8761/eureka
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__meta_eureka_app_name]
+        regex: RECOMMENDATION
+        action: keep
+      - source_labels: [__meta_eureka_app_instance_status]
+        regex: UP
+        action: keep
+
   - job_name: payment
     metrics_path: /actuator/prometheus
     eureka_sd_configs:

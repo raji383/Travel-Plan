@@ -11,11 +11,6 @@ spring:
       ddl-auto: create-drop
     open-in-view: false
 
-neo4j:
-  uri: bolt://localhost:7687
-  username: neo4j
-  password: test
-
 eureka:
   client:
     enabled: false
@@ -31,3 +26,6 @@ travel:
       enabled: false
     outbox:
       enabled: false
+  recommendation-outbox:
+    enabled: false
+    backfill-enabled: false

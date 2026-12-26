@@ -28,6 +28,7 @@ public class TransportationService {
     private final TransportationRepository transportationRepository;
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
+    private final TravelEventOutboxService travelEventOutboxService;
 
     @Transactional
     public TransportationResponse addTransportation(UUID travelId, CreateTransportationRequest req) {
@@ -47,6 +48,7 @@ public class TransportationService {
                 req.departureTime(), req.arrivalTime(), req.price());
         travel.addTransportation(t);
         Transportation savedTransportation = transportationRepository.save(t);
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toTransportation(savedTransportation);
     }
 
@@ -84,6 +86,7 @@ public class TransportationService {
         validateTimes(travel, req.departureTime(), req.arrivalTime());
         apply(t, req.type(), req.origin(), req.destination(),
                 req.departureTime(), req.arrivalTime(), req.price());
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toTransportation(t);
     }
 
@@ -107,5 +110,6 @@ public class TransportationService {
         TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
         travel.removeTransportation(findTransportation(travel, id));
+        travelEventOutboxService.enqueueUpsert(travel);
     }
 }

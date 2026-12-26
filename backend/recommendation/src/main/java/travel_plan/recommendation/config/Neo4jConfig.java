@@ -1,4 +1,4 @@
-package travel_plan.travel.config;
+package travel_plan.recommendation.config;
 
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
@@ -15,6 +15,10 @@ public class Neo4jConfig {
             @Value("${neo4j.uri}") String uri,
             @Value("${neo4j.username}") String username,
             @Value("${neo4j.password}") String password) {
-        return GraphDatabase.driver(uri, AuthTokens.basic(username, password));
+
+        return GraphDatabase.driver(
+                uri,
+                AuthTokens.basic(username, password)
+        );
     }
 }

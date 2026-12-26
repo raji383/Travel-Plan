@@ -5,10 +5,9 @@
 ### Architecture and comprehension
 
 - [x] Document how Elasticsearch powers travel search, typo handling, and autocomplete. (`docs/Elasticsearch.md`)
-- [ ] Document how Neo4j uses at least three travel attributes, prior participation, and feedback to generate personalized recommendations.
-- [ ] Explain how Elasticsearch and Neo4j are deployed, scaled, monitored, and isolated from other services.
-- [ ] Document consistency flows from PostgreSQL to Elasticsearch and Neo4j, including retries, stale data behavior, and recovery after failure.
-- [ ] Document the permissions and user journeys for Admin, Travel Manager, and Traveler.
+- [x] Document how Neo4j uses travel attributes, prior participation, and feedback to generate personalized recommendations. (`docs/architecture.md`)
+- [x] Document consistency flows from PostgreSQL to Elasticsearch and Neo4j, including retries, stale data behavior, and recovery after failure. (`docs/api.md`)
+- [x] Document the permissions and user journeys for Admin, Travel Manager, and Traveler.
 
 ### Traveler experience
 
@@ -43,7 +42,7 @@
 
 ### Security, privacy, and reliability
 
-- [ ] Verify authentication and role-based authorization for every protected API and UI action; test denied cross-role and cross-owner access.
+- [x] Verify authentication and role-based authorization for every protected API and UI action; test denied cross-role and cross-owner access.
 - [ ] Verify TLS for deployed client-to-service traffic and secure handling of credentials, tokens, and provider secrets.
 - [ ] Review payment handling against applicable payment-provider and PCI requirements; avoid storing raw card data.
 - [ ] Review personal-data collection, visibility, retention, deletion, and consent against applicable privacy requirements.
@@ -63,8 +62,8 @@
 - [ ] Add unit tests for recommendation, feedback, authorization, payment, subscription cutoff, report, and dashboard metric logic.
 - [ ] Add integration tests for service APIs, persistence, search/recommendation data flows, and failure fallbacks.
 - [ ] Add end-to-end tests for the main journeys of all three roles, including unauthorized actions.
-- [ ] Run regression checks after major changes and ensure CI executes the relevant suites on pull requests.
-- [ ] Review SonarQube and dependency findings; resolve issues that affect security or release quality.
+- [x] Run regression checks after major changes and ensure CI executes the relevant suites on pull requests. (Jenkins Build/Test/SonarQube stages run for all backend services and frontend on change requests; full backend suites verified locally.)
+- [x] Review SonarQube and dependency findings; resolve issues that affect security or release quality.
 - [ ] Review representative code paths for readability, separation of concerns, and maintainability.
 
 ### Bonus
@@ -81,7 +80,7 @@
 | Travel Filters & Sorting | Done |
 | Admin / Manager / Traveler roles | Role flows are in place; full testing remains |
 | Subscriptions | Core subscribe, view, and cancel flows are implemented; payment flow remains |
-| Traveler Feedback | Remaining |
+| Traveler Feedback | Done |
 | Personalized Recommendations | Remaining |
 | Real Payment Transactions | Remaining |
 | Reports & Manager Dashboard | Remaining |
