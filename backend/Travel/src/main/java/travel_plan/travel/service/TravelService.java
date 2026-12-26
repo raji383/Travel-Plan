@@ -11,6 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
@@ -37,11 +38,12 @@ import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocument;
 import travel_plan.travel.search.TravelIndexDocumentMapper;
+import travel_plan.travel.service.client.UserPaypalEmailResponse;
+import travel_plan.travel.service.client.UserServiceFeignClient;
 
 @Service
 @RequiredArgsConstructor
 public class TravelService {
-
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
@@ -50,6 +52,8 @@ public class TravelService {
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
     private final SearchIndexingClient searchIndexingClient;
+    private final SubscriptionService subscriptionService;
+    private final UserServiceFeignClient userServiceClient;
 
     @Transactional
     public int archiveEndedTravels(LocalDate today) {
@@ -178,6 +182,20 @@ public class TravelService {
 
     @Transactional
     public TravelResponse create(CreateTravelRequest request, String adminId) {
+        if (!travelRepository.existsByCreatedBy(adminId)) {
+            UserPaypalEmailResponse payoutProfile;
+            try {
+                payoutProfile = userServiceClient.getPaypalEmail(UUID.fromString(adminId));
+            } catch (FeignException exception) {
+                throw ApiException.serviceUnavailable(
+                        "Unable to verify your PayPal payout email. Please try again.");
+            }
+            if (payoutProfile == null || payoutProfile.paypalEmail() == null
+                    || payoutProfile.paypalEmail().isBlank()) {
+                throw ApiException.preconditionRequired(
+                        "Add a PayPal payout email before creating your first travel.");
+            }
+        }
         Travel travel = travelMapper.toEntity(request);
         travel.setStatus(TravelStatus.DRAFT);
         travel.setCreatedBy(adminId);
@@ -193,6 +211,12 @@ public class TravelService {
         Travel travel = travelRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
         checkTravelModification(travel);
+        boolean datesChange =
+                (request.startDate() != null && !request.startDate().equals(travel.getStartDate()))
+                        || (request.endDate() != null && !request.endDate().equals(travel.getEndDate()));
+        if (datesChange && subscriptionService.availability(travel.getId()).taken() > 0) {
+            throw ApiException.conflict("Dates cannot change while there are active subscriptions");
+        }
         travelMapper.updateEntity(travel, request);
         travel.setUpdatedBy(adminId);
         Travel updatedTravel = travelRepository.save(travel);
@@ -213,6 +237,7 @@ public class TravelService {
         travel.setStatus(TravelStatus.CANCELLED);
         travel.setUpdatedBy(adminId);
         travelRepository.save(travel);
+        subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
         searchIndexingClient.indexTravel(travel.getId(), document);
         return "Travel canceled successfully";
@@ -222,6 +247,7 @@ public class TravelService {
     public DiscountResponse discountTravel(String id, String adminId, UpdateDiscountRequest request) {
         Travel travel = travelRepository.findById(UUID.fromString(id))
                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
+        checkTravelModification(travel);
 
         travel.setDiscountPercent(request.discountPercent());
         travel.setUpdatedBy(adminId);
@@ -251,6 +277,9 @@ public class TravelService {
         }
         travel.setStatus(nextStatus);
         travel.setUpdatedBy(adminId);
+        if (nextStatus == TravelStatus.CANCELLED) {
+            subscriptionService.cancelAllForTravel(travel.getId(), adminId);
+        }
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
         searchIndexingClient.indexTravel(travel.getId(), document);
     }

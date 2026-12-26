@@ -40,7 +40,7 @@ export class Payment implements OnInit {
   private readonly paymentService = inject(PaymentGatewayService);
 
   readonly gatewayForm = new FormGroup({
-    provider: new FormControl<PaymentProvider>(PaymentProvider.STRIPE, {
+    provider: new FormControl<PaymentProvider>(PaymentProvider.CARD, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -90,7 +90,7 @@ export class Payment implements OnInit {
     this.formError.set('');
 
     this.gatewayForm.reset({
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.CARD,
       displayName: '',
       environment: PaymentEnvironment.SANDBOX,
       enabled: false,
@@ -214,7 +214,7 @@ export class Payment implements OnInit {
     this.showForm.set(false);
     this.editingGatewayId.set(null);
     this.gatewayForm.reset({
-      provider: PaymentProvider.STRIPE,
+      provider: PaymentProvider.CARD,
       displayName: '',
       environment: PaymentEnvironment.SANDBOX,
       enabled: false,

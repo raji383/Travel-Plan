@@ -16,6 +16,7 @@ import { RoleRequests } from './features/dashboard/role-requests';
 import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { Profile } from './features/profile/profile';
+import { CheckoutResult } from './features/payment/checkout-result';
 
 export const routes: Routes = [
   // Public routes
@@ -43,6 +44,15 @@ export const routes: Routes = [
       {
         path: 'profile',
         component: Profile,
+      },
+      {
+        path: 'checkout/return',
+        component: CheckoutResult,
+      },
+      {
+        path: 'checkout/cancel',
+        component: CheckoutResult,
+        data: { checkoutCancelled: true },
       },
 
       // Regular user travel details
@@ -77,20 +87,22 @@ export const routes: Routes = [
       {
         path: 'dashboard',
         component: Dashboard,
-        canActivate: [roleGuard(['ADMIN'])],
+        canActivate: [roleGuard(['ADMIN', 'TRAVEL_MANAGER'])],
         children: [
           {
             path: '',
-            redirectTo: 'users',
+            redirectTo: 'travels',
             pathMatch: 'full',
           },
           {
             path: 'users',
             component: Users,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'role-requests',
             component: RoleRequests,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'travels',
@@ -112,10 +124,12 @@ export const routes: Routes = [
           {
             path: 'popular-destinations',
             component: PopularDestinations,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'payment',
             component: Payment,
+            canActivate: [roleGuard(['ADMIN'])],
           },
         ],
       },

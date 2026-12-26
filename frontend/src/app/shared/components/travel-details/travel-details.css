@@ -890,6 +890,119 @@ ul, ol {
   font-weight: 700;
 }
 
+.inline-checkout {
+  display: grid;
+  gap: 12px;
+  margin: 0 22px 18px;
+  padding: 15px;
+  border: 1px solid #b7e4ce;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #f0fdf6, #ffffff 75%);
+}
+.inline-checkout-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.inline-checkout-icon {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: #dcfce9;
+  color: #087443;
+}
+.inline-checkout-heading h3 {
+  margin: 0;
+  color: #173c2c;
+  font-size: 14px;
+  font-weight: 800;
+}
+.inline-checkout-heading p,
+.hold-deadline,
+.inline-checkout-prompt,
+.inline-checkout-status {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.hold-deadline {
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #fff7e8;
+  color: #8a4b08;
+}
+.inline-checkout-prompt {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.inline-payment-methods {
+  display: grid;
+  gap: 7px;
+}
+.inline-payment-option {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.inline-payment-option:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+  background: #f8faff;
+}
+.inline-payment-option:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+.inline-payment-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9px;
+  background: #eef3ff;
+  color: var(--primary);
+  font-size: 17px;
+  font-weight: 850;
+}
+.inline-payment-mark.paypal-mark {
+  background: #eaf4ff;
+  color: #003087;
+  font-style: italic;
+}
+.inline-payment-option strong,
+.inline-payment-option small {
+  display: block;
+}
+.inline-payment-option strong { font-size: 11px; }
+.inline-payment-option small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.inline-checkout-status { margin: 0; color: var(--primary-ink); }
+.inline-checkout .subscription-feedback.error { margin: 0; }
+.inline-payment-option:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 25%, transparent);
+  outline-offset: 2px;
+}
+
 /* ------------------------------- cost ------------------------------- */
 .cost .section-title {
   margin-bottom: 14px;

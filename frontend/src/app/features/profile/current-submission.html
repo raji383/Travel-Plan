@@ -32,24 +32,42 @@
           <p>Your place is not confirmed until payment has been processed.</p>
         </div>
       </div>
-      <button
-        type="button"
-        class="payment-button"
-        [attr.aria-expanded]="paymentInfoOpen()"
-        aria-controls="payment-info"
-        (click)="togglePaymentInfo()"
-      >
-        {{ paymentInfoOpen() ? 'Hide payment information' : 'Continue to payment' }}
-        <span class="material-symbols-outlined" aria-hidden="true">
-          {{ paymentInfoOpen() ? 'expand_less' : 'arrow_forward' }}
-        </span>
+      <button type="button" class="payment-button" [attr.aria-expanded]="paymentInfoOpen()"
+        aria-controls="payment-info" (click)="togglePaymentInfo()">
+        {{ paymentInfoOpen() ? 'Hide payment options' : 'Continue to payment' }}
+        <span class="material-symbols-outlined" aria-hidden="true">{{ paymentInfoOpen() ? 'expand_less' : 'arrow_forward' }}</span>
       </button>
     </section>
 
-    <p class="payment-info" id="payment-info" [hidden]="!paymentInfoOpen()" role="status">
-      Online checkout is not available yet. No payment has been taken, and this submission
-      will remain pending until secure payment is connected.
-    </p>
+    @if (paymentInfoOpen()) {
+      <section class="checkout-options" id="payment-info" aria-label="Payment options">
+        <p class="checkout-label">Choose how you want to pay</p>
+        <div class="payment-methods" role="group" aria-label="Payment method">
+          <button type="button" class="method-option" [disabled]="creatingPayment()"
+            (click)="startPayment(checkoutPaymentMethods.PAYPAL)">
+            <span class="method-mark paypal-mark" aria-hidden="true">P</span>
+            <span><strong>PayPal</strong><small>Continue directly to your PayPal checkout</small></span>
+            <span class="method-check material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </button>
+          <button type="button" class="method-option" [disabled]="creatingPayment()"
+            (click)="startPayment(checkoutPaymentMethods.CARD)">
+            <span class="method-mark material-symbols-outlined" aria-hidden="true">credit_card</span>
+            <span><strong>Credit or debit card</strong><small>Continue to PayPal guest checkout</small></span>
+            <span class="method-check material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          </button>
+        </div>
+
+        @if (paymentError()) {
+          <p class="checkout-error" role="alert">{{ paymentError() }}</p>
+        }
+        @if (creatingPayment()) {
+          <p class="checkout-hint" role="status">
+            <span class="material-symbols-outlined spinning" aria-hidden="true">progress_activity</span>
+            Preparing secure checkout…
+          </p>
+        }
+      </section>
+    }
   } @else if (submission().status === 'CONFIRMED') {
     <p class="confirmed-note" role="status">
       Your payment is complete and your place is confirmed.

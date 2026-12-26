@@ -13,6 +13,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import travel_plan.users.dto.request.LoginRequest;
+import travel_plan.users.dto.request.PaypalEmailRequest;
 import travel_plan.users.dto.request.RegisterRequest;
 
 class RequestValidationTest {
@@ -94,4 +95,15 @@ class RequestValidationTest {
         assertThat(invalidFields(validator.validate(request)))
                 .containsExactlyInAnyOrder("username", "password");
     }
+
+            @Test
+            void paypalEmailRequest_acceptsValidAndRejectsInvalidAddresses() {
+            assertThat(validator.validate(new PaypalEmailRequest("payout@example.test"))).isEmpty();
+            assertThat(invalidFields(validator.validate(new PaypalEmailRequest(" "))))
+                .contains("paypalEmail");
+            assertThat(invalidFields(validator.validate(new PaypalEmailRequest("not-an-email"))))
+                .contains("paypalEmail");
+            assertThat(invalidFields(validator.validate(new PaypalEmailRequest("a".repeat(120) + "@test.com"))))
+                .contains("paypalEmail");
+            }
 }

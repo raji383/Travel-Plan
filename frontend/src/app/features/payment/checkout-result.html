@@ -1,0 +1,41 @@
+<main class="checkout-page">
+  <section class="result-card" [class.success]="state() === 'success'" [class.failed]="state() === 'failed'" [class.cancelled]="state() === 'cancelled'" aria-live="polite">
+    <div class="result-icon" aria-hidden="true">
+      @if (state() === 'loading' || state() === 'pending') {
+        <span class="material-symbols-outlined" [class.spinning]="state() === 'loading'">{{ state() === 'loading' ? 'progress_activity' : 'hourglass_top' }}</span>
+      } @else if (state() === 'success') {
+        <span class="material-symbols-outlined">check</span>
+      } @else if (state() === 'cancelled') {
+        <span class="material-symbols-outlined">undo</span>
+      } @else {
+        <span class="material-symbols-outlined">error</span>
+      }
+    </div>
+
+    <p class="eyebrow">SECURE CHECKOUT</p>
+    <h1>
+      {{ state() === 'loading' ? 'Confirming your payment' : state() === 'success' ? 'Payment complete' : state() === 'pending' ? 'Payment processing' : state() === 'cancelled' ? 'Checkout cancelled' : 'Payment not confirmed' }}
+    </h1>
+    <p class="result-message" [class.error-message]="state() === 'failed'">{{ message() }}</p>
+
+    @if (state() === 'loading') {
+      <p class="secure-note">Please keep this page open while we check the result.</p>
+    }
+
+    <div class="result-actions">
+      @if (state() === 'pending' || state() === 'failed') {
+        <button type="button" class="primary-button" [disabled]="state() === 'loading'" (click)="retry()">
+          Check payment again
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        </button>
+      }
+      @if (travelId(); as id) {
+        <a class="secondary-button" [routerLink]="['/travels', id]">
+          Return to this travel
+        </a>
+      } @else {
+        <a class="secondary-button" routerLink="/profile">Go to my trips</a>
+      }
+    </div>
+  </section>
+</main>

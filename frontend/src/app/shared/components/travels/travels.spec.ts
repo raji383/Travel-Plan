@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { ManagerPayoutService } from '../../../core/services/manager-payout.service';
 import { TravelService } from '../../../core/services/travel-service';
 import { TravelStatus, TravelSummaryDto, TravelSuggestionDto } from '../../models/travel';
 import { TransportType } from '../../models/transportation';
@@ -14,6 +16,9 @@ describe('Travels', () => {
     suggestions: vi.fn(),
     create: vi.fn(),
     delete: vi.fn(),
+  };
+  const payoutService = {
+    updatePaypalEmail: vi.fn(),
   };
   const travel: TravelSummaryDto = {
     id: 'travel-1',
@@ -38,12 +43,14 @@ describe('Travels', () => {
     travelService.suggestions.mockReset().mockReturnValue(of([]));
     travelService.create.mockReset().mockReturnValue(of({}));
     travelService.delete.mockReset().mockReturnValue(of('deleted'));
+    payoutService.updatePaypalEmail.mockReset().mockReturnValue(of({ paypalEmail: 'manager@example.com' }));
 
     await TestBed.configureTestingModule({
       imports: [Travels],
       providers: [
         provideRouter([]),
         { provide: TravelService, useValue: travelService },
+        { provide: ManagerPayoutService, useValue: payoutService },
       ],
     }).compileComponents();
 
@@ -144,6 +151,30 @@ describe('Travels', () => {
     component['requestDelete'](travel);
     component['confirmDelete']();
     expect(component['travelPendingDelete']()).toBeNull();
+  });
+
+  it('prompts for a payout email and resumes creation after saving it', () => {
+    travelService.create.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 428 })));
+    component['openCreatePopup']();
+    component['createForm'].setValue({
+      title: 'First trip',
+      description: 'Mountain trip',
+      startDate: '2026-07-01',
+      endDate: '2026-07-05',
+      basePrice: 500,
+      discountPercent: 10,
+    });
+
+    component['submitCreate']();
+
+    expect(component['createOpen']()).toBe(false);
+    expect(component['payoutEmailOpen']()).toBe(true);
+    component['payoutEmailForm'].controls.paypalEmail.setValue('manager@example.com');
+    component['savePayoutEmail']();
+
+    expect(payoutService.updatePaypalEmail).toHaveBeenCalledWith('manager@example.com');
+    expect(travelService.create).toHaveBeenCalledTimes(2);
+    expect(component['payoutEmailOpen']()).toBe(false);
   });
 
   it('handles search errors and exposes helper fallbacks', async () => {

@@ -87,7 +87,8 @@ class ControllerDelegationTest {
         when(travelService.getPopularDestinations()).thenReturn(popularDestinations);
         when(travelService.getTravelIdsByManager("manager-1")).thenReturn(List.of(travelId));
 
-        assertThat(travelController.getTravels(null, null, null, null, null, 0, 10).getStatusCode())
+        assertThat(travelController.getTravels(null, null, null, null, null,
+                null, null, "date", 0, 10).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(travelController.getTravelById(travelId).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(travelController.getPopularDestinations().getBody()).isEqualTo(popularDestinations);

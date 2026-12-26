@@ -35,6 +35,7 @@ import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
+import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.PopularDestinationResponse;
@@ -56,6 +57,8 @@ import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocument;
 import travel_plan.travel.search.TravelIndexDocumentMapper;
+import travel_plan.travel.service.client.UserPaypalEmailResponse;
+import travel_plan.travel.service.client.UserServiceFeignClient;
 
 @ExtendWith(MockitoExtension.class)
 class TravelServiceTest {
@@ -73,6 +76,12 @@ class TravelServiceTest {
     private TravelGraphService travelGraphService;
 
     @Mock
+    private SubscriptionService subscriptionService;
+
+        @Mock
+        private UserServiceFeignClient userServiceClient;
+
+        @Mock
     private TravelIndexDocumentMapper travelIndexDocumentMapper;
 
     @Mock
@@ -189,12 +198,16 @@ class TravelServiceTest {
         assertThat(travelService.getPopularDestinations()).isEqualTo(popularDestinations);
     }
 
-    @Test
-    void createSetsDraftAndCreatorAndIndexesTravel() {
+        @Test
+        void createSetsDraftAndCreatorAndIndexesTravel() {
+                String creatorId = "1f4a8f69-8268-4f3e-9057-2862d76c18ac";
         CreateTravelRequest request = new CreateTravelRequest(
                 "  New trip  ", "Description",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 3),
                 BigDecimal.valueOf(250), null);
+        when(travelRepository.existsByCreatedBy(creatorId)).thenReturn(false);
+        when(userServiceClient.getPaypalEmail(UUID.fromString(creatorId)))
+                .thenReturn(new UserPaypalEmailResponse(UUID.fromString(creatorId), "manager@example.com"));
         UUID createdId = UUID.randomUUID();
         when(travelRepository.save(any(Travel.class)))
                 .thenAnswer(invocation -> {
@@ -205,20 +218,40 @@ class TravelServiceTest {
         when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
                 .thenReturn(new TravelIndexDocument());
 
-        var response = travelService.create(request, "admin-1");
+        var response = travelService.create(request, creatorId);
 
         assertThat(response.title()).isEqualTo("New trip");
         assertThat(response.status()).isEqualTo(TravelStatus.DRAFT);
         verify(travelRepository)
-                .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.getCreatedBy().equals("admin-1")
+                .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.getCreatedBy().equals(creatorId)
                         && saved.getDiscountPercent().compareTo(BigDecimal.ZERO) == 0));
         verify(travelGraphService).syncTravel(org.mockito.ArgumentMatchers.argThat(saved ->
                 saved.getTitle().equals("New trip")));
         verify(searchIndexingClient).indexTravel(eq(createdId), any(TravelIndexDocument.class));
     }
 
+        @Test
+    void firstTravelRequiresPayoutEmail() {
+        String creatorId = "1f4a8f69-8268-4f3e-9057-2862d76c18ac";
+        CreateTravelRequest request = new CreateTravelRequest(
+                "First trip", "Description",
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 3),
+                BigDecimal.valueOf(250), null);
+        when(travelRepository.existsByCreatedBy(creatorId)).thenReturn(false);
+        when(userServiceClient.getPaypalEmail(UUID.fromString(creatorId)))
+                .thenReturn(new UserPaypalEmailResponse(UUID.fromString(creatorId), null));
+
+        assertThatThrownBy(() -> travelService.create(request, creatorId))
+                .isInstanceOfSatisfying(ApiException.class, exception -> {
+                    assertThat(exception.getStatus().value()).isEqualTo(428);
+                    assertThat(exception).hasMessage(
+                            "Add a PayPal payout email before creating your first travel.");
+                });
+        verify(travelRepository, org.mockito.Mockito.never()).save(any(Travel.class));
+    }
+
     @Test
-    void updateAppliesRequestAndRecordsUpdaterAndIndexesTravel() {
+        void updateAppliesRequestAndRecordsUpdaterAndIndexesTravel() {
         UUID travelId = UUID.randomUUID();
         Travel existing = travel(travelId, "Old title");
         UpdateTravelRequest request = new UpdateTravelRequest(
@@ -226,6 +259,8 @@ class TravelServiceTest {
                 LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 4),
                 BigDecimal.valueOf(300));
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(existing));
+        when(subscriptionService.availability(travelId))
+                .thenReturn(new AvailabilityResponse(travelId, 10, 0, 10));
         when(travelRepository.save(existing)).thenReturn(existing);
         when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
                 .thenReturn(new TravelIndexDocument());
@@ -238,6 +273,22 @@ class TravelServiceTest {
         assertThat(response.basePrice()).isEqualByComparingTo("300");
         verify(travelGraphService).syncTravel(existing);
         verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
+    }
+
+    @Test
+    void updateRejectsDateChangesWhileSubscriptionsAreActive() {
+        UUID travelId = UUID.randomUUID();
+        Travel existing = travel(travelId, "Trip");
+        UpdateTravelRequest request = new UpdateTravelRequest(
+                "Trip", null, LocalDate.of(2026, 3, 1), null, null);
+        when(travelRepository.findById(travelId)).thenReturn(Optional.of(existing));
+        when(subscriptionService.availability(travelId))
+                .thenReturn(new AvailabilityResponse(travelId, 10, 1, 9));
+
+        assertThatThrownBy(() -> travelService.update(travelId.toString(), request, "admin-1"))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Dates cannot change while there are active subscriptions");
+        verify(travelRepository, org.mockito.Mockito.never()).save(any(Travel.class));
     }
 
     @Test
@@ -264,9 +315,23 @@ class TravelServiceTest {
         assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
         assertThat(travel.getUpdatedBy()).isEqualTo("admin");
         verify(travelRepository).save(travel);
+        verify(subscriptionService).cancelAllForTravel(travelId, "admin");
         verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
 
         assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
+    }
+
+        @Test
+    void changingStatusToCancelledAlsoCancelsSubscriptions() {
+        UUID travelId = UUID.randomUUID();
+        Travel travel = travel(travelId, "Trip");
+        travel.setStatus(TravelStatus.PUBLISHED);
+        when(travelRepository.findByIdForUpdate(travelId)).thenReturn(Optional.of(travel));
+
+        travelService.changeStatus(travelId, "admin", TravelStatus.CANCELLED);
+
+        assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
+        verify(subscriptionService).cancelAllForTravel(travelId, "admin");
     }
 
     @Test

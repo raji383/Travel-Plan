@@ -13,6 +13,12 @@ import travel_plan.api_gateway.model.Privilege;
 @Component
 public class AuthorizationPolicy {
 
+    private final PathPattern managerPaypalEmail = PathPatternParser.defaultInstance
+            .parse("/api/users/me/paypal-email");
+    private final PathPattern paymentsEarnings = PathPatternParser.defaultInstance
+            .parse("/api/payments/earnings/{*segments}");
+    private final PathPattern paymentsPayouts = PathPatternParser.defaultInstance
+            .parse("/api/payments/payouts/{*segments}");
     private final PathPattern usersCollection = PathPatternParser.defaultInstance.parse("/api/users");
 
     private final PathPattern userResource = PathPatternParser.defaultInstance.parse("/api/users/{id}");
@@ -33,20 +39,18 @@ public class AuthorizationPolicy {
             .parse("/api/payment-gateway/{id}");
     private final PathPattern paymentsCollection = PathPatternParser.defaultInstance.parse("/api/payments");
     private final PathPattern paymentsSubpath = PathPatternParser.defaultInstance.parse("/api/payments/{*segments}");
-    private final PathPattern subscriptionsCollection =
-            PathPatternParser.defaultInstance.parse("/api/subscriptions");
-    private final PathPattern subscriptionMine =
-            PathPatternParser.defaultInstance.parse("/api/subscriptions/me");
-    private final PathPattern subscriptionResource =
-            PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}");
-    private final PathPattern subscriptionCancel =
-            PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}/cancel");
+    private final PathPattern subscriptionsCollection = PathPatternParser.defaultInstance.parse("/api/subscriptions");
+    private final PathPattern subscriptionMine = PathPatternParser.defaultInstance.parse("/api/subscriptions/me");
+    private final PathPattern subscriptionResource = PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}");
+    private final PathPattern subscriptionCancel = PathPatternParser.defaultInstance
+            .parse("/api/subscriptions/{id}/cancel");
     private final PathPattern travelsCollection = PathPatternParser.defaultInstance.parse("/api/travels");
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
+    private final PathPattern travelSubscriptions = PathPatternParser.defaultInstance
+            .parse("/api/travels/{travelId}/subscriptions");
     private final PathPattern managerTravelIds = PathPatternParser.defaultInstance
             .parse("/api/travels/internal/managers/{managerId}/travels");
-    private final PathPattern travelSubscriptions =
-            PathPatternParser.defaultInstance.parse("/api/travels/{travelId}/subscriptions");
+
     private final PathPattern feedbackTravel =
             PathPatternParser.defaultInstance.parse("/api/feedback/travels/{travelId}");
     private final PathPattern feedbackMine =
@@ -104,6 +108,17 @@ public class AuthorizationPolicy {
         boolean managerTravelIdsMatch = managerTravelIds.matches(pathContainer);
         boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
 
+        if (managerPaypalEmail.matches(pathContainer)
+                && (method == HttpMethod.GET || method == HttpMethod.PUT)) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
+        }
+        if (paymentsEarnings.matches(pathContainer) && method == HttpMethod.GET) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
+        }
+        if (paymentsPayouts.matches(pathContainer)
+                && (method == HttpMethod.GET || method == HttpMethod.POST)) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
+        }
         // Feedback authorization
         if (method == HttpMethod.POST && feedbackTravelMatch) {
             return Optional.of(Privilege.FEEDBACK_CREATE);
@@ -171,7 +186,8 @@ public class AuthorizationPolicy {
             return Optional.of(Privilege.PAYMENT_GATEWAY_DELETE);
         }
 
-        // Traveler payments are separate from payment gateway configuration, which is admin-only.
+        // Traveler payments are separate from payment gateway configuration, which is
+        // admin-only.
         if (paymentsCollectionMatch || paymentsSubpathMatch) {
             if (method == HttpMethod.GET) {
                 return Optional.of(Privilege.PAYMENT_READ);

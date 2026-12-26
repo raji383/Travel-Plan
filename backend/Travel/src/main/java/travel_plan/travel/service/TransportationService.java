@@ -19,6 +19,7 @@ import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.repository.TransportationRepository;
+import travel_plan.travel.security.TravelOwnerAuthorization;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class TransportationService {
     public TransportationResponse addTransportation(UUID travelId, CreateTransportationRequest req) {
         Travel travel = travelRepository.findByIdForUpdate(travelId)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         if (travel.getTransportations().size() >= MAX_TRANSPORTATIONS) {
@@ -75,6 +77,7 @@ public class TransportationService {
     @Transactional
     public TransportationResponse updateTransportation(UUID id, UpdateTransportationRequest req) {
         Travel travel = lockTravelOfTransportation(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         Transportation t = findTransportation(travel, id);
@@ -101,6 +104,7 @@ public class TransportationService {
     @Transactional
     public void deleteTransportation(UUID id) {
         Travel travel = lockTravelOfTransportation(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
         travel.removeTransportation(findTransportation(travel, id));
     }

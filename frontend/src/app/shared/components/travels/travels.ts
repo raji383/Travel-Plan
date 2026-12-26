@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { TransportType } from '../../models/transportation';
@@ -5,6 +6,7 @@ import { CreateTravelRequest, travelSearchParams, TravelStatus, TravelSummaryDto
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { TravelService } from '../../../core/services/travel-service';
+import { ManagerPayoutService } from '../../../core/services/manager-payout.service';
 import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { Router } from '@angular/router';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
@@ -43,6 +45,7 @@ const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
 export class Travels {
 
    private readonly travelService = inject(TravelService);
+  private readonly managerPayoutService = inject(ManagerPayoutService);
    private readonly router = inject(Router);
 
   /** ISO currency code used to format prices (summary DTO has no currency). */
@@ -83,6 +86,9 @@ export class Travels {
   /* ------------------------------ state ------------------------------ */
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly createOpen = signal(false);
+  protected readonly payoutEmailOpen = signal(false);
+  protected readonly payoutEmailSaving = signal(false);
+  protected readonly payoutEmailError = signal('');
   protected readonly saving = signal(false);
   protected readonly createError = signal('');
   protected readonly travelPendingDelete = signal<TravelSummaryDto | null>(null);
@@ -99,6 +105,12 @@ export class Travels {
     discountPercent: new FormControl<number>(0, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0), Validators.max(100)],
+    }),
+  });
+  protected readonly payoutEmailForm = new FormGroup({
+    paypalEmail: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email, Validators.maxLength(127)],
     }),
   });
 
@@ -361,9 +373,43 @@ export class Travels {
         this.createTravel.emit();
         this.refresh();
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 428) {
+          this.createOpen.set(false);
+          this.payoutEmailError.set('');
+          this.payoutEmailForm.reset({ paypalEmail: '' });
+          this.payoutEmailOpen.set(true);
+          return;
+        }
         this.createError.set('We couldn’t create the travel. Please try again.');
+      },
+    });
+  }
+
+  protected closePayoutEmailPopup(): void {
+    if (this.payoutEmailSaving()) return;
+    this.payoutEmailOpen.set(false);
+    this.createOpen.set(true);
+  }
+
+  protected savePayoutEmail(): void {
+    this.payoutEmailForm.markAllAsTouched();
+    if (this.payoutEmailSaving() || this.payoutEmailForm.invalid) return;
+
+    this.payoutEmailSaving.set(true);
+    this.payoutEmailError.set('');
+    const email = this.payoutEmailForm.controls.paypalEmail.value.trim();
+    this.managerPayoutService.updatePaypalEmail(email).subscribe({
+      next: () => {
+        this.payoutEmailSaving.set(false);
+        this.payoutEmailOpen.set(false);
+        this.createOpen.set(true);
+        this.submitCreate();
+      },
+      error: (error: { error?: { message?: string } }) => {
+        this.payoutEmailSaving.set(false);
+        this.payoutEmailError.set(error.error?.message ?? 'We could not save your payout email. Please try again.');
       },
     });
   }
