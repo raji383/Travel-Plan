@@ -66,33 +66,16 @@ export const routes: Routes = [
         },
       },
 
-      // Travel manager dashboard and owned travel reviews
-      {
-        path: 'manager',
-        component: ManagerDashboard,
-        canActivate: [roleGuard(['TRAVEL_MANAGER'])],
-      },
-      {
-        path: 'manager/travels/:travelId',
-        component: TravelDetails,
-        canActivate: [roleGuard(['TRAVEL_MANAGER'])],
-        data: {
-          canEdit: false,
-          canViewFeedback: true,
-          backUrl: '/manager',
-        },
-      },
-
-      // Admin dashboard
+      // Shared dashboard with role-specific sections
       {
         path: 'dashboard',
         component: Dashboard,
         canActivate: [roleGuard(['ADMIN', 'TRAVEL_MANAGER'])],
         children: [
           {
-            path: '',
-            redirectTo: 'travels',
-            pathMatch: 'full',
+            path: 'manager-feedback',
+            component: ManagerDashboard,
+            canActivate: [roleGuard(['TRAVEL_MANAGER'])],
           },
           {
             path: 'users',
@@ -120,6 +103,7 @@ export const routes: Routes = [
           {
             path: 'feedback',
             component: AdminFeedback,
+            canActivate: [roleGuard(['ADMIN'])],
           },
           {
             path: 'popular-destinations',

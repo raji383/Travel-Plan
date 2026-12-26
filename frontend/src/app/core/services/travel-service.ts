@@ -5,7 +5,6 @@ import {
   ChangeTravelStatusRequest,
   CreateTravelRequest,
   DiscountResponse,
-  PopularDestination,
   TravelDetailResponse,
   TravelResponse,
   travelSearchParams,
@@ -38,10 +37,6 @@ export class TravelService {
     return this.http.get<TravelSuggestionDto[]>(`${this.baseUrl}/suggestions`, {
       params: new HttpParams().set('q', query),
     });
-  }
-
-  getPopularDestinations(): Observable<PopularDestination[]> {
-    return this.http.get<PopularDestination[]>(`${this.baseUrl}/destinations/popular`);
   }
 
   getTravelById(id: string): Observable<TravelDetailResponse> {

@@ -36,6 +36,9 @@ class UsersServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private AuthStateService authStateService;
+
     @InjectMocks
     private UsersService usersService;
 

@@ -14,7 +14,7 @@ travel offers and an administrator dashboard.
 - Eureka service discovery
 - Spring Cloud Gateway routing and JWT enforcement
 - PostgreSQL databases owned separately by Users, Travel, and Payment
-- Neo4j graph storage for Travel itineraries and popular-destination queries
+- Neo4j graph storage owned by Recommendation for recommendations and popular destinations
 - Neo4j and PostgreSQL Docker volumes
 - Docker Compose development and production stacks
 - Jenkins build/test/quality/deploy pipeline
@@ -43,9 +43,9 @@ travel offers and an administrator dashboard.
 - Travel service owns `travel_db`.
 - Payment service owns `payment_db`.
 - PostgreSQL initialization creates the databases and service users.
-- The Travel service mirrors itinerary data to Neo4j: `Travel` nodes connect
-  to `City` nodes through ordered `VISITS` relationships. PostgreSQL remains
-  the primary store for Travel records.
+- The Recommendation service consumes Travel, subscription, and feedback
+  events to maintain its Neo4j graph. Travel stores its records in PostgreSQL
+  and publishes those changes through its transactional outbox.
 
 ## Current limitations
 

@@ -21,19 +21,20 @@ flowchart LR
 - Docker builds application images tagged with the commit SHA.
 - Ansible deploys `compose.prod.yaml`.
 - Compose runs PostgreSQL, Neo4j, Eureka, application services, frontend,
-  Loki, Alloy, Prometheus, and Grafana.
+  Loki, Alloy, Prometheus, and Grafana. Application containers expose
+  readiness healthchecks so Compose can gate dependent services.
 - The frontend Nginx proxy reads its DNS resolver from the container's
   `/etc/resolv.conf`, supporting Docker's embedded DNS and Podman's network DNS.
 
 ## Neo4j
 
-The Travel service uses Neo4j for itinerary graph data and the popular
-destinations endpoint. Configure `NEO4J_PASSWORD` in the project `.env`;
-`NEO4J_USERNAME` defaults to `neo4j`. Production Compose waits for Neo4j to
-start before starting Travel, persists its data in `neo4j_data` and logs in
-`neo4j_logs`, and checks database readiness. Neo4j ports are not published to
-the production host. Development Compose publishes the browser and Bolt ports
-on localhost (`7474` and `7687`).
+The Recommendation service owns Neo4j and the popular-destinations endpoint.
+Configure `NEO4J_PASSWORD` in the project `.env`; `NEO4J_USERNAME` defaults to
+`neo4j`. Production Compose waits for Neo4j readiness before starting
+Recommendation and persists its data in `neo4j_data` and logs in `neo4j_logs`.
+Neo4j ports are not published to the production host. Development Compose
+publishes the browser and Bolt ports on localhost (`7474` and `7687`). Travel
+publishes events to Kafka and does not connect directly to Neo4j.
 
 ## Jenkins setup
 
@@ -87,6 +88,8 @@ docker compose -f compose.prod.yaml up -d
 
 Place real production TLS files in `frontend/certs/localhost.crt` and
 `frontend/certs/localhost.key`. Keep private material out of Git.
+Set `FRONTEND_BASE_URL` in `.env` to the public HTTPS frontend origin so PayPal
+return and cancel links do not point to localhost.
 
 ## Ansible deployment
 

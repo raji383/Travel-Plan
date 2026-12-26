@@ -39,9 +39,11 @@ describe('Dashboard', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Travels');
+    expect(text).toContain('Feedback');
     expect(text).not.toContain('Users');
     expect(text).not.toContain('Role requests');
     expect(text).not.toContain('Payments');
+    expect(text).not.toContain('Popular destinations');
   });
 
   it('defaults to manager-safe tabs when loading the current user fails', async () => {

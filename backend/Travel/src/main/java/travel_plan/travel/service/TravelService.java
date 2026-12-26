@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
-import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
@@ -21,7 +20,6 @@ import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
-import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
@@ -49,7 +47,6 @@ public class TravelService {
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
     private final DestinationRepository destinationRepository;
-    private final RecommendationServiceClient recommendationServiceClient;
     private final TravelEventOutboxService travelEventOutboxService;
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
@@ -147,11 +144,6 @@ public class TravelService {
                 .stream()
                 .map(Travel::getId)
                 .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<PopularDestinationResponse> getPopularDestinations() {
-        return recommendationServiceClient.getPopularDestinations();
     }
 
     @Transactional(readOnly = true)

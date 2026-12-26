@@ -65,7 +65,8 @@ class FilterTest {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.post("/api/auth/register")
 						.header("X-Authenticated-User-Id", "spoofed-user")
-						.header("X-Authenticated-Role", "ADMIN"));
+						.header("X-Authenticated-Role", "ADMIN")
+						.header(Filter.GATEWAY_SECRET_HEADER, "spoofed-secret"));
 		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
 
 		filter(new StubJwtUtil((Claims) null))
@@ -78,6 +79,36 @@ class FilterTest {
 		assertNull(exchange.getResponse().getStatusCode());
 		assertNull(forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
 		assertNull(forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
+		assertNull(forwarded.get().getRequest().getHeaders().getFirst(Filter.GATEWAY_SECRET_HEADER));
+	}
+
+	@Test
+	void replacesSpoofedGatewaySecretWithConfiguredSecretForAuthenticatedRequests() {
+		Claims claims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "TRAVELER")
+				.build();
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/recommendations")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+						.header(Filter.GATEWAY_SECRET_HEADER, "spoofed-secret"));
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+		Filter filter = new Filter(
+				new StubJwtUtil(claims),
+				new AuthorizationPolicy(),
+				new RolePrivilegeMapper(),
+				null,
+				null,
+				"",
+				"configured-secret");
+
+		filter.filter(exchange, sanitized -> {
+			forwarded.set(sanitized);
+			return Mono.empty();
+		}).block();
+
+		assertEquals("configured-secret",
+				forwarded.get().getRequest().getHeaders().getFirst(Filter.GATEWAY_SECRET_HEADER));
 	}
 
 	@Test
