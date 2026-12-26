@@ -55,6 +55,48 @@
           </dl>
         </section>
 
+        @if (profile.role === 'TRAVEL_MANAGER' || profile.role === 'ADMIN') {
+          <section class="payout-card card" aria-labelledby="payout-heading">
+            <div class="payout-heading">
+              <span class="payout-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+              <div>
+                <h2 id="payout-heading">PayPal payout account</h2>
+                <p>Set the PayPal email that receives your travel earnings.</p>
+              </div>
+            </div>
+
+            @if (payoutLoading()) {
+              <p class="payout-status" role="status">Loading payout account…</p>
+            } @else {
+              <form [formGroup]="payoutForm" (ngSubmit)="savePayoutProfile()" novalidate>
+                <label for="paypal-email">PayPal email</label>
+                <input
+                  id="paypal-email"
+                  type="email"
+                  autocomplete="email"
+                  maxlength="127"
+                  formControlName="paypalEmail"
+                  placeholder="manager@example.com"
+                />
+                @if (payoutForm.controls.paypalEmail.touched && payoutForm.controls.paypalEmail.hasError('required')) {
+                  <p class="field-error">PayPal email is required.</p>
+                } @else if (payoutForm.controls.paypalEmail.touched && payoutForm.controls.paypalEmail.hasError('email')) {
+                  <p class="field-error">Enter a valid email address.</p>
+                }
+                @if (payoutError()) {
+                  <p class="payout-error" role="alert">{{ payoutError() }}</p>
+                }
+                @if (payoutMessage()) {
+                  <p class="payout-success" role="status">{{ payoutMessage() }}</p>
+                }
+                <button class="payout-button" type="submit" [disabled]="payoutSaving() || payoutForm.invalid">
+                  {{ payoutSaving() ? 'Saving…' : 'Save payout account' }}
+                </button>
+              </form>
+            }
+          </section>
+        }
+
         @if (profile.role === 'TRAVELER') {
           <section class="manager-card" aria-labelledby="manager-heading">
             <span class="manager-icon material-symbols-outlined" aria-hidden="true">travel_explore</span>

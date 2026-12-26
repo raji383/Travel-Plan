@@ -107,6 +107,9 @@ public class Subscription {
         if (status != SubscriptionStatus.PENDING_PAYMENT && status != SubscriptionStatus.CONFIRMED) {
             throw ApiException.conflict("Subscription is already " + status);
         }
+        if (today.isAfter(travel.getEndDate())) {
+            throw ApiException.conflict("This travel has ended and can no longer be cancelled");
+        }
         if (enforceCutoff && today.isAfter(travel.getStartDate().minusDays(CUTOFF_DAYS))) {
             throw ApiException.conflict("Cancellation is closed 3 days before departure");
         }

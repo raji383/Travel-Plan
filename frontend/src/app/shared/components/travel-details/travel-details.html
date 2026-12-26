@@ -452,13 +452,11 @@
           </h2>
           <dl>
             <div>
-              <dt>Created by</dt>
-              <dd>{{ t.createdBy || '—' }}</dd>
+              <dt>Created</dt>
               <dd class="sub">{{ t.createdAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
             <div>
-              <dt>Last updated by</dt>
-              <dd>{{ t.updatedBy || '—' }}</dd>
+              <dt>Last updated</dt>
               <dd class="sub">{{ t.updatedAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
           </dl>
@@ -538,18 +536,64 @@
           </ul>
 
           @if (canSubscribe()) {
-            <button type="button" class="subscribe-button" [disabled]="subscribeBusy()" (click)="subscribeToTravel()">
-              {{ subscribeBusy() ? 'Submitting…' : 'Submit for this travel' }}
-            </button>
+            @if (subscriptionStatusLoaded() && !pendingSubscription()) {
+              <button type="button" class="subscribe-button" [disabled]="subscribeBusy()" (click)="subscribeToTravel()">
+                {{ subscribeBusy() ? 'Reserving your place…' : 'Reserve your place' }}
+              </button>
+            }
           }
           @if (subscriptionError()) {
             <p class="subscription-feedback error" role="alert">{{ subscriptionError() }}</p>
           }
-          @if (subscriptionMessage()) {
-            <p class="subscription-feedback success" role="status">
-              {{ subscriptionMessage() }}
-              <a routerLink="/profile">View your submissions</a>
-            </p>
+          @if (pendingSubscription(); as pending) {
+            <section class="inline-checkout" aria-labelledby="inline-checkout-title">
+              <div class="inline-checkout-heading">
+                <span class="inline-checkout-icon"><app-icon name="check" [size]="17" /></span>
+                <div>
+                  @if (pending.status === 'CONFIRMED') {
+                    <h3 id="inline-checkout-title">You’re booked on this travel</h3>
+                    <p>Your payment is confirmed. This reservation is in your profile.</p>
+                  } @else {
+                    <h3 id="inline-checkout-title">Your place is reserved</h3>
+                    <p>{{ subscriptionMessage() }}</p>
+                  }
+                </div>
+              </div>
+              @if (pending.status === 'PENDING_PAYMENT') {
+                <p class="hold-deadline">
+                  Complete payment within 15 minutes, by {{ pending.expiresAt | date: 'shortTime' }}, or this hold will expire.
+                </p>
+                <p class="inline-checkout-prompt">Choose a payment method to continue directly to PayPal:</p>
+                <div class="inline-payment-methods">
+                  <button type="button" class="inline-payment-option" [disabled]="paymentBusy()"
+                    (click)="startPayment(checkoutPaymentMethods.PAYPAL)">
+                    <span class="inline-payment-mark paypal-mark" aria-hidden="true">P</span>
+                    <span><strong>PayPal</strong><small>Pay with your PayPal account</small></span>
+                    @if (paymentBusy()) {
+                      <app-icon name="refresh" [size]="17" />
+                    } @else {
+                      <app-icon name="arrow-right" [size]="17" />
+                    }
+                  </button>
+                  <button type="button" class="inline-payment-option" [disabled]="paymentBusy()"
+                    (click)="startPayment(checkoutPaymentMethods.CARD)">
+                    <span class="inline-payment-mark material-symbols-outlined" aria-hidden="true">credit_card</span>
+                    <span><strong>Credit or debit card</strong><small>Pay through PayPal guest checkout</small></span>
+                    @if (paymentBusy()) {
+                      <app-icon name="refresh" [size]="17" />
+                    } @else {
+                      <app-icon name="arrow-right" [size]="17" />
+                    }
+                  </button>
+                </div>
+                @if (paymentBusy()) {
+                  <p class="inline-checkout-status" role="status">Preparing your secure PayPal checkout…</p>
+                }
+                @if (paymentError()) {
+                  <p class="subscription-feedback error" role="alert">{{ paymentError() }}</p>
+                }
+              }
+            </section>
           }
         </div>
 

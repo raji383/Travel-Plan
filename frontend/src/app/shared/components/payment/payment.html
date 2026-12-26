@@ -58,7 +58,7 @@
               Display name <span aria-hidden="true">*</span>
             </label>
 
-            <input id="gateway-name" type="text" formControlName="displayName" placeholder="e.g. Stripe Main Account"
+            <input id="gateway-name" type="text" formControlName="displayName" placeholder="e.g. Card Main Account"
               maxlength="100" />
 
             @if (gatewayForm.controls.displayName.touched && gatewayForm.controls.displayName.invalid) {
@@ -170,7 +170,7 @@
           <td>
             <span class="provider-name">
               <span class="material-symbols-outlined" aria-hidden="true">
-                {{ gateway.provider === 'STRIPE' ? 'credit_card' : 'account_balance_wallet' }}
+                {{ gateway.provider === 'CARD' ? 'credit_card' : 'account_balance_wallet' }}
               </span>
               {{ gateway.provider }}
             </span>

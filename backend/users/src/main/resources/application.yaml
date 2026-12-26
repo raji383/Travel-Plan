@@ -24,6 +24,7 @@ app:
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+  internal-token: ${INTERNAL_TOKEN:}
 
 eureka:
   instance:

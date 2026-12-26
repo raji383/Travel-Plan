@@ -157,6 +157,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -174,6 +175,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_db
       SPRING_DATASOURCE_USERNAME: travel_user
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD:?Set TRAVEL_DB_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?Set CLOUDINARY_CLOUD_NAME in .env}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?Set CLOUDINARY_API_KEY in .env}
@@ -226,6 +228,15 @@ services:
       SPRING_DATASOURCE_USERNAME: payment_user
       SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      PAYPAL_BASE_URL: ${PAYPAL_PRODUCTION_BASE_URL:-https://api-m.paypal.com}
+      PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID}
+      PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      PAYMENTS_ENVIRONMENT: PRODUCTION
+      PAYMENTS_COMMISSION_RATE: ${PAYMENTS_COMMISSION_RATE:-0}
+      PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
+      PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
+      PAYPAL_CHECKOUT_URL: https://www.paypal.com/checkoutnow
     depends_on:
       postgres:
         condition: service_healthy

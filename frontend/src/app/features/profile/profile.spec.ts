@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -5,6 +6,10 @@ import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { CheckoutPaymentService } from '../../core/services/checkout-payment.service';
+import { CheckoutRedirectService } from '../../core/services/checkout-redirect.service';
+import { ManagerPayoutService } from '../../core/services/manager-payout.service';
+import { CheckoutPaymentMethod, PaymentProvider } from '../../shared/models/payment';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { Profile } from './profile';
@@ -14,6 +19,9 @@ describe('Profile', () => {
   const authService = { getMe: vi.fn() };
   const adminService = { getMyRoleChangeRequest: vi.fn(), requestTravelManagerRole: vi.fn() };
   const subscriptionService = { listMine: vi.fn(), cancel: vi.fn() };
+  const checkoutPaymentService = { create: vi.fn() };
+  const checkoutRedirectService = { go: vi.fn() };
+  const payoutService = { getPaypalEmail: vi.fn(), updatePaypalEmail: vi.fn() };
   const feedbackService = { getMyFeedback: vi.fn() };
   const pending: TravelSubscription = {
     id: 'submission-current',
@@ -54,6 +62,19 @@ describe('Profile', () => {
       status: 'CANCELLED',
       cancelledAt: '2026-06-15T12:00:00Z',
     }));
+    checkoutPaymentService.create.mockReset().mockReturnValue(of({
+      id: 'payment-1', subscriptionId: pending.id, provider: PaymentProvider.PAYPAL,
+      method: CheckoutPaymentMethod.PAYPAL, status: 'CREATED', amount: 800, currency: 'MAD',
+      providerOrderId: 'order-1', failureReason: null, createdAt: '2026-06-01T12:00:00Z',
+      completedAt: null, approveUrl: 'https://paypal.test/checkoutnow?token=order-1',
+    }));
+    checkoutRedirectService.go.mockReset();
+    payoutService.getPaypalEmail.mockReset().mockReturnValue(of({
+      userId: 'traveler-1', paypalEmail: 'manager@example.com',
+    }));
+    payoutService.updatePaypalEmail.mockReset().mockImplementation((email: string) => of({
+      userId: 'traveler-1', paypalEmail: email,
+    }));
     adminService.getMyRoleChangeRequest.mockReset().mockReturnValue(of(null));
     adminService.requestTravelManagerRole.mockReset().mockReturnValue(of({
       id: 'role-request-1', travelerId: 'traveler-1', firstName: 'Taylor', lastName: 'Traveler',
@@ -68,6 +89,9 @@ describe('Profile', () => {
         { provide: AdminService, useValue: adminService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
+        { provide: CheckoutPaymentService, useValue: checkoutPaymentService },
+        { provide: CheckoutRedirectService, useValue: checkoutRedirectService },
+        { provide: ManagerPayoutService, useValue: payoutService },
         { provide: FeedbackService, useValue: feedbackService },
       ],
     }).compileComponents();
@@ -88,7 +112,25 @@ describe('Profile', () => {
     expect(fixture.componentInstance.currentSubmission()?.id).toBe(pending.id);
   });
 
-  it('offers a payment next step without marking a pending submission as paid', () => {
+  it('loads and saves the travel manager PayPal payout account', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(payoutService.getPaypalEmail).toHaveBeenCalledOnce();
+    expect(element.textContent).toContain('PayPal payout account');
+
+    const emailInput = element.querySelector<HTMLInputElement>('#paypal-email');
+    expect(emailInput?.value).toBe('manager@example.com');
+
+    emailInput!.value = 'payments@example.com';
+    emailInput!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.payout-button')?.click();
+    fixture.detectChanges();
+
+    expect(payoutService.updatePaypalEmail).toHaveBeenCalledWith('payments@example.com');
+    expect(element.textContent).toContain('Your PayPal payout account has been saved.');
+  });
+
+  it('creates a PayPal checkout for a pending submission without marking it paid', () => {
     const element = fixture.nativeElement as HTMLElement;
     const paymentButton = element.querySelector<HTMLButtonElement>('.payment-button');
 
@@ -96,9 +138,84 @@ describe('Profile', () => {
     paymentButton?.click();
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Online checkout is not available yet.');
-    expect(element.textContent).toContain('No payment has been taken');
+    expect(element.textContent).toContain('Credit or debit card');
+    element.querySelector<HTMLButtonElement>('.method-option:first-child')?.click();
+    fixture.detectChanges();
+
+    expect(checkoutPaymentService.create).toHaveBeenCalledWith({
+      subscriptionId: pending.id,
+      method: CheckoutPaymentMethod.PAYPAL,
+      provider: PaymentProvider.PAYPAL,
+    });
+    expect(checkoutRedirectService.go).toHaveBeenCalledWith('https://paypal.test/checkoutnow?token=order-1');
     expect(fixture.componentInstance.currentSubmission()?.status).toBe('PENDING_PAYMENT');
+  });
+
+  it('sends the card method when the traveler selects credit or debit card', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.payment-button')?.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.method-option:nth-child(2)')?.click();
+    fixture.detectChanges();
+
+    expect(checkoutPaymentService.create).toHaveBeenCalledWith({
+      subscriptionId: pending.id,
+      method: CheckoutPaymentMethod.CARD,
+      provider: PaymentProvider.PAYPAL,
+    });
+  });
+
+  it('shows the payment service error when checkout creation fails', () => {
+    checkoutPaymentService.create.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 429,
+      error: { message: 'This payment method is currently unavailable' },
+    })));
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.payment-button')?.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.method-option:first-child')?.click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('This payment method is currently unavailable');
+  });
+
+  it('shows a fallback when payment creation returns no approval URL', () => {
+    checkoutPaymentService.create.mockReturnValue(of({
+      id: 'payment-2', subscriptionId: pending.id, provider: PaymentProvider.PAYPAL,
+      method: CheckoutPaymentMethod.PAYPAL, status: 'CREATED', amount: 800, currency: 'MAD',
+      providerOrderId: null, failureReason: null, createdAt: pending.createdAt,
+      completedAt: null, approveUrl: null,
+    }));
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.payment-button')?.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.method-option:first-child')?.click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('PayPal did not return a checkout link');
+  });
+
+  it('handles payment network, authorization, rate-limit, and provider errors', () => {
+    const errors = [
+      [new HttpErrorResponse({ status: 0 }), 'Payment service is unreachable'],
+      [new HttpErrorResponse({ status: 401 }), 'Your session may have expired'],
+      [new HttpErrorResponse({ status: 429 }), 'Please wait before starting another payment'],
+      [new HttpErrorResponse({ status: 503 }), 'The payment service is temporarily unavailable'],
+    ] as const;
+    checkoutPaymentService.create.mockReset();
+    for (const [error] of errors) {
+      checkoutPaymentService.create.mockReturnValueOnce(throwError(() => error));
+    }
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.payment-button')?.click();
+    fixture.detectChanges();
+
+    for (const [, expected] of errors) {
+      element.querySelector<HTMLButtonElement>('.method-option:first-child')?.click();
+      fixture.detectChanges();
+      expect(element.textContent).toContain(expected);
+    }
   });
 
   it('does not show the payment action for a confirmed submission', () => {

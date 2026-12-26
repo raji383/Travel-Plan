@@ -13,3 +13,16 @@ spring:
 eureka:
   client:
     enabled: false
+
+paypal:
+  base-url: https://api-m.sandbox.paypal.com
+  client-id: test-client
+  client-secret: test-secret
+
+payments:
+  environment: SANDBOX
+  charge-currency: USD
+  rates:
+    MAD: 0.10
+  internal-token: test-internal-token
+  max-notify-attempts: 10

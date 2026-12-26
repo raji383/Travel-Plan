@@ -19,6 +19,7 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.ActivityRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.security.TravelOwnerAuthorization;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +37,7 @@ public class ActivityService {
                 .orElseThrow(() -> ApiException.notFound("Destination not found"));
         Travel travel = travelRepository.findByIdForUpdate(travelId)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         Destination destination = findDestination(travel, destinationId);
@@ -57,6 +59,7 @@ public class ActivityService {
     @Transactional
     public ActivityResponse updateActivity(UUID id, UpdateActivityRequest req) {
         Travel travel = lockTravelOfActivity(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         Activity a = findActivity(travel, id);
@@ -70,6 +73,7 @@ public class ActivityService {
     @Transactional
     public void deleteActivity(UUID id) {
         Travel travel = lockTravelOfActivity(id);
+        TravelOwnerAuthorization.assertCanManage(travel);
         travel.assertEditable();
 
         Activity a = findActivity(travel, id);

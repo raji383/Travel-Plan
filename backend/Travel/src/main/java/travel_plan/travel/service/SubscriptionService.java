@@ -16,6 +16,7 @@ import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
 import travel_plan.travel.dto.events.SubscriptionCreatedEvent;
 import travel_plan.travel.dto.events.SubscriptionExpiredEvent;
 import travel_plan.travel.dto.response.AvailabilityResponse;
+import travel_plan.travel.dto.response.SubscriptionPaymentInfo;
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
@@ -29,20 +30,22 @@ import travel_plan.travel.model.OutboxEvent;
 @RequiredArgsConstructor
 public class SubscriptionService {
 
-    private static final List<SubscriptionStatus> ACTIVE =
-            List.of(SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CONFIRMED);
+    private static final int MAX_ACTIVE_PAYMENT_HOLDS_PER_TRAVELER = 3;
+    private static final long RESUBSCRIBE_COOLDOWN_MINUTES = 45;
+
+    private static final List<SubscriptionStatus> ACTIVE = List.of(SubscriptionStatus.PENDING_PAYMENT,
+            SubscriptionStatus.CONFIRMED);
 
     private final TravelRepository travelRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final TravelEventOutboxService travelEventOutboxService;
     private final Clock clock;
 
-
     @Transactional
     public SubscriptionResponse subscribe(UUID travelId, String travelerId) {
         // row lock: two travelers cannot take the last seat at the same time
         Travel travel = travelRepository.findByIdForUpdate(travelId)
-                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+                .orElseThrow(() -> ApiException.notFound("Travel not found"));
         Instant now = clock.instant();
 
         travel.assertSubscribable(LocalDate.now(clock));
@@ -58,6 +61,18 @@ public class SubscriptionService {
 
         if (subscriptionRepository.existsActive(travelId, travelerId, ACTIVE)) {
             throw ApiException.conflict("You already have an active subscription to this travel");
+        }
+
+        Instant cooldownSince = now.minusSeconds(RESUBSCRIBE_COOLDOWN_MINUTES * 60);
+        if (subscriptionRepository.existsRecentUnpaidEnd(travelId, travelerId,
+                SubscriptionStatus.EXPIRED, SubscriptionStatus.CANCELLED, cooldownSince)) {
+            throw ApiException.tooManyRequests(
+                    "This travel is temporarily unavailable after an unpaid hold. Try again in 45 minutes.");
+        }
+
+        if (subscriptionRepository.countActivePaymentHolds(
+                travelerId, SubscriptionStatus.PENDING_PAYMENT, now) >= MAX_ACTIVE_PAYMENT_HOLDS_PER_TRAVELER) {
+            throw ApiException.tooManyRequests("You can have at most 3 unpaid travel holds at a time.");
         }
 
         long taken = subscriptionRepository.countTakenSeats(
@@ -121,7 +136,6 @@ public class SubscriptionService {
         return SubscriptionResponse.from(s);
     }
 
-
     @Transactional(readOnly = true)
     public List<SubscriptionResponse> listForTravel(UUID travelId, String userId, boolean admin) {
         Travel travel = travelRepository.findById(travelId)
@@ -133,7 +147,6 @@ public class SubscriptionService {
                 .stream().map(SubscriptionResponse::from).toList();
     }
 
-
     @Transactional(readOnly = true)
     public AvailabilityResponse availability(UUID travelId) {
         Travel travel = travelRepository.findById(travelId)
@@ -144,12 +157,21 @@ public class SubscriptionService {
                 Math.max(0, travel.getCapacity() - taken));
     }
 
+    @Transactional(readOnly = true)
+    public SubscriptionPaymentInfo paymentInfo(UUID subscriptionId) {
+        Subscription subscription = load(subscriptionId);
+        return new SubscriptionPaymentInfo(subscription.getId(), subscription.getTravel().getId(),
+                subscription.getTravelerId(), subscription.getStatus().name(), subscription.getAmount(),
+                subscription.getCurrency(), subscription.getExpiresAt(),
+                subscription.getTravel().getCreatedBy(), subscription.getTravel().getEndDate());
+
+    }
 
     @Transactional
-    public void confirmPayment(UUID subscriptionId, String paymentId) {
+    public boolean confirmPayment(UUID subscriptionId, String paymentId) {
         Subscription s = load(subscriptionId);
         if (s.getStatus() == SubscriptionStatus.CONFIRMED && paymentId.equals(s.getPaymentId())) {
-            return; 
+            return true;
         }
         Instant now = clock.instant();
         boolean expiredPending = s.getStatus() == SubscriptionStatus.PENDING_PAYMENT
@@ -168,7 +190,7 @@ public class SubscriptionService {
                             OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
                             now,
                             s.getId(), s.getTravel().getId(), s.getTravelerId(), paymentId, true));
-            return;
+            return false;
         }
         s.confirm(paymentId, now);
         travelEventOutboxService.enqueueSubscriptionEvent(
@@ -179,8 +201,8 @@ public class SubscriptionService {
                         OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED,
                         now,
                         s.getId(), s.getTravel().getId(), s.getTravelerId()));
+        return true;
     }
-
 
     @Transactional
     public int expirePending() {
@@ -193,6 +215,27 @@ public class SubscriptionService {
             enqueueExpired(s, now);
         }
         return stale.size();
+    }
+
+    @Transactional
+    public int cancelAllForTravel(UUID travelId, String cancelledBy) {
+        List<Subscription> active = subscriptionRepository.findByTravel_IdAndStatusIn(travelId, ACTIVE);
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.now(clock);
+        for (Subscription subscription : active) {
+            boolean wasConfirmed = subscription.getStatus() == SubscriptionStatus.CONFIRMED;
+            subscription.cancel(cancelledBy, today, now, false);
+            travelEventOutboxService.enqueueSubscriptionEvent(
+                    subscription.getId(),
+                    OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                    new SubscriptionCancelledEvent(
+                            UUID.randomUUID(),
+                            OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                            now,
+                            subscription.getId(), travelId, subscription.getTravelerId(),
+                            subscription.getPaymentId(), wasConfirmed));
+        }
+        return active.size();
     }
 
     private void enqueueExpired(Subscription subscription, Instant occurredAt) {
@@ -208,7 +251,6 @@ public class SubscriptionService {
                         subscription.getTravelerId(),
                         subscription.getStatus().name()));
     }
-
 
     private Subscription load(UUID id) {
         return subscriptionRepository.findById(id)

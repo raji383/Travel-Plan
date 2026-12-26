@@ -39,6 +39,14 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.CONFLICT, message);
     }
 
+    public static ApiException preconditionRequired(String message) {
+        return new ApiException(HttpStatus.PRECONDITION_REQUIRED, message);
+    }
+
+    public static ApiException tooManyRequests(String message) {
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, message);
+    }
+
     public static ApiException banned(String message) {
         return new ApiException(HttpStatus.LOCKED, message);
     }

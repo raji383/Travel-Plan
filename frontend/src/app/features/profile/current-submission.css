@@ -164,6 +164,134 @@ h3 {
   color: #1e40af;
 }
 
+.checkout-options {
+  display: grid;
+  gap: 11px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #e5eaf3;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.checkout-label {
+  margin: 0;
+  color: #25334b;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.payment-methods {
+  display: grid;
+  gap: 8px;
+}
+
+.method-option {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid #e5eaf3;
+  border-radius: 10px;
+  background: #fff;
+  color: #25334b;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.method-option:hover:not(:disabled),
+.method-option.selected {
+  border-color: #8eafff;
+  background: #f7f9ff;
+}
+
+.method-option:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.method-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9px;
+  background: #eff4ff;
+  color: #2563eb;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.paypal-mark {
+  background: #eaf4ff;
+  color: #003087;
+  font-style: italic;
+}
+
+.method-option strong,
+.method-option small {
+  display: block;
+}
+
+.method-option strong {
+  font-size: 11px;
+}
+
+.method-option small {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.method-check {
+  color: #2563eb;
+  font-size: 18px;
+}
+
+.checkout-start,
+.checkout-link {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.checkout-start:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.checkout-link {
+  text-decoration: none;
+}
+
+.checkout-hint {
+  margin: -3px 0 0;
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.checkout-error {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fef2f2;
+  color: #b42318;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.spinning {
+  animation: payment-spin 1s linear infinite;
+}
+
+@keyframes payment-spin {
+  to { transform: rotate(360deg); }
+}
+
 .confirmed-note {
   background: #ecfdf3;
   color: #027a48;

@@ -1,20 +1,20 @@
 <main class="dashboard-page">
   <div class="dashboard-header">
     <div>
-      <p class="eyebrow">ADMINISTRATION</p>
-      <h1>Dashboard</h1>
+      <p class="eyebrow">{{ isAdmin() ? 'ADMINISTRATION' : 'MANAGER WORKSPACE' }}</p>
+      <h1>{{ isAdmin() ? 'Dashboard' : 'Travel manager dashboard' }}</h1>
     </div>
   </div>
 
   <div class="section-tabs" role="tablist" aria-label="Dashboard sections">
-    <a routerLink="users" routerLinkActive="active" role="tab">
+    @if (isAdmin()) { <a routerLink="users" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">group</span>
       Users
-    </a>
-    <a routerLink="role-requests" routerLinkActive="active" role="tab">
+    </a> }
+    @if (isAdmin()) { <a routerLink="role-requests" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span>
       Role requests
-    </a>
+    </a> }
     <a routerLink="travels" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
       Travels
@@ -27,10 +27,10 @@
       <span class="material-symbols-outlined" aria-hidden="true">location_city</span>
       Popular destinations
     </a>
-    <a routerLink="payment" routerLinkActive="active" role="tab">
+    @if (isAdmin()) { <a routerLink="payment" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">payments</span>
       Payments
-    </a>
+    </a> }
   </div>
   <router-outlet />
 </main>

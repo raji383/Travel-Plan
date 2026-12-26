@@ -493,6 +493,57 @@
     </div>
   }
 
+  @if (payoutEmailOpen()) {
+    <div class="modal-backdrop" role="presentation" (click)="closePayoutEmailPopup()">
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payout-email-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="payout-email-title">Add your PayPal payout email</h2>
+            <p>A payout email is required before your first travel can be created.</p>
+          </div>
+          <button type="button" class="modal-close" aria-label="Close" (click)="closePayoutEmailPopup()">
+            <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+        </header>
+
+        <form class="travel-form" [formGroup]="payoutEmailForm" (ngSubmit)="savePayoutEmail()">
+          <label class="form-field form-field-wide">
+            <span>PayPal email</span>
+            <input
+              type="email"
+              autocomplete="email"
+              maxlength="127"
+              formControlName="paypalEmail"
+              placeholder="manager@example.com"
+            />
+          </label>
+
+          @if (payoutEmailForm.controls.paypalEmail.touched && payoutEmailForm.controls.paypalEmail.hasError('required')) {
+            <p class="form-error form-field-wide">PayPal email is required.</p>
+          } @else if (payoutEmailForm.controls.paypalEmail.touched && payoutEmailForm.controls.paypalEmail.hasError('email')) {
+            <p class="form-error form-field-wide">Enter a valid email address.</p>
+          }
+          @if (payoutEmailError()) {
+            <p class="form-error form-field-wide" role="alert">{{ payoutEmailError() }}</p>
+          }
+
+          <footer class="modal-actions form-field-wide">
+            <button type="button" class="btn-secondary" [disabled]="payoutEmailSaving()" (click)="closePayoutEmailPopup()">Back</button>
+            <button type="submit" class="btn-primary" [disabled]="payoutEmailSaving()">
+              {{ payoutEmailSaving() ? 'Saving…' : 'Save email & continue' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
   @if (travelPendingDelete(); as travel) {
     <app-confirm-dialog
       title="Delete travel?"

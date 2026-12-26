@@ -60,12 +60,18 @@ class SubscriptionControllerTest {
         var auth = new UsernamePasswordAuthenticationToken(
                 "admin-1", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
         var response = response(subscriptionId, travelId);
+        when(service.subscribe(travelId, "admin-1")).thenReturn(response);
+        when(service.listMine("admin-1")).thenReturn(List.of(response));
         when(service.get(subscriptionId, "admin-1", true)).thenReturn(response);
         when(service.cancel(subscriptionId, "admin-1", true)).thenReturn(response);
 
+        assertThat(controller.subscribe(travelId, auth)).isSameAs(response);
+        assertThat(controller.mine(auth)).containsExactly(response);
         assertThat(controller.get(subscriptionId, auth)).isSameAs(response);
         assertThat(controller.cancel(subscriptionId, auth)).isSameAs(response);
 
+        verify(service).subscribe(travelId, "admin-1");
+        verify(service).listMine("admin-1");
         verify(service).get(subscriptionId, "admin-1", true);
         verify(service).cancel(subscriptionId, "admin-1", true);
     }

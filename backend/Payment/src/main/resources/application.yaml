@@ -2,6 +2,8 @@
 spring:
   application:
     name: payment
+  config:
+    import: optional:file:${ENV_FILE:../../.env}[.properties]
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/payment_db}
@@ -45,3 +47,24 @@ management:
 logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-},%X{spanId:-}]"
+
+
+
+paypal:
+  base-url: ${PAYPAL_BASE_URL:https://api-m.sandbox.paypal.com}
+  client-id: ${PAYPAL_CLIENT_ID}
+  client-secret: ${PAYPAL_CLIENT_SECRET}
+  checkout-url: ${PAYPAL_CHECKOUT_URL:https://www.sandbox.paypal.com/checkoutnow}
+
+
+payments:
+  environment: ${PAYMENTS_ENVIRONMENT:SANDBOX}
+  charge-currency: USD
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:4201}
+  rates:
+    MAD: 0.10
+  internal-token: ${INTERNAL_TOKEN}
+  max-notify-attempts: 10
+  commission-rate: ${PAYMENTS_COMMISSION_RATE:0}
+  payouts-enabled: ${PAYMENTS_PAYOUTS_ENABLED:true}
+  max-payout-attempts: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:10}

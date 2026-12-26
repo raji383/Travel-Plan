@@ -13,6 +13,7 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.service.MediaUploadService.UploadResult;
+import travel_plan.travel.security.TravelOwnerAuthorization;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,7 @@ public class MediaService {
 
         Travel travel = travelRepository.findById(travelId)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        TravelOwnerAuthorization.assertCanManage(travel);
 
         long existingImages = mediaRepository.countByTravelId(travelId);
 
@@ -112,6 +114,7 @@ public class MediaService {
         Media media = mediaRepository
                 .findByPublicId(publicId)
                 .orElseThrow(() -> ApiException.notFound("Media not found"));
+        TravelOwnerAuthorization.assertCanManage(media.getTravel());
 
         mediaUploadService.deleteFile(media.getPublicId());
         mediaRepository.delete(media);

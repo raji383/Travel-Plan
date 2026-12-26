@@ -50,6 +50,7 @@ class TravelServiceAuthAndStatusCoverageTest {
     @Mock private TravelIndexDocumentMapper travelIndexDocumentMapper;
     @Mock private SearchServiceClient searchServiceClient;
     @Mock private SearchIndexingClient searchIndexingClient;
+    @Mock private SubscriptionService subscriptionService;
     @InjectMocks private TravelService travelService;
 
     @BeforeEach
@@ -74,6 +75,7 @@ class TravelServiceAuthAndStatusCoverageTest {
 
         assertThat(travel.getStatus()).isEqualTo(TravelStatus.CANCELLED);
         assertThat(travel.getUpdatedBy()).isEqualTo("admin-user");
+        verify(subscriptionService).cancelAllForTravel(travelId, "admin-user");
         verify(searchIndexingClient).indexTravel(eq(travelId), any(TravelIndexDocument.class));
     }
 

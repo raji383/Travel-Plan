@@ -28,6 +28,11 @@
 
     <dependencies>
 
+        <!-- feing-->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
 
         <!-- Spring MVC: REST controllers, HTTP requests and JSON -->
         <dependency>
