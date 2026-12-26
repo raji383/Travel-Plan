@@ -22,6 +22,28 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 10
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+        sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+        sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+
+feedback:
+  kafka:
+    topic: ${FEEDBACK_KAFKA_TOPIC:feedback-events}
+    batch-size: ${FEEDBACK_KAFKA_BATCH_SIZE:50}
+    send-timeout-ms: ${FEEDBACK_KAFKA_SEND_TIMEOUT_MS:10000}
+    max-backoff-seconds: ${FEEDBACK_KAFKA_MAX_BACKOFF_SECONDS:60}
+    poll-interval-ms: ${FEEDBACK_KAFKA_POLL_INTERVAL_MS:1000}
+    initial-delay-ms: ${FEEDBACK_KAFKA_INITIAL_DELAY_MS:1000}
+
 server:
   port: ${SERVER_PORT:8084}
 

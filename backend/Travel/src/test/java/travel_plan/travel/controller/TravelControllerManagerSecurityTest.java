@@ -22,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.exceptions.GlobalExceptionHandler;
@@ -32,7 +33,6 @@ import travel_plan.travel.repository.MediaRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocumentMapper;
 import travel_plan.travel.security.GatewayHeaderAuthFilter;
-import travel_plan.travel.service.TravelGraphService;
 import travel_plan.travel.service.TravelService;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,7 +53,7 @@ class TravelControllerManagerSecurityTest {
     private DestinationRepository destinationRepository;
 
     @Mock
-    private TravelGraphService travelGraphService;
+    private RecommendationServiceClient recommendationServiceClient;
 
     @Mock
     private TravelIndexDocumentMapper travelIndexDocumentMapper;

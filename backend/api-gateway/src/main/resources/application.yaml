@@ -71,6 +71,11 @@ spring:
               predicates:
                 - Path=/api/feedback/**
 
+            - id: recommendation-service
+              uri: lb://recommendation
+              predicates:
+                - Path=/api/recommendations/**
+
             - id: search-service
               uri: lb://search-service
               predicates:
@@ -89,6 +94,10 @@ server:
     key-store-password: ${API_GATEWAY_SSL_PASS}
     key-store-type: PKCS12
     key-alias: gateway
+
+internal:
+  gateway:
+    secret: ${INTERNAL_GATEWAY_SECRET:}
 
 jwt:
   secret: ${JWT_SECRET}

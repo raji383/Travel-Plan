@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
@@ -48,7 +49,8 @@ public class TravelService {
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
     private final DestinationRepository destinationRepository;
-    private final TravelGraphService travelGraphService;
+    private final RecommendationServiceClient recommendationServiceClient;
+    private final TravelEventOutboxService travelEventOutboxService;
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
     private final SearchIndexingClient searchIndexingClient;
@@ -63,6 +65,7 @@ public class TravelService {
             travel.setStatus(TravelStatus.ARCHIVED);
             travel.setUpdatedBy("system");
             Travel savedTravel = travelRepository.save(travel);
+            travelEventOutboxService.enqueueUpsert(savedTravel);
             TravelIndexDocument document = travelIndexDocumentMapper.toDocument(savedTravel);
             searchIndexingClient.indexTravel(savedTravel.getId(), document);
         }
@@ -148,7 +151,7 @@ public class TravelService {
 
     @Transactional(readOnly = true)
     public List<PopularDestinationResponse> getPopularDestinations() {
-        return travelGraphService.getPopularDestinations();
+        return recommendationServiceClient.getPopularDestinations();
     }
 
     @Transactional(readOnly = true)
@@ -200,7 +203,7 @@ public class TravelService {
         travel.setStatus(TravelStatus.DRAFT);
         travel.setCreatedBy(adminId);
         Travel savedTravel = travelRepository.save(travel);
-        travelGraphService.syncTravel(savedTravel);
+        travelEventOutboxService.enqueueUpsert(savedTravel);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(savedTravel);
         searchIndexingClient.indexTravel(savedTravel.getId(), document);
         return travelMapper.toResponse(savedTravel);
@@ -220,7 +223,7 @@ public class TravelService {
         travelMapper.updateEntity(travel, request);
         travel.setUpdatedBy(adminId);
         Travel updatedTravel = travelRepository.save(travel);
-        travelGraphService.syncTravel(updatedTravel);
+        travelEventOutboxService.enqueueUpsert(updatedTravel);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(updatedTravel);
         searchIndexingClient.indexTravel(updatedTravel.getId(), document);
         return travelMapper.toResponse(updatedTravel);
@@ -237,6 +240,7 @@ public class TravelService {
         travel.setStatus(TravelStatus.CANCELLED);
         travel.setUpdatedBy(adminId);
         travelRepository.save(travel);
+        travelEventOutboxService.enqueueUpsert(travel);
         subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
         searchIndexingClient.indexTravel(travel.getId(), document);
@@ -252,6 +256,7 @@ public class TravelService {
         travel.setDiscountPercent(request.discountPercent());
         travel.setUpdatedBy(adminId);
         Travel updatedTravel = travelRepository.save(travel);
+        travelEventOutboxService.enqueueUpsert(updatedTravel);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(updatedTravel);
         searchIndexingClient.indexTravel(updatedTravel.getId(), document);
         return new DiscountResponse(updatedTravel.getBasePrice(), updatedTravel.getDiscountPercent(),
@@ -277,6 +282,7 @@ public class TravelService {
         }
         travel.setStatus(nextStatus);
         travel.setUpdatedBy(adminId);
+        travelEventOutboxService.enqueueUpsert(travel);
         if (nextStatus == TravelStatus.CANCELLED) {
             subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         }
@@ -326,7 +332,7 @@ public class TravelService {
         }
 
         travelRepository.delete(travel);
-        travelGraphService.deleteTravel(id);
+        travelEventOutboxService.enqueueDelete(id);
         searchIndexingClient.deleteTravelFromIndex(id);
     }
 

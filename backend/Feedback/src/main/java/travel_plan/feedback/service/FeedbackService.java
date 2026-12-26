@@ -26,6 +26,7 @@ public class FeedbackService {
 
         private final FeedbackRepository feedbackRepository;
         private final TravelServiceClient travelServiceClient;
+        private final FeedbackPersistenceService feedbackPersistenceService;
         private final Clock clock;
 
         public FeedbackResponse create(
@@ -90,7 +91,7 @@ public class FeedbackService {
                 feedback.setComment(request.comment());
 
                 try {
-                        Feedback saved = feedbackRepository.save(feedback);
+                        Feedback saved = feedbackPersistenceService.createWithEvent(feedback);
                         return FeedbackResponse.from(saved);
                 } catch (DataIntegrityViolationException exception) {
                         // Handles concurrent duplicate submissions too
@@ -179,11 +180,7 @@ public class FeedbackService {
         public void deleteFeedback(UUID feedbackId, Authentication authentication) {
                 requireRole(authentication, "ADMIN");
 
-                Feedback feedback = feedbackRepository.findById(feedbackId)
-                                .orElseThrow(() -> new ResponseStatusException(
-                                                HttpStatus.NOT_FOUND,
-                                                "Feedback not found"));
-                feedbackRepository.delete(feedback);
+                feedbackPersistenceService.deleteWithEvent(feedbackId);
         }
 
         private void requireRole(Authentication authentication, String expectedRole) {

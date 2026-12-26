@@ -23,10 +23,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 
-import travel_plan.travel.dto.events.SubscriptionCancelledEvent;
-import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
+import travel_plan.travel.model.OutboxEvent;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
 import travel_plan.travel.model.Travel;
@@ -47,7 +45,7 @@ class SubscriptionServiceTest {
     @Mock
     private SubscriptionRepository subscriptionRepository;
     @Mock
-    private ApplicationEventPublisher events;
+    private TravelEventOutboxService travelEventOutboxService;
 
     @InjectMocks
     private SubscriptionService service;
@@ -90,6 +88,7 @@ class SubscriptionServiceTest {
         assertThat(result.expiresAt()).isEqualTo(now.plusSeconds(15 * 60));
         assertThat(result.amount()).isEqualByComparingTo("100");
         verify(subscriptionRepository).save(any(Subscription.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED), any());
     }
 
     @Test
@@ -182,8 +181,8 @@ class SubscriptionServiceTest {
         assertThat(stale.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
         assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
         verify(subscriptionRepository).saveAndFlush(stale);
-        verify(events).publishEvent(new SubscriptionCancelledEvent(
-                stale.getId(), travel.getId(), "traveler-1", null, false));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(
+                any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_EXPIRED), any());
     }
 
     @Test
@@ -195,7 +194,7 @@ class SubscriptionServiceTest {
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
         assertThat(subscription.getPaymentId()).isEqualTo("payment-1");
-        verify(events).publishEvent(any(SubscriptionConfirmedEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED), any());
     }
 
     @Test
@@ -207,7 +206,8 @@ class SubscriptionServiceTest {
         assertThat(service.confirmPayment(subscription.getId(), "late-payment")).isFalse();
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
-        verify(events, org.mockito.Mockito.never()).publishEvent(any(SubscriptionCancelledEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(
+                any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED), any());
     }
 
     @Test
@@ -220,7 +220,7 @@ class SubscriptionServiceTest {
 
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(subscription.getCancelledBy()).isEqualTo("traveler-1");
-        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED), any());
     }
 
     @Test

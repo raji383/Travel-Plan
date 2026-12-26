@@ -72,4 +72,15 @@ class InternalPaymentControllerTest {
                 .satisfies(error -> assertThat(((ApiException) error).getStatus())
                         .isEqualTo(HttpStatus.FORBIDDEN));
     }
+
+        @Test
+        void rejectsRequestsWhenInternalTokenIsNotConfigured() {
+                PaymentProperties properties = new PaymentProperties(null, null, null, " ", 0, null);
+                InternalPaymentController unconfigured = new InternalPaymentController(paymentService, properties);
+
+                assertThatThrownBy(() -> unconfigured.release(SUBSCRIPTION_ID, TOKEN, null))
+                                .isInstanceOf(ApiException.class)
+                                .satisfies(error -> assertThat(((ApiException) error).getStatus())
+                                                .isEqualTo(HttpStatus.UNAUTHORIZED));
+        }
 }

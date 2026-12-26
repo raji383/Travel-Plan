@@ -87,6 +87,14 @@ class EarningServiceTest {
         service.reverse(PAYMENT_ID);
 
         verify(processing, never()).reverse();
+
+        ManagerEarning reversed = mock(ManagerEarning.class);
+        when(reversed.getStatus()).thenReturn(EarningStatus.REVERSED);
+        when(repository.findByPaymentId(PAYMENT_ID)).thenReturn(Optional.of(reversed));
+
+        service.reverse(PAYMENT_ID);
+
+        verify(reversed, never()).reverse();
     }
 
     private static Payment payment(PaymentStatus status) {

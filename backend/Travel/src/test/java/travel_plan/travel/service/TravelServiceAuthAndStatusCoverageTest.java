@@ -25,6 +25,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.exceptions.ApiException;
@@ -44,7 +45,8 @@ class TravelServiceAuthAndStatusCoverageTest {
     @Mock private TravelMapper travelMapper;
     @Mock private MediaRepository mediaRepository;
     @Mock private DestinationRepository destinationRepository;
-    @Mock private TravelGraphService travelGraphService;
+    @Mock private RecommendationServiceClient recommendationServiceClient;
+    @Mock private TravelEventOutboxService travelEventOutboxService;
     @Mock private TravelIndexDocumentMapper travelIndexDocumentMapper;
     @Mock private SearchServiceClient searchServiceClient;
     @Mock private SearchIndexingClient searchIndexingClient;

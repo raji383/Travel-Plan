@@ -417,6 +417,33 @@ class UsersServiceTest {
                         assertThat(exception.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
+    @Test
+    void getPaypalEmail_returnsTheUsersSavedAddress() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "manager", "manager@test.com");
+        user.setPaypalEmail("payout@example.test");
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+
+        var response = usersService.getPaypalEmail(id);
+
+        assertThat(response.userId()).isEqualTo(id);
+        assertThat(response.paypalEmail()).isEqualTo("payout@example.test");
+    }
+
+    @Test
+    void updatePaypalEmailNormalizesAndSavesTheUsersAddress() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "manager", "manager@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+
+        var response = usersService.updatePaypalEmail(id, " Payout@Example.Test ");
+
+        assertThat(user.getPaypalEmail()).isEqualTo("payout@example.test");
+        assertThat(response.userId()).isEqualTo(id);
+        assertThat(response.paypalEmail()).isEqualTo("payout@example.test");
+        verify(userRepository).save(user);
+    }
+
     private static CreateUserRequest createRequest(String username, String email) {
         CreateUserRequest request = new CreateUserRequest();
         request.setUsername(username);

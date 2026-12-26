@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -79,7 +81,7 @@ class PayoutServiceTest {
     }
 
     private void runTransactionCallbacks() {
-        when(tx.execute(ArgumentMatchers.<TransactionCallback<Object>>any())).thenAnswer(invocation -> {
+        lenient().when(tx.execute(ArgumentMatchers.<TransactionCallback<Object>>any())).thenAnswer(invocation -> {
             TransactionCallback<?> callback = invocation.getArgument(0);
             return callback.doInTransaction(mock(TransactionStatus.class));
         });
@@ -174,6 +176,43 @@ class PayoutServiceTest {
         service.runPayouts();
 
         assertThat(payout.getStatus()).isEqualTo(PayoutStatus.FAILED);
+        assertThat(earning.getStatus()).isEqualTo(EarningStatus.PENDING);
+        }
+
+        @Test
+        void retriesStaleSubmissionAndReleasesEarningsForFailedBatch() {
+        runTransactionCallbacks();
+            ReflectionTestUtils.setField(service, "maxAttempts", 10);
+        ManagerPayout sending = ManagerPayout.create(
+            MANAGER_ID, MANAGER_EMAIL, new BigDecimal("90.00"), "USD");
+        ReflectionTestUtils.setField(sending, "id", PAYOUT_ID);
+        ManagerPayout processing = ManagerPayout.create(
+            MANAGER_ID, MANAGER_EMAIL, new BigDecimal("90.00"), "USD");
+        UUID processingId = UUID.randomUUID();
+        ReflectionTestUtils.setField(processing, "id", processingId);
+        processing.markSubmitted("paypal-batch-failed");
+        ManagerEarning earning = earning(TODAY.minusDays(1));
+        earning.markProcessing(processingId.toString());
+
+        when(payoutRepository.findByStatusAndUpdatedAtBefore(PayoutStatus.SENDING,
+            Instant.parse("2026-12-24T11:58:00Z"))).thenReturn(List.of(sending));
+        when(payoutRepository.findByStatus(PayoutStatus.PROCESSING)).thenReturn(List.of(processing));
+        when(payoutRepository.findById(PAYOUT_ID)).thenReturn(Optional.of(sending));
+        when(payoutRepository.findById(processingId)).thenReturn(Optional.of(processing));
+        when(earningRepository.findByPayoutId(processingId.toString())).thenReturn(List.of(earning));
+        when(payPalClient.createPayout(anyString(), eq(MANAGER_EMAIL), eq(new BigDecimal("90.00")),
+            eq("USD"), eq(PAYOUT_ID.toString())))
+            .thenThrow(HttpServerErrorException.create(HttpStatus.BAD_GATEWAY, "Bad Gateway",
+                HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
+        when(payPalClient.getPayoutBatch("paypal-batch-failed"))
+            .thenReturn(new PayPalPayoutDetailsResponse(
+                new PayPalPayoutDetailsResponse.BatchHeader("paypal-batch-failed", "FAILED"), List.of()));
+
+        service.reconcilePayouts();
+
+        assertThat(sending.getAttempts()).isEqualTo(1);
+        assertThat(sending.getStatus()).isEqualTo(PayoutStatus.SENDING);
+        assertThat(processing.getStatus()).isEqualTo(PayoutStatus.FAILED);
         assertThat(earning.getStatus()).isEqualTo(EarningStatus.PENDING);
         }
 

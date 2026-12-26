@@ -32,12 +32,16 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/feedback/admin"));
         assertTrue(policy.isProtectedAdministrationPath("/api/feedback/manager"));
         assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/recommendations"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/recommendations/history"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/recommendations/destinations/popular"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/subscriptions-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/traveler/role-request-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/recommendations-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
@@ -235,6 +239,27 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.FEEDBACK_DELETE),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/feedback/123"));
+    }
+
+
+    @Test
+    void mapsRecommendationEndpointsToRecommendationReadPrivilege() {
+        assertEquals(
+                Optional.of(Privilege.RECOMMENDATION_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/recommendations"));
+        assertEquals(
+                Optional.of(Privilege.RECOMMENDATION_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/recommendations/history"));
+        assertEquals(
+                Optional.of(Privilege.RECOMMENDATION_READ),
+                policy.requiredPrivilege(
+                        HttpMethod.GET, "/api/recommendations/destinations/popular"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/recommendations"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/recommendations/history"));
     }
 
     @Test

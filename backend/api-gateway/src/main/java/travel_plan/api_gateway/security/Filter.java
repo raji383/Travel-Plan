@@ -4,11 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -34,6 +35,8 @@ public class Filter implements GlobalFilter, Ordered {
     private static final byte[] FORBIDDEN_BODY =
         "{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient privileges\",\"details\":{}}"
             .getBytes(StandardCharsets.UTF_8);
+
+    public static final String GATEWAY_SECRET_HEADER = "X-Internal-Gateway-Secret";
 
     private final jwtUtil jwtUtil;
     private final AuthorizationPolicy authorizationPolicy;

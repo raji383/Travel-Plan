@@ -42,7 +42,6 @@ import travel_plan.travel.repository.ActivityRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TransportationRepository;
 import travel_plan.travel.repository.TravelRepository;
-
 @ExtendWith(MockitoExtension.class)
 class TravelItemServicesTest {
 
@@ -57,7 +56,7 @@ class TravelItemServicesTest {
     @Mock
     private TravelRepository travelRepository;
     @Mock
-    private TravelGraphService travelGraphService;
+    private TravelEventOutboxService travelEventOutboxService;
     @Mock
     private ApplicationEventPublisher eventPublisher;
     @Spy
@@ -92,6 +91,7 @@ class TravelItemServicesTest {
             assertThat(saved.getDestination()).isSameAs(destination);
             assertThat(saved.getCheckIn()).isEqualTo(date(3));
         });
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -115,6 +115,7 @@ class TravelItemServicesTest {
                 new UpdateAccommodationRequest("  New hotel ", "Address", date(3), date(5), BigDecimal.TEN));
         assertThat(response.name()).isEqualTo("New hotel");
         assertThat(accommodation.getAddress()).isEqualTo("Address");
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -132,6 +133,7 @@ class TravelItemServicesTest {
 
         assertThat(destination.getAccommodations()).isEmpty();
         assertThat(accommodation.getDestination()).isNull();
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -150,6 +152,7 @@ class TravelItemServicesTest {
         assertThat(response.name()).isEqualTo("Museum");
         assertThat(destination.getActivities()).singleElement().satisfies(activity ->
                 assertThat(activity.getDestination()).isSameAs(destination));
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -173,6 +176,7 @@ class TravelItemServicesTest {
                 new UpdateActivityRequest("  Tour ", "Guided", date(4), BigDecimal.ONE, false));
         assertThat(response.name()).isEqualTo("Tour");
         assertThat(activity.getDescription()).isEqualTo("Guided");
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -190,6 +194,7 @@ class TravelItemServicesTest {
 
         assertThat(destination.getActivities()).isEmpty();
         assertThat(activity.getDestination()).isNull();
+        verify(travelEventOutboxService).enqueueUpsert(travel);
     }
 
     @Test
@@ -207,7 +212,7 @@ class TravelItemServicesTest {
         assertThat(response.position()).isEqualTo(1);
         assertThat(response.city()).isEqualTo("Rabat");
         verify(destinationRepository).save(any(Destination.class));
-        verify(travelGraphService).syncTravel(travel);
+        verify(travelEventOutboxService).enqueueUpsert(travel);
         assertThatThrownBy(() -> destinationService.addDestination(travelId,
                 new CreateDestinationRequest("Fez", "Morocco", date(4), date(5), 1)))
                 .isInstanceOf(ApiException.class);
@@ -234,7 +239,7 @@ class TravelItemServicesTest {
         destinationService.deleteDestination(destinationId);
         assertThat(travel.getDestinations()).isEmpty();
         assertThat(destination.getTravel()).isNull();
-        verify(travelGraphService, times(2)).syncTravel(travel);
+        verify(travelEventOutboxService, times(2)).enqueueUpsert(travel);
     }
 
     @Test
@@ -252,6 +257,7 @@ class TravelItemServicesTest {
         assertThat(travel.getTransportations()).singleElement().satisfies(transportation ->
                 assertThat(transportation.getTravel()).isSameAs(travel));
         verify(transportationRepository).save(any(Transportation.class));
+        verify(travelEventOutboxService).enqueueUpsert(travel);
 
         assertThatThrownBy(() -> transportationService.addTransportation(travelId,
                 new CreateTransportationRequest(TransportType.FLIGHT, "RAK", "CMN",
@@ -278,6 +284,7 @@ class TravelItemServicesTest {
         transportationService.deleteTransportation(transportationId);
         assertThat(travel.getTransportations()).isEmpty();
         assertThat(transportation.getTravel()).isNull();
+        verify(travelEventOutboxService, times(2)).enqueueUpsert(travel);
     }
 
     private Travel editableTravel() {

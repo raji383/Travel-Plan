@@ -44,6 +44,73 @@ services:
     networks:
       - travel-network
 
+  kafka:
+    image: bitnamilegacy/kafka:3.8
+    restart: unless-stopped
+    # Broker is internal-only (no published port). Clients use SASL/SCRAM-SHA-512.
+    environment:
+      - KAFKA_CFG_NODE_ID=0
+      - KAFKA_CFG_PROCESS_ROLES=controller,broker
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9093
+      - KAFKA_CFG_LISTENERS=SASL_PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=SASL_PLAINTEXT://kafka:9092
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:SASL_PLAINTEXT,SASL_PLAINTEXT:SASL_PLAINTEXT
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=SASL_PLAINTEXT
+      - KAFKA_CFG_SASL_ENABLED_MECHANISMS=SCRAM-SHA-512
+      - KAFKA_CFG_SASL_MECHANISM_INTER_BROKER_PROTOCOL=SCRAM-SHA-512
+      # Bitnami's Kafka 3.8 image warns that KRaft controller listeners may not support SCRAM (KAFKA-15513).
+      # Client and inter-broker traffic use SCRAM-SHA-512; controller traffic uses SASL/PLAIN with its own secret.
+      - KAFKA_CFG_SASL_MECHANISM_CONTROLLER_PROTOCOL=PLAIN
+      - KAFKA_CLIENT_LISTENER_NAME=SASL_PLAINTEXT
+      - KAFKA_CLIENT_USERS=${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}
+      - KAFKA_CLIENT_PASSWORDS=${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}
+      - KAFKA_INTER_BROKER_USER=${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}
+      - KAFKA_INTER_BROKER_PASSWORD=${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}
+      - KAFKA_CONTROLLER_USER=${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}
+      - KAFKA_CONTROLLER_PASSWORD=${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}
+      - KAFKA_CFG_NUM_PARTITIONS=3
+      - KAFKA_CFG_DEFAULT_REPLICATION_FACTOR=1
+      - KAFKA_CFG_LOG_DIRS=/bitnami/kafka/data
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=false
+      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=1
+    volumes:
+      - kafka_data:/bitnami/kafka/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="%s" password="%s";\n' "$$KAFKA_CLIENT_USERS" "$$KAFKA_CLIENT_PASSWORDS" > /tmp/health-client.properties &&
+          /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --command-config /tmp/health-client.properties --list >/dev/null 2>&1 || exit 1
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    networks:
+      - travel-network
+
+  kafka-init:
+    image: bitnamilegacy/kafka:3.8
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_SASL_USERNAME: ${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}
+      KAFKA_SASL_PASSWORD: ${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="%s" password="%s";\n' "$$KAFKA_SASL_USERNAME" "$$KAFKA_SASL_PASSWORD" > /tmp/client.properties
+        for topic in travel-events subscription-events feedback-events travel-events-dlt subscription-events-dlt feedback-events-dlt; do
+          /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --command-config /tmp/client.properties --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+    networks:
+      - travel-network
+
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
     restart: unless-stopped
@@ -118,17 +185,23 @@ services:
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?Set CLOUDINARY_CLOUD_NAME in .env}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?Set CLOUDINARY_API_KEY in .env}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:?Set CLOUDINARY_API_SECRET in .env}
-      NEO4J_URI: bolt://neo4j:7687
-      NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required username="${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}" password="${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}";
+      RECOMMENDATION_TRAVEL_TOPIC: travel-events
+      RECOMMENDATION_SUBSCRIPTION_TOPIC: subscription-events
       SPRING_ELASTICSEARCH_URIS: ${SPRING_ELASTICSEARCH_URIS:-http://elasticsearch:9200}
     depends_on:
       postgres:
         condition: service_healthy
       eureka:
         condition: service_started
-      neo4j:
-        condition: service_started
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
     networks:
@@ -187,11 +260,63 @@ services:
       SPRING_DATASOURCE_USERNAME: feedback_user
       SPRING_DATASOURCE_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required username="${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}" password="${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}";
+      FEEDBACK_KAFKA_TOPIC: feedback-events
     depends_on:
       postgres:
         condition: service_healthy
       eureka:
         condition: service_started
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    networks:
+      - travel-network
+
+  recommendation:
+    image: travel-plan-recommendation:prod
+    restart: unless-stopped
+    # Internal service: reachable through api-gateway via Eureka, no host port.
+    environment:
+      RECOMMENDATION_SERVER_PORT: 8086
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required username="${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}" password="${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}";
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
+      RECOMMENDATION_TRAVEL_TOPIC: travel-events
+      RECOMMENDATION_TRAVEL_DLT_TOPIC: travel-events-dlt
+      RECOMMENDATION_SUBSCRIPTION_TOPIC: subscription-events
+      RECOMMENDATION_SUBSCRIPTION_DLT_TOPIC: subscription-events-dlt
+      RECOMMENDATION_FEEDBACK_TOPIC: feedback-events
+      RECOMMENDATION_FEEDBACK_DLT_TOPIC: feedback-events-dlt
+      RECOMMENDATION_KAFKA_RETRY_ATTEMPTS: 2
+      RECOMMENDATION_KAFKA_RETRY_INTERVAL_MS: 1000
+    depends_on:
+      eureka:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      neo4j:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -208,6 +333,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       API_GATEWAY_SSL_PASS: ${API_GATEWAY_SSL_PASS:?Set API_GATEWAY_SSL_PASS in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     depends_on:
       redis:
         condition: service_healthy
@@ -219,6 +345,10 @@ services:
         condition: service_started
       payment:
         condition: service_started
+      feedback:
+        condition: service_started
+      recommendation:
+        condition: service_healthy
     networks:
       - travel-network
 
@@ -329,6 +459,8 @@ volumes:
     name: ${NEO4J_DATA_VOLUME:-travel-plan_neo4j_data}
   neo4j_logs:
   elasticsearch_data:
+  kafka_data:
+    name: ${KAFKA_DATA_VOLUME:-travel-plan_kafka_data}
   loki_data:
   alloy_data:
   prometheus_data:

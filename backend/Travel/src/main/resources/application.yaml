@@ -23,10 +23,18 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
-neo4j:
-  uri: ${NEO4J_URI:bolt://localhost:7687}
-  username: ${NEO4J_USERNAME:neo4j}
-  password: ${NEO4J_PASSWORD}
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 10
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+        sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+        sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
 
 server:
   port: ${TRAVEL_SERVER_PORT:8082}
@@ -46,6 +54,18 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+
+travel:
+  recommendation-outbox:
+    topic: ${RECOMMENDATION_TRAVEL_TOPIC:travel-events}
+    subscription-topic: ${RECOMMENDATION_SUBSCRIPTION_TOPIC:subscription-events}
+    enabled: ${RECOMMENDATION_OUTBOX_ENABLED:true}
+    backfill-enabled: ${RECOMMENDATION_OUTBOX_BACKFILL_ENABLED:true}
+    poll-interval-ms: ${RECOMMENDATION_OUTBOX_POLL_INTERVAL_MS:1000}
+    initial-delay-ms: ${RECOMMENDATION_OUTBOX_INITIAL_DELAY_MS:1000}
+    batch-size: ${RECOMMENDATION_OUTBOX_BATCH_SIZE:50}
+    send-timeout-ms: ${RECOMMENDATION_OUTBOX_SEND_TIMEOUT_MS:10000}
+    max-backoff-seconds: ${RECOMMENDATION_OUTBOX_MAX_BACKOFF_SECONDS:60}
 
 
 management:
