@@ -12,4 +12,4 @@ public record SubscriptionCancelledEvent(
         String travelerId,
         String paymentId,
         boolean refundNeeded
-) {}
+) implements EventEnvelope {}

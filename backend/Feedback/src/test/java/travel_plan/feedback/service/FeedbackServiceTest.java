@@ -3,6 +3,8 @@ package travel_plan.feedback.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,7 +29,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import travel_plan.feedback.client.TravelServiceClient;
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
 import travel_plan.feedback.client.dto.TravelSnapshot;
@@ -44,8 +45,7 @@ class FeedbackServiceTest {
 
     @Mock private FeedbackRepository feedbackRepository;
     @Mock private TravelServiceClient travelServiceClient;
-    @Mock private FeedbackEventOutboxService feedbackEventOutboxService;
-    @Mock private ObjectMapper objectMapper;
+    @Mock private FeedbackPersistenceService feedbackPersistenceService;
 
     @Spy private Clock clock = Clock.fixed(Instant.parse("2025-06-15T12:00:00Z"), ZoneOffset.UTC);
     @InjectMocks private FeedbackService service;
@@ -61,7 +61,12 @@ class FeedbackServiceTest {
     void createSavesFeedbackForCompletedConfirmedSubscription() {
         stubEligibleSubscription("CONFIRMED", USER_ID, LocalDate.of(2025, 6, 14), "COMPLETED");
         when(feedbackRepository.existsBySubscriptionId(SUBSCRIPTION_ID)).thenReturn(false);
-        when(feedbackRepository.save(any(Feedback.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(feedbackPersistenceService.createWithEvent(any(Feedback.class)))
+                .thenAnswer(invocation -> {
+                    Feedback feedback = invocation.getArgument(0);
+                    feedback.setId(UUID.randomUUID());
+                    return feedback;
+                });
 
         var result = service.create(TRAVEL_ID, new CreateFeedbackRequest(SUBSCRIPTION_ID, 5, "Great trip"), authentication);
 
@@ -278,14 +283,13 @@ class FeedbackServiceTest {
     }
 
     @Test
-    void deleteFeedbackDeletesForAdmin() {
+    void deleteFeedbackDelegatesAtomicPersistenceForAdmin() {
         var adminAuth = authFor("admin-1", "ROLE_ADMIN");
-        var feedback = feedback(TRAVEL_ID, "to-remove");
-        when(feedbackRepository.findById(feedback.getId())).thenReturn(java.util.Optional.of(feedback));
+        UUID feedbackId = UUID.randomUUID();
 
-        service.deleteFeedback(feedback.getId(), adminAuth);
+        service.deleteFeedback(feedbackId, adminAuth);
 
-        verify(feedbackRepository).delete(feedback);
+        verify(feedbackPersistenceService).deleteWithEvent(feedbackId);
     }
 
     @Test
@@ -299,12 +303,12 @@ class FeedbackServiceTest {
     @Test
     void deleteFeedbackReturnsNotFoundWhenMissing() {
         UUID feedbackId = UUID.randomUUID();
-        when(feedbackRepository.findById(feedbackId)).thenReturn(java.util.Optional.empty());
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Feedback not found"))
+                .when(feedbackPersistenceService).deleteWithEvent(feedbackId);
 
         assertThatThrownBy(() -> service.deleteFeedback(feedbackId, authFor("admin-1", "ROLE_ADMIN")))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting("statusCode").isEqualTo(HttpStatus.NOT_FOUND);
-        verify(feedbackRepository, never()).delete(any(Feedback.class));
     }
 
     @Test
@@ -344,7 +348,7 @@ class FeedbackServiceTest {
     void createRejectsOnDataIntegrityViolation() {
         stubEligibleSubscription("CONFIRMED", USER_ID, LocalDate.of(2025, 6, 14), "COMPLETED");
         when(feedbackRepository.existsBySubscriptionId(SUBSCRIPTION_ID)).thenReturn(false);
-        when(feedbackRepository.save(any(Feedback.class)))
+        when(feedbackPersistenceService.createWithEvent(any(Feedback.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate"));
 
         assertThatThrownBy(() -> service.create(TRAVEL_ID,

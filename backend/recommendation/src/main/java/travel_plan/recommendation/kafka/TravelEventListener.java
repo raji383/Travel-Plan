@@ -1,5 +1,8 @@
 package travel_plan.recommendation.kafka;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -47,12 +50,18 @@ public class TravelEventListener {
         try {
             switch (eventType) {
                 case "TRAVEL_UPSERTED" -> {
+                    validateEnvelope(root, "travel", eventId);
                     TravelUpsertedEvent event =
                             objectMapper.treeToValue(root, TravelUpsertedEvent.class);
+                    if (event.travelId() == null) {
+                        throw new IllegalArgumentException("travelId is required");
+                    }
                     try {
                         travelGraphService.upsertTravel(event);
                         log.debug("Synchronized travel {} (event {}) in recommendation graph",
                                 event.travelId(), event.eventId());
+                    } catch (IllegalArgumentException exception) {
+                        throw exception;
                     } catch (RuntimeException exception) {
                         log.error("Failed to apply TRAVEL_UPSERTED event {} for travel {}; "
                                         + "retrying before DLT",
@@ -61,12 +70,18 @@ public class TravelEventListener {
                     }
                 }
                 case "TRAVEL_DELETED" -> {
+                    validateEnvelope(root, "travel", eventId);
                     TravelDeletedEvent event =
                             objectMapper.treeToValue(root, TravelDeletedEvent.class);
+                    if (event.travelId() == null) {
+                        throw new IllegalArgumentException("travelId is required");
+                    }
                     try {
                         travelGraphService.deleteTravel(event);
                         log.debug("Deleted travel {} (event {}) from recommendation graph",
                                 event.travelId(), event.eventId());
+                    } catch (IllegalArgumentException exception) {
+                        throw exception;
                     } catch (RuntimeException exception) {
                         log.error("Failed to apply TRAVEL_DELETED event {} for travel {}; "
                                         + "retrying before DLT",
@@ -85,6 +100,27 @@ public class TravelEventListener {
             log.error("Invalid travel event structure (event {}, travel {}); routing to DLT",
                     eventId, travelId, exception);
             throw new IllegalArgumentException("Invalid travel event structure", exception);
+        } catch (IllegalArgumentException exception) {
+            log.error("Invalid travel event (event {}, travel {}, type {}): {}; routing to DLT",
+                    eventId, travelId, eventType, exception.getMessage());
+            throw exception;
+        }
+    }
+
+    private static void validateEnvelope(JsonNode root, String kind, UUID eventId) {
+        if (eventId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid " + kind + " event structure: eventId is required and must be a UUID");
+        }
+        String eventType = root.path("eventType").asText("");
+        if (eventType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Invalid " + kind + " event structure: eventType is required");
+        }
+        Instant occurredAt = instantOrNull(root.path("occurredAt"));
+        if (occurredAt == null) {
+            throw new IllegalArgumentException(
+                    "Invalid " + kind + " event structure: occurredAt is required and must be an ISO-8601 instant");
         }
     }
 
@@ -94,6 +130,25 @@ public class TravelEventListener {
         }
         try {
             return UUID.fromString(node.asText());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static Instant instantOrNull(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        try {
+            if (node.isNumber()) {
+                BigDecimal seconds = node.decimalValue();
+                long wholeSeconds = seconds.setScale(0, RoundingMode.FLOOR).longValue();
+                long nanos = seconds.subtract(BigDecimal.valueOf(wholeSeconds))
+                        .movePointRight(9)
+                        .longValue();
+                return Instant.ofEpochSecond(wholeSeconds, nanos);
+            }
+            return Instant.parse(node.asText());
         } catch (IllegalArgumentException exception) {
             return null;
         }

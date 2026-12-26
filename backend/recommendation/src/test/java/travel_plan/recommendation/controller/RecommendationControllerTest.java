@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import travel_plan.recommendation.dto.response.PopularDestinationResponse;
@@ -27,6 +28,7 @@ import travel_plan.recommendation.service.TravelGraphService;
 
 @WebMvcTest(RecommendationController.class)
 @Import({SecurityConfig.class, GatewayHeaderAuthFilter.class})
+@TestPropertySource(properties = "recommendation.gateway-secret=test-gateway-secret")
 class RecommendationControllerTest {
 
     @Autowired
@@ -66,7 +68,8 @@ class RecommendationControllerTest {
         mockMvc.perform(get("/api/recommendations")
                         .param("limit", "5")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].travelId").value(travelId.toString()))
                 .andExpect(jsonPath("$[0].title").value("Atlas Escape"))
@@ -81,7 +84,8 @@ class RecommendationControllerTest {
 
         mockMvc.perform(get("/api/recommendations")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
@@ -92,13 +96,15 @@ class RecommendationControllerTest {
         mockMvc.perform(get("/api/recommendations")
                         .param("limit", "0")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(get("/api/recommendations")
                         .param("limit", "51")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -121,7 +127,8 @@ class RecommendationControllerTest {
 
         mockMvc.perform(get("/api/recommendations/history")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].travelId").value(travelId.toString()))
                 .andExpect(jsonPath("$[0].subscriptionId").value(subscriptionId.toString()))
@@ -137,7 +144,8 @@ class RecommendationControllerTest {
 
         mockMvc.perform(get("/api/recommendations/destinations/popular")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$[0].name").value("Rabat"))

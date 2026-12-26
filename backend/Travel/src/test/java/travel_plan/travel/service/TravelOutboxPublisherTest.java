@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
@@ -53,7 +54,7 @@ class TravelOutboxPublisherTest {
     void successfulPublishUsesTravelIdAsKeyAndMarksEventPublished() {
         OutboxEvent event = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), now, 50))
                 .thenReturn(List.of(event));
         when(kafkaTemplate.send("travel-events", event.getAggregateId().toString(), event.getPayload()))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
@@ -78,7 +79,7 @@ class TravelOutboxPublisherTest {
     void failedPublishLeavesEventPendingWithBackoffForRetry() {
         OutboxEvent event = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), now, 50))
                 .thenReturn(List.of(event));
         when(kafkaTemplate.send(eq("travel-events"), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
@@ -99,7 +100,7 @@ class TravelOutboxPublisherTest {
     void retryAfterBackoffMarksEventPublished() {
         OutboxEvent event = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), now, 50))
                 .thenReturn(List.of(event));
         when(kafkaTemplate.send(eq("travel-events"), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
@@ -117,7 +118,7 @@ class TravelOutboxPublisherTest {
                 1000L,
                 60L);
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, later, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), later, 50))
                 .thenReturn(List.of(event));
         when(kafkaTemplate.send(eq("travel-events"), anyString(), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
@@ -138,7 +139,7 @@ class TravelOutboxPublisherTest {
         OutboxEvent failing = pendingEvent();
         OutboxEvent succeeding = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), now, 50))
                 .thenReturn(List.of(failing, succeeding));
         when(kafkaTemplate.send(
                 eq("travel-events"),
@@ -165,13 +166,82 @@ class TravelOutboxPublisherTest {
     @SuppressWarnings("unchecked")
     void noDueEventsDoesNotSendAnything() {
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
+                OutboxStatus.PENDING.name(), now, 50))
                 .thenReturn(List.of());
 
         assertThat(publisher.publishPending()).isZero();
 
         verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
         verify(outboxEventRepository, never()).save(ArgumentMatchers.any());
+    }
+
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void routesTravelAndSubscriptionEventsToConfiguredTopics() {
+        TravelOutboxPublisher routingPublisher = new TravelOutboxPublisher(
+                outboxEventRepository,
+                kafkaTemplate,
+                Clock.fixed(now, ZoneOffset.UTC),
+                "custom-travel-events",
+                "custom-subscription-events",
+                50,
+                1000L,
+                60L);
+        OutboxEvent travel = OutboxEvent.pending(
+                UUID.randomUUID(), UUID.randomUUID(),
+                OutboxEvent.EVENT_TYPE_UPSERTED, "{}", now.minusSeconds(2));
+        OutboxEvent subscription = OutboxEvent.pending(
+                UUID.randomUUID(), UUID.randomUUID(),
+                OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED, "{}", now.minusSeconds(1));
+        when(outboxEventRepository.findDueForUpdate(OutboxStatus.PENDING.name(), now, 50))
+                .thenReturn(List.of(travel, subscription));
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        int published = routingPublisher.publishPending();
+
+        assertThat(published).isEqualTo(2);
+        verify(kafkaTemplate).send(
+                "custom-travel-events", travel.getAggregateId().toString(), travel.getPayload());
+        verify(kafkaTemplate).send(
+                "custom-subscription-events",
+                subscription.getAggregateId().toString(),
+                subscription.getPayload());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void failsClearlyOnUnsupportedEventTypeBeforeSending() {
+        OutboxEvent travel = pendingEvent();
+        OutboxEvent unknown = OutboxEvent.pending(
+                UUID.randomUUID(), UUID.randomUUID(), "UNKNOWN_EVENT", "{}", now.minusSeconds(1));
+        when(outboxEventRepository.findDueForUpdate(OutboxStatus.PENDING.name(), now, 50))
+                .thenReturn(List.of(travel, unknown));
+
+        assertThatThrownBy(() -> publisher.publishPending())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Unsupported travel outbox event type");
+
+        verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
+        verify(outboxEventRepository, never()).save(ArgumentMatchers.any());
+    }
+
+    @Test
+    void claimingQueryLocksSkippedRowsAndPreservesPerAggregateOrder() throws Exception {
+        Query query = OutboxEventRepository.class
+                .getMethod("findDueForUpdate", String.class, Instant.class, int.class)
+                .getAnnotation(Query.class);
+
+        assertThat(query).isNotNull();
+        assertThat(query.nativeQuery()).isTrue();
+        assertThat(query.value())
+                .contains("FOR UPDATE SKIP LOCKED")
+                .contains("NOT EXISTS")
+                .contains("earlier.aggregate_id = e.aggregate_id")
+                .contains("earlier.status = :status")
+                .contains("LIMIT :batchSize")
+                .contains("next_attempt_at <= :now");
     }
 
     private static OutboxEvent pendingEvent() {

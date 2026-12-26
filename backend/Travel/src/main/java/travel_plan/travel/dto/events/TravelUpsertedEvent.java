@@ -31,7 +31,7 @@ public record TravelUpsertedEvent(
 
         List<DestinationData> destinations,
         List<String> transportTypes
-) {
+) implements EventEnvelope {
     public record DestinationData(
             String city,
             String country,

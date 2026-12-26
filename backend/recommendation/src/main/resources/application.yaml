@@ -20,6 +20,11 @@ spring:
       properties:
         enable.idempotence: true
 
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+
     listener:
       ack-mode: record
 
@@ -35,9 +40,16 @@ recommendation:
   travel-topic: ${RECOMMENDATION_TRAVEL_TOPIC:travel-events}
   travel-dlt-topic: ${RECOMMENDATION_TRAVEL_DLT_TOPIC:travel-events-dlt}
   subscription-topic: ${RECOMMENDATION_SUBSCRIPTION_TOPIC:subscription-events}
+  subscription-dlt-topic: ${RECOMMENDATION_SUBSCRIPTION_DLT_TOPIC:subscription-events-dlt}
   feedback-topic: ${RECOMMENDATION_FEEDBACK_TOPIC:feedback-events}
+  feedback-dlt-topic: ${RECOMMENDATION_FEEDBACK_DLT_TOPIC:feedback-events-dlt}
   kafka-retry-attempts: ${RECOMMENDATION_KAFKA_RETRY_ATTEMPTS:2}
   kafka-retry-interval-ms: ${RECOMMENDATION_KAFKA_RETRY_INTERVAL_MS:1000}
+  gateway-secret: ${INTERNAL_GATEWAY_SECRET:}
+  reconciliation:
+    enabled: ${RECOMMENDATION_RECONCILIATION_ENABLED:true}
+    interval-ms: ${RECOMMENDATION_RECONCILIATION_INTERVAL_MS:300000}
+    initial-delay-ms: ${RECOMMENDATION_RECONCILIATION_INITIAL_DELAY_MS:60000}
 
 eureka:
   instance:

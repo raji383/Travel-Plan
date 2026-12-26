@@ -64,6 +64,54 @@ class TravelSubscriptionOutboxServiceTest {
         assertThat(outbox.getCreatedAt()).isEqualTo(now);
     }
 
+
+    @Test
+    void reusesPayloadEventIdAsOutboxEventIdAndOccurredAt() throws Exception {
+        UUID subscriptionId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID travelId = UUID.randomUUID();
+        Instant occurredAt = Instant.parse("2026-02-01T10:00:00Z");
+        when(outboxEventRepository.save(any(OutboxEvent.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        OutboxEvent outbox = service.enqueueSubscriptionEvent(
+                subscriptionId,
+                OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED,
+                new SubscriptionCreatedEvent(
+                        eventId,
+                        OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED,
+                        occurredAt,
+                        subscriptionId,
+                        travelId,
+                        "traveler-1",
+                        "PENDING_PAYMENT",
+                        new BigDecimal("100.00"),
+                        "MAD"));
+
+        assertThat(outbox.getEventId()).isEqualTo(eventId);
+        assertThat(outbox.getCreatedAt()).isEqualTo(occurredAt);
+        SubscriptionCreatedEvent payload = objectMapper.readValue(
+                outbox.getPayload(), SubscriptionCreatedEvent.class);
+        assertThat(payload.eventId()).isEqualTo(outbox.getEventId());
+        assertThat(payload.occurredAt()).isEqualTo(outbox.getCreatedAt());
+    }
+
+    @Test
+    void rejectsEventWithMismatchedTypeOrMissingEnvelope() {
+        UUID subscriptionId = UUID.randomUUID();
+        SubscriptionCreatedEvent event = new SubscriptionCreatedEvent(
+                UUID.randomUUID(), OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED, now,
+                subscriptionId, UUID.randomUUID(), "traveler-1",
+                "PENDING_PAYMENT", BigDecimal.TEN, "MAD");
+        assertThatThrownBy(() -> service.enqueueSubscriptionEvent(
+                subscriptionId, OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED, event))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not match");
+        assertThatThrownBy(() -> service.enqueueSubscriptionEvent(
+                subscriptionId, "OTHER", new Object()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     void rejectsNullSubscriptionId() {
         assertThatThrownBy(() -> service.enqueueSubscriptionEvent(

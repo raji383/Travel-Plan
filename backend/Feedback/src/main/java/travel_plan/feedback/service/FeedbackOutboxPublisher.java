@@ -9,7 +9,6 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,9 +51,9 @@ public class FeedbackOutboxPublisher {
     public int publishPending() {
         Instant now = clock.instant();
         List<OutboxEvent> events = outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING,
+                OutboxStatus.PENDING.name(),
                 now,
-                PageRequest.of(0, batchSize)).getContent();
+                batchSize);
 
         int published = 0;
         for (OutboxEvent event : events) {

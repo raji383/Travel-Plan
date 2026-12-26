@@ -11,4 +11,4 @@ public record SubscriptionExpiredEvent(
         UUID travelId,
         String travelerId,
         String status
-) {}
+) implements EventEnvelope {}

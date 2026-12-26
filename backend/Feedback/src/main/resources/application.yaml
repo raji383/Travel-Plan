@@ -25,6 +25,9 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
+        security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+        sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+        sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
 
 feedback:
   kafka:

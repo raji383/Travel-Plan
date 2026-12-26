@@ -10,4 +10,4 @@ public record SubscriptionConfirmedEvent(
         UUID subscriptionId,
         UUID travelId,
         String travelerId
-) {}
+) implements EventEnvelope {}

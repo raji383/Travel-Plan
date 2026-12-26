@@ -48,26 +48,36 @@ public class SubscriptionEventListener {
         try {
             switch (eventType) {
                 case "SUBSCRIPTION_CREATED" -> {
-                    Instant subscribedAt = instantOrNull(root.path("subscribedAt"));
-                    travelGraphService.subscribeTraveler(travelerId, travelId, subscribedAt);
-                    log.debug("Subscribed traveler {} to travel {} (event {})",
-                            travelerId, travelId, eventId);
+                    Instant occurredAt = validate(root, "SUBSCRIPTION_CREATED",
+                            eventId, subscriptionId, travelId, travelerId);
+                    travelGraphService.handleSubscriptionCreated(
+                            eventId, subscriptionId, travelId, travelerId, occurredAt);
+                    log.debug("Recorded pending subscription {} for traveler {} to travel {} (event {})",
+                            subscriptionId, travelerId, travelId, eventId);
                 }
                 case "SUBSCRIPTION_CONFIRMED" -> {
-                    Instant confirmedAt = instantOrNull(root.path("confirmedAt"));
-                    travelGraphService.subscribeTraveler(travelerId, travelId, confirmedAt);
-                    log.debug("Confirmed subscription for traveler {} to travel {} (event {})",
-                            travelerId, travelId, eventId);
+                    Instant occurredAt = validate(root, "SUBSCRIPTION_CONFIRMED",
+                            eventId, subscriptionId, travelId, travelerId);
+                    travelGraphService.handleSubscriptionConfirmed(
+                            eventId, subscriptionId, travelId, travelerId, occurredAt);
+                    log.debug("Confirmed subscription {} for traveler {} to travel {} (event {})",
+                            subscriptionId, travelerId, travelId, eventId);
                 }
                 case "SUBSCRIPTION_CANCELLED" -> {
-                    travelGraphService.unsubscribeTraveler(travelerId, travelId);
-                    log.debug("Cancelled subscription for traveler {} to travel {} (event {})",
-                            travelerId, travelId, eventId);
+                    Instant occurredAt = validate(root, "SUBSCRIPTION_CANCELLED",
+                            eventId, subscriptionId, travelId, travelerId);
+                    travelGraphService.handleSubscriptionCancelled(
+                            eventId, subscriptionId, travelId, travelerId, occurredAt);
+                    log.debug("Cancelled subscription {} for traveler {} to travel {} (event {})",
+                            subscriptionId, travelerId, travelId, eventId);
                 }
                 case "SUBSCRIPTION_EXPIRED" -> {
-                    travelGraphService.unsubscribeTraveler(travelerId, travelId);
-                    log.debug("Expired subscription for traveler {} to travel {} (event {})",
-                            travelerId, travelId, eventId);
+                    Instant occurredAt = validate(root, "SUBSCRIPTION_EXPIRED",
+                            eventId, subscriptionId, travelId, travelerId);
+                    travelGraphService.handleSubscriptionExpired(
+                            eventId, subscriptionId, travelId, travelerId, occurredAt);
+                    log.debug("Expired subscription {} for traveler {} to travel {} (event {})",
+                            subscriptionId, travelerId, travelId, eventId);
                 }
                 default -> {
                     log.error("Unsupported subscription event type '{}' (event {}, subscription {})",
@@ -76,10 +86,42 @@ public class SubscriptionEventListener {
                 }
             }
         } catch (IllegalArgumentException exception) {
-            log.error("Invalid subscription event structure (event {}, subscription {}); routing to DLT",
-                    eventId, subscriptionId, exception);
+            log.error("Invalid subscription event (event {}, subscription {}, travel {}, type {}): {}; "
+                            + "routing to DLT",
+                    eventId, subscriptionId, travelId, eventType, exception.getMessage());
             throw exception;
         }
+    }
+
+    private static Instant validate(
+            JsonNode root,
+            String eventType,
+            UUID eventId,
+            UUID subscriptionId,
+            UUID travelId,
+            String travelerId) {
+        if (eventId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid subscription event structure: eventId is required and must be a UUID");
+        }
+        Instant occurredAt = instantOrNull(root.path("occurredAt"));
+        if (occurredAt == null) {
+            throw new IllegalArgumentException(
+                    "Invalid subscription event structure: occurredAt is required and must be an ISO-8601 instant");
+        }
+        if (subscriptionId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid subscription event structure: subscriptionId is required and must be a UUID");
+        }
+        if (travelId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid subscription event structure: travelId is required and must be a UUID");
+        }
+        if (travelerId == null || travelerId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Invalid subscription event structure: travelerId is required");
+        }
+        return occurredAt;
     }
 
     private static UUID uuidOrNull(JsonNode node) {

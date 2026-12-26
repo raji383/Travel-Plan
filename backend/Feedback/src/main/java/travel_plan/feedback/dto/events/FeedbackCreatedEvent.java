@@ -13,4 +13,4 @@ public record FeedbackCreatedEvent(
         String travelerId,
         int rating,
         String comment
-) {}
+) implements EventEnvelope {}

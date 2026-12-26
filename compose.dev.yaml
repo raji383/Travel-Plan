@@ -149,6 +149,7 @@ services:
       API_GATEWAY_PORT: 8080
       EUREKA_URL: http://eureka:8761/eureka
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost:${FRONTEND_HOST_PORT:-4201}"
       SERVER_SSL_ENABLED: "false"
     depends_on:
@@ -243,6 +244,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
@@ -343,12 +346,18 @@ services:
         condition: service_healthy
       eureka:
         condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       SERVER_PORT: 8084
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/feedback_db
       SPRING_DATASOURCE_USERNAME: feedback_user
       SPRING_DATASOURCE_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      FEEDBACK_KAFKA_TOPIC: feedback-events
     volumes:
       - ./backend/Feedback:/app
       - maven_repository:/root/.m2
@@ -377,6 +386,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
       neo4j:
         condition: service_started
     environment:
@@ -388,6 +399,11 @@ services:
       NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
       RECOMMENDATION_TRAVEL_TOPIC: travel-events
       RECOMMENDATION_TRAVEL_DLT_TOPIC: travel-events-dlt
+      RECOMMENDATION_SUBSCRIPTION_TOPIC: subscription-events
+      RECOMMENDATION_SUBSCRIPTION_DLT_TOPIC: subscription-events-dlt
+      RECOMMENDATION_FEEDBACK_TOPIC: feedback-events
+      RECOMMENDATION_FEEDBACK_DLT_TOPIC: feedback-events-dlt
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     volumes:
       - ./backend/recommendation:/app
       - maven_repository:/root/.m2
@@ -439,6 +455,22 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:4.4.0
+    restart: "no"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for topic in travel-events subscription-events feedback-events travel-events-dlt subscription-events-dlt feedback-events-dlt; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
+        done
+    networks:
+      - travel_plan
 
 volumes:
   frontend_node_modules:

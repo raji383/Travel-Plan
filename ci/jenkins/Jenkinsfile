@@ -31,13 +31,7 @@ pipeline {
         //CI
         stage('Build') {
             when {
-                allOf {
-                    anyOf {
-                        branch 'main'
-                        changeRequest()
-                    }
-                    expression { params.ACTION == 'DEPLOY' }
-                }
+                expression { params.ACTION == 'DEPLOY' }
             }
             steps {
                 script {
@@ -51,13 +45,7 @@ pipeline {
 
         stage('Test') {
             when {
-                allOf {
-                    anyOf {
-                        branch 'main'
-                        changeRequest()
-                    }
-                    expression { params.ACTION == 'DEPLOY' }
-                }
+                expression { params.ACTION == 'DEPLOY' }
             }
             steps {
                 script {
@@ -83,13 +71,7 @@ pipeline {
 
         stage('SonarQube') {
             when {
-                allOf {
-                    anyOf {
-                        branch 'main'
-                        changeRequest()
-                    }
-                    expression { params.ACTION == 'DEPLOY' }
-                }
+                expression { params.ACTION == 'DEPLOY' }
             }
             steps {
                 script {

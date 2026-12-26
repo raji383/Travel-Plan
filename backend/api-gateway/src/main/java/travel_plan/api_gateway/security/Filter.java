@@ -2,6 +2,8 @@ package travel_plan.api_gateway.security;
 
 import java.nio.charset.StandardCharsets;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -29,18 +31,32 @@ public class Filter implements GlobalFilter, Ordered {
         "{\"code\":\"FORBIDDEN\",\"message\":\"Insufficient privileges\",\"details\":{}}"
             .getBytes(StandardCharsets.UTF_8);
 
+    public static final String GATEWAY_SECRET_HEADER = "X-Internal-Gateway-Secret";
+
     private final jwtUtil jwtUtil;
     private final AuthorizationPolicy authorizationPolicy;
     private final RolePrivilegeMapper rolePrivilegeMapper;
+    private final String gatewaySecret;
+
+    @Autowired
+    public Filter(
+        jwtUtil jwtUtil,
+        AuthorizationPolicy authorizationPolicy,
+        RolePrivilegeMapper rolePrivilegeMapper,
+        @Value("${internal.gateway.secret:${INTERNAL_GATEWAY_SECRET:}}") String gatewaySecret
+    ) {
+        this.jwtUtil = jwtUtil;
+        this.authorizationPolicy = authorizationPolicy;
+        this.rolePrivilegeMapper = rolePrivilegeMapper;
+        this.gatewaySecret = gatewaySecret;
+    }
 
     public Filter(
         jwtUtil jwtUtil,
         AuthorizationPolicy authorizationPolicy,
         RolePrivilegeMapper rolePrivilegeMapper
     ) {
-        this.jwtUtil = jwtUtil;
-        this.authorizationPolicy = authorizationPolicy;
-        this.rolePrivilegeMapper = rolePrivilegeMapper;
+        this(jwtUtil, authorizationPolicy, rolePrivilegeMapper, "");
     }
 
     @Override
@@ -53,6 +69,7 @@ public class Filter implements GlobalFilter, Ordered {
             .headers(headers -> {
                 headers.remove("X-Authenticated-User-Id");
                 headers.remove("X-Authenticated-Role");
+                headers.remove(GATEWAY_SECRET_HEADER);
             })
             .build();
 
@@ -107,6 +124,9 @@ public class Filter implements GlobalFilter, Ordered {
                     .request(request -> request.headers(headers -> {
                         headers.set("X-Authenticated-User-Id", userId);
                         headers.set("X-Authenticated-Role", role);
+                        if (gatewaySecret != null && !gatewaySecret.isBlank()) {
+                            headers.set(GATEWAY_SECRET_HEADER, gatewaySecret);
+                        }
                     }))
                     .build();
 

@@ -59,10 +59,10 @@ public class RecommendationScoringService {
 
         LocalDate today = LocalDate.now(clock);
 
-        Map<UUID, Integer> ratings = new LinkedHashMap<>();
+        Map<UUID, FeedbackSnapshot> feedbackByTravel = new LinkedHashMap<>();
         for (FeedbackSnapshot entry : safeFeedback) {
-            if (entry.travelId() != null) {
-                ratings.put(entry.travelId(), entry.rating());
+            if (entry != null && entry.travelId() != null) {
+                feedbackByTravel.putIfAbsent(entry.travelId(), entry);
             }
         }
 
@@ -72,14 +72,12 @@ public class RecommendationScoringService {
         Map<String, Double> transportWeights = new LinkedHashMap<>();
         Set<UUID> participated = new HashSet<>();
         Set<UUID> excluded = new HashSet<>();
+        Set<UUID> feedbackConsumed = new HashSet<>();
 
-        double priceSum = 0;
-        double totalWeight = 0;
-        long durationSum = 0;
-        int durationCount = 0;
+        PriceDurationAccumulator priceDuration = new PriceDurationAccumulator();
 
         for (SubscriptionSnapshot subscription : safeSubscriptions) {
-            if (subscription.travelId() == null) {
+            if (subscription == null || subscription.travelId() == null) {
                 continue;
             }
 
@@ -100,34 +98,31 @@ public class RecommendationScoringService {
                 if (travel == null) {
                     continue;
                 }
-                if (travel.endDate() != null && !travel.endDate().isBefore(today)) {
+                if (travel.endDate() == null || !travel.endDate().isBefore(today)) {
                     continue;
                 }
 
                 participated.add(subscription.travelId());
 
-                int rating = ratings.getOrDefault(travel.travelId(), 3);
+                FeedbackSnapshot feedbackForTravel = feedbackByTravel.get(travel.travelId());
+                int rating = feedbackForTravel == null ? 3 : feedbackForTravel.rating();
+                if (feedbackForTravel != null) {
+                    feedbackConsumed.add(travel.travelId());
+                }
                 double signal = ratingSignal(rating);
 
-                addWeights(cityWeights, travel.cities(), signal);
-                addWeights(countryWeights, travel.countries(), signal);
-                addWeights(activityWeights, travel.activities(), signal);
-                addWeights(transportWeights, travel.transportTypes(), signal);
-
-                if (signal > 0) {
-                    if (travel.finalPrice() != null) {
-                        priceSum += travel.finalPrice().doubleValue() * signal;
-                        totalWeight += signal;
-                    }
-                    if (travel.durationDays() > 0) {
-                        durationSum += travel.durationDays();
-                        durationCount++;
-                    }
-                }
+                applyTravelPreferences(
+                        travel, signal, cityWeights, countryWeights,
+                        activityWeights, transportWeights, priceDuration);
             } else if ("CANCELLED".equals(status) && travel != null) {
                 // A cancelled trip is a weak negative signal for the same style.
-                Integer rating = ratings.get(travel.travelId());
-                double signal = rating == null ? -0.25 : ratingSignal(rating) * 0.5;
+                FeedbackSnapshot feedbackForTravel = feedbackByTravel.get(travel.travelId());
+                double signal = feedbackForTravel == null
+                        ? -0.25
+                        : ratingSignal(feedbackForTravel.rating()) * 0.5;
+                if (feedbackForTravel != null) {
+                    feedbackConsumed.add(travel.travelId());
+                }
                 addWeights(cityWeights, travel.cities(), signal);
                 addWeights(countryWeights, travel.countries(), signal);
                 addWeights(activityWeights, travel.activities(), signal);
@@ -137,27 +132,22 @@ public class RecommendationScoringService {
             }
         }
 
-        // Feedback always informs preferences, even when the traveler has no
-        // matching subscription record. Feedback on travels known to the catalog
-        // updates the same preference weights.
+        // Feedback not already used for a completed/cancelled subscription
+        // still informs preferences exactly once (feedback-only history).
         for (FeedbackSnapshot entry : safeFeedback) {
-            if (entry.travelId() == null || !safeCatalog.containsKey(entry.travelId())) {
+            if (entry == null || entry.travelId() == null
+                    || feedbackConsumed.contains(entry.travelId())) {
                 continue;
             }
             TravelAttributes travel = safeCatalog.get(entry.travelId());
+            if (travel == null) {
+                continue;
+            }
             double signal = ratingSignal(entry.rating());
-            addWeights(cityWeights, travel.cities(), signal);
-            addWeights(countryWeights, travel.countries(), signal);
-            addWeights(activityWeights, travel.activities(), signal);
-            addWeights(transportWeights, travel.transportTypes(), signal);
+            applyTravelPreferences(
+                    travel, signal, cityWeights, countryWeights,
+                    activityWeights, transportWeights, priceDuration);
         }
-
-        BigDecimal averagePrice = totalWeight > 0
-                ? BigDecimal.valueOf(priceSum / totalWeight).setScale(2, RoundingMode.HALF_UP)
-                : null;
-        long averageDuration = durationCount == 0
-                ? 0
-                : Math.max(1, Math.round((double) durationSum / durationCount));
 
         return UserProfile.of(
                 participated,
@@ -166,9 +156,57 @@ public class RecommendationScoringService {
                 countryWeights,
                 activityWeights,
                 transportWeights,
-                averagePrice,
-                averageDuration
+                priceDuration.averagePrice(),
+                priceDuration.averageDuration()
         );
+    }
+
+    private static void applyTravelPreferences(
+            TravelAttributes travel,
+            double signal,
+            Map<String, Double> cityWeights,
+            Map<String, Double> countryWeights,
+            Map<String, Double> activityWeights,
+            Map<String, Double> transportWeights,
+            PriceDurationAccumulator priceDuration) {
+        addWeights(cityWeights, travel.cities(), signal);
+        addWeights(countryWeights, travel.countries(), signal);
+        addWeights(activityWeights, travel.activities(), signal);
+        addWeights(transportWeights, travel.transportTypes(), signal);
+
+        if (signal > 0) {
+            priceDuration.add(travel, signal);
+        }
+    }
+
+    private static final class PriceDurationAccumulator {
+        private double priceSum;
+        private double totalWeight;
+        private long durationSum;
+        private int durationCount;
+
+        void add(TravelAttributes travel, double signal) {
+            if (travel.finalPrice() != null) {
+                priceSum += travel.finalPrice().doubleValue() * signal;
+                totalWeight += signal;
+            }
+            if (travel.durationDays() > 0) {
+                durationSum += travel.durationDays();
+                durationCount++;
+            }
+        }
+
+        BigDecimal averagePrice() {
+            return totalWeight > 0
+                    ? BigDecimal.valueOf(priceSum / totalWeight).setScale(2, RoundingMode.HALF_UP)
+                    : null;
+        }
+
+        long averageDuration() {
+            return durationCount == 0
+                    ? 0
+                    : Math.max(1, Math.round((double) durationSum / durationCount));
+        }
     }
 
     public List<RecommendationResponse> recommend(
@@ -222,35 +260,35 @@ public class RecommendationScoringService {
 
             score += cityScore + countryScore + activityScore + transportScore;
 
-            List<String> matchedCities = matched(travel.cities(), profile.cityWeights());
-            if (!matchedCities.isEmpty()) {
-                if (cityScore >= 0) {
-                    reasons.add("Matches your destination interest: " + String.join(", ", matchedCities));
-                } else {
-                    reasons.add("Similar destination to a poorly rated trip");
-                }
+            List<String> positiveCities = matchedPositive(travel.cities(), profile.cityWeights());
+            List<String> negativeCities = matchedNegative(travel.cities(), profile.cityWeights());
+            if (!positiveCities.isEmpty()) {
+                reasons.add("Matches your destination interest: " + String.join(", ", positiveCities));
             }
-            List<String> matchedActivities = matched(travel.activities(), profile.activityWeights());
-            if (!matchedActivities.isEmpty()) {
-                boolean anyPositive = matchedActivities.stream()
-                        .anyMatch(a -> profile.activityWeights().getOrDefault(a, 0.0) > 0);
-                if (anyPositive) {
-                    reasons.add("Includes activities you enjoyed: "
-                            + String.join(", ", matchedActivities));
-                } else {
-                    reasons.add("Includes activities you have rated poorly: "
-                            + String.join(", ", matchedActivities));
-                }
+            if (!negativeCities.isEmpty()) {
+                reasons.add("Similar destination to a poorly rated trip");
             }
-            List<String> matchedTransports = matched(travel.transportTypes(), profile.transportWeights());
-            if (!matchedTransports.isEmpty()) {
-                boolean anyPositive = matchedTransports.stream()
-                        .anyMatch(t -> profile.transportWeights().getOrDefault(t, 0.0) > 0);
-                if (anyPositive) {
-                    reasons.add("Uses familiar transport types");
-                } else {
-                    reasons.add("Uses transport types you have avoided");
-                }
+            List<String> positiveActivities =
+                    matchedPositive(travel.activities(), profile.activityWeights());
+            List<String> negativeActivities =
+                    matchedNegative(travel.activities(), profile.activityWeights());
+            if (!positiveActivities.isEmpty()) {
+                reasons.add("Includes activities you enjoyed: "
+                        + String.join(", ", positiveActivities));
+            }
+            if (!negativeActivities.isEmpty()) {
+                reasons.add("Includes activities you have rated poorly: "
+                        + String.join(", ", negativeActivities));
+            }
+            List<String> positiveTransports =
+                    matchedPositive(travel.transportTypes(), profile.transportWeights());
+            List<String> negativeTransports =
+                    matchedNegative(travel.transportTypes(), profile.transportWeights());
+            if (!positiveTransports.isEmpty()) {
+                reasons.add("Uses familiar transport types");
+            }
+            if (!negativeTransports.isEmpty()) {
+                reasons.add("Uses transport types you have avoided");
             }
 
             double priceScore = similarity(
@@ -327,12 +365,22 @@ public class RecommendationScoringService {
         return total;
     }
 
-    private static List<String> matched(List<String> values, Map<String, Double> weights) {
+    private static List<String> matchedPositive(List<String> values, Map<String, Double> weights) {
         if (values == null || weights == null || weights.isEmpty()) {
             return List.of();
         }
         return values.stream()
-                .filter(weights::containsKey)
+                .filter(value -> value != null && weights.getOrDefault(value, 0.0) > 0)
+                .distinct()
+                .toList();
+    }
+
+    private static List<String> matchedNegative(List<String> values, Map<String, Double> weights) {
+        if (values == null || weights == null || weights.isEmpty()) {
+            return List.of();
+        }
+        return values.stream()
+                .filter(value -> value != null && weights.getOrDefault(value, 0.0) < 0)
                 .distinct()
                 .toList();
     }

@@ -2,6 +2,7 @@ package travel_plan.recommendation.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -23,7 +24,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.AbstractMessageListenerContainer;
+import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
@@ -38,6 +42,10 @@ import travel_plan.recommendation.service.TravelGraphService;
         "spring.kafka.consumer.group-id=recommendation-kafka-test-${random.uuid}",
         "recommendation.travel-topic=travel-events",
         "recommendation.travel-dlt-topic=travel-events-dlt",
+        "recommendation.subscription-topic=subscription-events",
+        "recommendation.subscription-dlt-topic=subscription-events-dlt",
+        "recommendation.feedback-topic=feedback-events",
+        "recommendation.feedback-dlt-topic=feedback-events-dlt",
         "recommendation.kafka-retry-attempts=2",
         "recommendation.kafka-retry-interval-ms=50",
         "eureka.client.enabled=false",
@@ -45,7 +53,10 @@ import travel_plan.recommendation.service.TravelGraphService;
         "neo4j.username=neo4j",
         "neo4j.password=test"
 })
-@EmbeddedKafka(partitions = 1, topics = {"travel-events", "travel-events-dlt"})
+@EmbeddedKafka(partitions = 1, topics = {
+        "travel-events", "travel-events-dlt",
+        "subscription-events", "subscription-events-dlt",
+        "feedback-events", "feedback-events-dlt"})
 class TravelEventKafkaDltIntegrationTest {
 
     @Autowired
@@ -54,6 +65,10 @@ class TravelEventKafkaDltIntegrationTest {
     private EmbeddedKafkaBroker embeddedKafkaBroker;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private KafkaListenerEndpointRegistry registry;
+    @Autowired
+    private DefaultErrorHandler errorHandler;
 
     @MockBean
     private TravelGraphService travelGraphService;
@@ -92,6 +107,61 @@ class TravelEventKafkaDltIntegrationTest {
         assertThat(dead.value()).contains("\"eventType\":\"TRAVEL_UPSERTED\"");
         assertThat(dead.value()).contains(travelId.toString());
         verify(travelGraphService, timeout(5000).atLeast(2)).upsertTravel(any());
+    }
+
+
+    @Test
+    void subscriptionMalformedEventIsRoutedToSubscriptionDeadLetterTopic() throws Exception {
+        String key = "subscription-malformed-" + UUID.randomUUID();
+        kafkaTemplate.send("subscription-events", key, "not-json").get();
+
+        ConsumerRecord<String, String> dead = awaitRecord("subscription-events-dlt", key);
+
+        assertThat(dead.value()).isEqualTo("not-json");
+        verify(travelGraphService, never()).handleSubscriptionCreated(any(), any(), any(), any(), any());
+        verify(travelGraphService, never()).handleSubscriptionConfirmed(
+                any(), any(), any(), any(), any());
+        verify(travelGraphService, never()).handleSubscriptionCancelled(any(), any(), any(), any(), any());
+        verify(travelGraphService, never()).handleSubscriptionExpired(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void feedbackInvalidRatingIsRoutedToFeedbackDeadLetterTopic() throws Exception {
+        String key = "feedback-invalid-" + UUID.randomUUID();
+        UUID feedbackId = UUID.randomUUID();
+        String payload = """
+                {
+                  "eventId": "%s",
+                  "eventType": "FEEDBACK_CREATED",
+                  "occurredAt": "%s",
+                  "feedbackId": "%s",
+                  "travelId": "%s",
+                  "travelerId": "traveler-1",
+                  "rating": 6
+                }
+                """.formatted(UUID.randomUUID(), Instant.now(), feedbackId, UUID.randomUUID());
+        kafkaTemplate.send("feedback-events", key, payload).get();
+
+        ConsumerRecord<String, String> dead = awaitRecord("feedback-events-dlt", key);
+
+        assertThat(dead.value()).contains(feedbackId.toString()).contains("\"rating\": 6");
+        verify(travelGraphService, never()).rateTravel(
+                any(), any(), any(), any(), anyInt(), any());
+        verify(travelGraphService, never()).unrateTravel(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void attachesConfiguredErrorHandlerToEveryListenerContainer() {
+        var containers = registry.getListenerContainers();
+        assertThat(containers).hasSize(3);
+        assertThat(containers)
+                .allSatisfy(container -> {
+                    assertThat(container)
+                            .isInstanceOf(AbstractMessageListenerContainer.class);
+                    assertThat(((AbstractMessageListenerContainer<?, ?>) container)
+                            .getCommonErrorHandler())
+                            .isSameAs(errorHandler);
+                });
     }
 
     private ConsumerRecord<String, String> awaitRecord(String topic, String key) {

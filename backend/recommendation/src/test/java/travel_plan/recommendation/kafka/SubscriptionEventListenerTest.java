@@ -26,86 +26,112 @@ class SubscriptionEventListenerTest {
 
     private UUID travelId;
     private UUID subscriptionId;
+    private Instant occurredAt;
 
     @BeforeEach
     void setUp() {
         travelId = UUID.randomUUID();
         subscriptionId = UUID.randomUUID();
+        occurredAt = Instant.parse("2026-06-15T12:00:00Z");
     }
 
     @Test
-    void processesSubscriptionCreatedEvent() throws Exception {
-        LinkedHashMap<String, Object> payload = new LinkedHashMap<>();
-        payload.put("eventId", UUID.randomUUID());
-        payload.put("eventType", "SUBSCRIPTION_CREATED");
-        payload.put("occurredAt", Instant.now().toString());
-        payload.put("subscriptionId", subscriptionId);
-        payload.put("travelId", travelId);
-        payload.put("travelerId", "traveler-1");
+    void processesSubscriptionCreatedEventUsingOccurredAt() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        LinkedHashMap<String, Object> payload = basePayload(eventId, "SUBSCRIPTION_CREATED");
         payload.put("status", "PENDING_PAYMENT");
         payload.put("amount", "100.00");
         payload.put("currency", "MAD");
 
         listener.onSubscriptionEvent(objectMapper.writeValueAsString(payload));
 
-        verify(graphService).subscribeTraveler(eq("traveler-1"), eq(travelId), any());
-        verify(graphService, never()).unsubscribeTraveler(any(), any());
+        verify(graphService).handleSubscriptionCreated(
+                eq(eventId), eq(subscriptionId), eq(travelId), eq("traveler-1"), eq(occurredAt));
+        verify(graphService, never()).handleSubscriptionCancelled(any(), any(), any(), any(), any());
     }
 
     @Test
-    void processesSubscriptionConfirmedEvent() throws Exception {
-        LinkedHashMap<String, Object> payload = new LinkedHashMap<>();
-        payload.put("eventId", UUID.randomUUID());
-        payload.put("eventType", "SUBSCRIPTION_CONFIRMED");
-        payload.put("occurredAt", Instant.now().toString());
-        payload.put("subscriptionId", subscriptionId);
-        payload.put("travelId", travelId);
-        payload.put("travelerId", "traveler-1");
+    void processesSubscriptionConfirmedEventUsingOccurredAt() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        LinkedHashMap<String, Object> payload = basePayload(eventId, "SUBSCRIPTION_CONFIRMED");
 
         listener.onSubscriptionEvent(objectMapper.writeValueAsString(payload));
 
-        verify(graphService).subscribeTraveler(eq("traveler-1"), eq(travelId), any());
+        verify(graphService).handleSubscriptionConfirmed(
+                eq(eventId), eq(subscriptionId), eq(travelId), eq("traveler-1"), eq(occurredAt));
     }
 
     @Test
-    void processesSubscriptionCancelledEvent() throws Exception {
-        LinkedHashMap<String, Object> payload = new LinkedHashMap<>();
-        payload.put("eventId", UUID.randomUUID());
-        payload.put("eventType", "SUBSCRIPTION_CANCELLED");
-        payload.put("occurredAt", Instant.now().toString());
-        payload.put("subscriptionId", subscriptionId);
-        payload.put("travelId", travelId);
-        payload.put("travelerId", "traveler-1");
-        payload.put("paymentId", "payment-1");
-        payload.put("refundNeeded", true);
+    void processesSubscriptionCancelledAndExpiredEvents() throws Exception {
+        UUID cancelId = UUID.randomUUID();
+        LinkedHashMap<String, Object> cancelled = basePayload(cancelId, "SUBSCRIPTION_CANCELLED");
+        cancelled.put("paymentId", "payment-1");
+        cancelled.put("refundNeeded", true);
 
-        listener.onSubscriptionEvent(objectMapper.writeValueAsString(payload));
+        listener.onSubscriptionEvent(objectMapper.writeValueAsString(cancelled));
 
-        verify(graphService).unsubscribeTraveler(eq("traveler-1"), eq(travelId));
+        verify(graphService).handleSubscriptionCancelled(
+                eq(cancelId), eq(subscriptionId), eq(travelId), eq("traveler-1"), eq(occurredAt));
+
+        UUID expiredId = UUID.randomUUID();
+        LinkedHashMap<String, Object> expired = basePayload(expiredId, "SUBSCRIPTION_EXPIRED");
+        listener.onSubscriptionEvent(objectMapper.writeValueAsString(expired));
+
+        verify(graphService).handleSubscriptionExpired(
+                eq(expiredId), eq(subscriptionId), eq(travelId), eq("traveler-1"), eq(occurredAt));
     }
 
     @Test
-    void rejectsEmptyPayload() {
-        assertThatThrownBy(() -> listener.onSubscriptionEvent(""))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Empty");
-    }
-
-    @Test
-    void rejectsMalformedPayload() {
-        assertThatThrownBy(() -> listener.onSubscriptionEvent("not-json"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Malformed");
-    }
-
-    @Test
-    void rejectsUnsupportedEventType() throws Exception {
-        LinkedHashMap<String, Object> payload = new LinkedHashMap<>();
-        payload.put("eventType", "UNKNOWN");
-        payload.put("eventId", UUID.randomUUID());
+    void rejectsMissingOccurredAtEvenWhenLegacyTimestampFieldsExist() throws Exception {
+        LinkedHashMap<String, Object> payload = basePayload(UUID.randomUUID(), "SUBSCRIPTION_CONFIRMED");
+        payload.remove("occurredAt");
+        payload.put("confirmedAt", occurredAt.toString());
+        payload.put("subscribedAt", occurredAt.toString());
 
         assertThatThrownBy(() -> listener.onSubscriptionEvent(objectMapper.writeValueAsString(payload)))
                 .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("occurredAt");
+        verify(graphService, never()).handleSubscriptionConfirmed(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void rejectsMissingIdentityFields() throws Exception {
+        LinkedHashMap<String, Object> missingTravel = basePayload(UUID.randomUUID(), "SUBSCRIPTION_CREATED");
+        missingTravel.remove("travelId");
+        assertThatThrownBy(() -> listener.onSubscriptionEvent(objectMapper.writeValueAsString(missingTravel)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("travelId");
+
+        LinkedHashMap<String, Object> missingTraveler = basePayload(UUID.randomUUID(), "SUBSCRIPTION_CREATED");
+        missingTraveler.remove("travelerId");
+        assertThatThrownBy(() -> listener.onSubscriptionEvent(objectMapper.writeValueAsString(missingTraveler)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("travelerId");
+    }
+
+    @Test
+    void rejectsEmptyMalformedAndUnsupportedPayloads() throws Exception {
+        assertThatThrownBy(() -> listener.onSubscriptionEvent(""))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Empty");
+        assertThatThrownBy(() -> listener.onSubscriptionEvent("not-json"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Malformed");
+
+        LinkedHashMap<String, Object> unsupported = basePayload(UUID.randomUUID(), "UNKNOWN");
+        assertThatThrownBy(() -> listener.onSubscriptionEvent(objectMapper.writeValueAsString(unsupported)))
+                .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Unsupported");
+    }
+
+    private LinkedHashMap<String, Object> basePayload(UUID eventId, String eventType) {
+        LinkedHashMap<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", eventId);
+        payload.put("eventType", eventType);
+        payload.put("occurredAt", occurredAt.toString());
+        payload.put("subscriptionId", subscriptionId);
+        payload.put("travelId", travelId);
+        payload.put("travelerId", "traveler-1");
+        return payload;
     }
 }

@@ -5,30 +5,43 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import jakarta.persistence.LockModeType;
 import travel_plan.travel.model.OutboxEvent;
 import travel_plan.travel.model.enums.OutboxStatus;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> {
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select e
-            from OutboxEvent e
-            where e.status = :status
-              and (e.nextAttemptAt is null or e.nextAttemptAt <= :now)
-            order by e.createdAt asc, e.id asc
-            """)
+    /**
+     * Atomically claims due outbox rows for one aggregate head at a time.
+     *
+     * FOR UPDATE SKIP LOCKED lets multiple service instances publish disjoint
+     * batches, while the NOT EXISTS predicate guarantees events for the same
+     * aggregate are published in insertion order.
+     */
+    @Query(value = """
+            SELECT e.*
+            FROM travel_outbox_event e
+            WHERE e.status = :status
+              AND (e.next_attempt_at IS NULL OR e.next_attempt_at <= :now)
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM travel_outbox_event earlier
+                  WHERE earlier.aggregate_id = e.aggregate_id
+                    AND earlier.status = :status
+                    AND (earlier.created_at < e.created_at
+                         OR (earlier.created_at = e.created_at AND earlier.id < e.id))
+              )
+            ORDER BY e.created_at ASC, e.id ASC
+            LIMIT :batchSize
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
     List<OutboxEvent> findDueForUpdate(
-            @Param("status") OutboxStatus status,
+            @Param("status") String status,
             @Param("now") Instant now,
-            Pageable pageable);
+            @Param("batchSize") int batchSize);
 
     boolean existsByAggregateIdAndEventType(UUID aggregateId, String eventType);
 

@@ -89,6 +89,10 @@ server:
     key-store-type: PKCS12
     key-alias: gateway
 
+internal:
+  gateway:
+    secret: ${INTERNAL_GATEWAY_SECRET:}
+
 jwt:
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION:3600000}

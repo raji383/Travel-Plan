@@ -48,14 +48,17 @@ public class FeedbackEventListener {
         try {
             switch (eventType) {
                 case "FEEDBACK_CREATED" -> {
-                    int rating = root.path("rating").asInt(0);
-                    Instant ratedAt = instantOrNull(root.path("ratedAt"));
-                    travelGraphService.rateTravel(travelerId, travelId, rating, ratedAt);
+                    Instant occurredAt = validate(root, eventId, feedbackId, travelId, travelerId);
+                    int rating = readRating(root);
+                    travelGraphService.rateTravel(
+                            eventId, feedbackId, travelId, travelerId, rating, occurredAt);
                     log.debug("Rated travel {} by traveler {} with {} (event {})",
                             travelId, travelerId, rating, eventId);
                 }
                 case "FEEDBACK_DELETED" -> {
-                    travelGraphService.unrateTravel(travelerId, travelId);
+                    Instant occurredAt = validate(root, eventId, feedbackId, travelId, travelerId);
+                    travelGraphService.unrateTravel(
+                            eventId, feedbackId, travelId, travelerId, occurredAt);
                     log.debug("Removed rating for travel {} by traveler {} (event {})",
                             travelId, travelerId, eventId);
                 }
@@ -66,10 +69,55 @@ public class FeedbackEventListener {
                 }
             }
         } catch (IllegalArgumentException exception) {
-            log.error("Invalid feedback event structure (event {}, feedback {}); routing to DLT",
-                    eventId, feedbackId, exception);
+            log.error("Invalid feedback event (event {}, feedback {}, travel {}, type {}): {}; "
+                            + "routing to DLT",
+                    eventId, feedbackId, travelId, eventType, exception.getMessage());
             throw exception;
         }
+    }
+
+    private static Instant validate(
+            JsonNode root,
+            UUID eventId,
+            UUID feedbackId,
+            UUID travelId,
+            String travelerId) {
+        if (eventId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: eventId is required and must be a UUID");
+        }
+        Instant occurredAt = instantOrNull(root.path("occurredAt"));
+        if (occurredAt == null) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: occurredAt is required and must be an ISO-8601 instant");
+        }
+        if (feedbackId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: feedbackId is required and must be a UUID");
+        }
+        if (travelId == null) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: travelId is required and must be a UUID");
+        }
+        if (travelerId == null || travelerId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: travelerId is required");
+        }
+        return occurredAt;
+    }
+
+    private static int readRating(JsonNode root) {
+        JsonNode ratingNode = root.path("rating");
+        if (ratingNode.isMissingNode() || ratingNode.isNull() || !ratingNode.isIntegralNumber()) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: rating is required and must be an integer");
+        }
+        int rating = ratingNode.asInt();
+        if (rating < 1 || rating > 5) {
+            throw new IllegalArgumentException(
+                    "Invalid feedback event structure: rating must be between 1 and 5");
+        }
+        return rating;
     }
 
     private static UUID uuidOrNull(JsonNode node) {

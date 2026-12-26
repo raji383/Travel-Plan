@@ -206,7 +206,7 @@ class RecommendationScoringServiceTest {
         List<RecommendationResponse> results =
                 service.recommend(profile, List.of(matching), 10);
 
-        assertThat(profile.hasHistory()).isFalse();
+        assertThat(profile.hasHistory()).isTrue();
         assertThat(results).hasSize(1);
         assertThat(results.get(0).reasons())
                 .anyMatch(r -> r.contains("Rabat") || r.contains("Morocco") || r.contains("Museum"));
@@ -388,6 +388,50 @@ class RecommendationScoringServiceTest {
         assertThat(profile.excludedTravelIds()).contains(PAST);
         assertThat(profile.participatedTravelIds()).doesNotContain(PAST);
         assertThat(profile.hasHistory()).isFalse();
+    }
+
+    @Test
+    void completedConfirmedWithFeedbackCountsRatingOnce() {
+        TravelAttributes past = travel(PAST, "Past Trip",
+                List.of("Marrakech"), List.of("Morocco"),
+                List.of("Camel ride"), List.of("BUS"),
+                "900.00", 5, 4.8, 10,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10));
+        Map<UUID, TravelAttributes> catalog = Map.of(PAST, past);
+        SubscriptionSnapshot subscription = confirmedSubscription(
+                UUID.randomUUID(), PAST, "Past Trip", "user-1",
+                new BigDecimal("900.00"), "MAD", FIXED_NOW.minusSeconds(200000));
+        FeedbackSnapshot feedback = new FeedbackSnapshot(
+                UUID.randomUUID(), PAST, subscription.id(), "user-1",
+                5, "Loved it", FIXED_NOW, null);
+
+        var profile = service.buildProfile(List.of(subscription), List.of(feedback), catalog);
+
+        // ratingSignal(5) = 2.0, applied once (not again via the feedback-only loop).
+        assertThat(profile.cityWeights()).containsEntry("Marrakech", 2.0);
+        assertThat(profile.averagePrice()).isEqualByComparingTo("900.00");
+        assertThat(profile.hasHistory()).isTrue();
+    }
+
+    @Test
+    void completedConfirmedWithoutFeedbackUsesNeutralDefaultOnce() {
+        TravelAttributes past = travel(PAST, "Past Trip",
+                List.of("Marrakech"), List.of("Morocco"),
+                List.of("Camel ride"), List.of("BUS"),
+                "900.00", 5, 4.8, 10,
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10));
+        Map<UUID, TravelAttributes> catalog = Map.of(PAST, past);
+        SubscriptionSnapshot subscription = confirmedSubscription(
+                UUID.randomUUID(), PAST, "Past Trip", "user-1",
+                new BigDecimal("900.00"), "MAD", FIXED_NOW.minusSeconds(200000));
+
+        var profile = service.buildProfile(List.of(subscription), List.of(), catalog);
+
+        // Neutral default rating 3 maps to signal 1.0, applied once.
+        assertThat(profile.cityWeights()).containsEntry("Marrakech", 1.0);
+        assertThat(profile.averagePrice()).isEqualByComparingTo("900.00");
+        assertThat(profile.participatedTravelIds()).contains(PAST);
+        assertThat(profile.hasHistory()).isTrue();
     }
 
     private static SubscriptionSnapshot confirmedSubscription(

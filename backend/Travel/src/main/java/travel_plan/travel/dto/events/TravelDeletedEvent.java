@@ -8,4 +8,4 @@ public record TravelDeletedEvent(
         String eventType,
         Instant occurredAt,
         UUID travelId
-) {}
+) implements EventEnvelope {}

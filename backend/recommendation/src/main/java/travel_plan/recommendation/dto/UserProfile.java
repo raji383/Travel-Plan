@@ -42,16 +42,30 @@ public record UserProfile(
             Map<String, Double> transportWeights,
             BigDecimal averagePrice,
             long averageDurationDays) {
+        Set<UUID> participated =
+                participatedTravelIds == null ? Set.of() : Set.copyOf(participatedTravelIds);
+        Map<String, Double> cities = cityWeights == null ? Map.of() : Map.copyOf(cityWeights);
+        Map<String, Double> countries =
+                countryWeights == null ? Map.of() : Map.copyOf(countryWeights);
+        Map<String, Double> activities =
+                activityWeights == null ? Map.of() : Map.copyOf(activityWeights);
+        Map<String, Double> transports =
+                transportWeights == null ? Map.of() : Map.copyOf(transportWeights);
+        boolean hasHistory = !participated.isEmpty()
+                || !cities.isEmpty()
+                || !countries.isEmpty()
+                || !activities.isEmpty()
+                || !transports.isEmpty();
         return new UserProfile(
-                participatedTravelIds == null ? Set.of() : participatedTravelIds,
-                excludedTravelIds == null ? Set.of() : excludedTravelIds,
-                cityWeights == null ? Map.of() : Map.copyOf(cityWeights),
-                countryWeights == null ? Map.of() : Map.copyOf(countryWeights),
-                activityWeights == null ? Map.of() : Map.copyOf(activityWeights),
-                transportWeights == null ? Map.of() : Map.copyOf(transportWeights),
+                participated,
+                excludedTravelIds == null ? Set.of() : Set.copyOf(excludedTravelIds),
+                cities,
+                countries,
+                activities,
+                transports,
                 averagePrice,
                 averageDurationDays,
-                participatedTravelIds != null && !participatedTravelIds.isEmpty()
+                hasHistory
         );
     }
 }

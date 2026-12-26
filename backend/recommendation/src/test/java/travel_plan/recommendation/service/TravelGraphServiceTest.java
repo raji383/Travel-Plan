@@ -22,19 +22,51 @@ class TravelGraphServiceTest {
     private final TravelGraphService service = new TravelGraphService(repository);
 
     @Test
-    void delegatesUpsertAndDelete() {
+    void delegatesUpsertAndDeleteWithEnvelopeIdentity() {
+        UUID eventId = UUID.randomUUID();
+        java.time.Instant occurredAt = java.time.Instant.parse("2026-06-15T12:00:00Z");
         TravelUpsertedEvent upsert = new TravelUpsertedEvent(
-                UUID.randomUUID(), "TRAVEL_UPSERTED", null, UUID.randomUUID(),
+                eventId, "TRAVEL_UPSERTED", occurredAt, UUID.randomUUID(),
                 "Trip", "PUBLISHED", null, null, null, "MAD", 3,
                 List.of(), List.of());
         TravelDeletedEvent delete = new TravelDeletedEvent(
-                UUID.randomUUID(), "TRAVEL_DELETED", null, UUID.randomUUID());
+                UUID.randomUUID(), "TRAVEL_DELETED", occurredAt, UUID.randomUUID());
 
         service.upsertTravel(upsert);
         service.deleteTravel(delete);
 
-        verify(repository).upsertTravel(upsert);
-        verify(repository).deleteTravel(delete.travelId());
+        verify(repository).upsertTravel(org.mockito.ArgumentMatchers.eq(upsert), org.mockito.ArgumentMatchers.any());
+        verify(repository).deleteTravel(delete.eventId(), delete.travelId(), delete.occurredAt());
+    }
+
+    @Test
+    void delegatesSubscriptionAndFeedbackLifecycleOperations() {
+        UUID eventId = UUID.randomUUID();
+        UUID subscriptionId = UUID.randomUUID();
+        UUID travelId = UUID.randomUUID();
+        UUID feedbackId = UUID.randomUUID();
+        java.time.Instant occurredAt = java.time.Instant.parse("2026-06-15T12:00:00Z");
+
+        service.handleSubscriptionCreated(eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        service.handleSubscriptionConfirmed(eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        service.handleSubscriptionCancelled(eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        service.handleSubscriptionExpired(eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        service.rateTravel(eventId, feedbackId, travelId, "traveler-1", 5, occurredAt);
+        service.unrateTravel(eventId, feedbackId, travelId, "traveler-1", occurredAt);
+
+        verify(repository).handleSubscriptionCreated(
+                eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        verify(repository).handleSubscriptionConfirmed(
+                org.mockito.ArgumentMatchers.eq(eventId), org.mockito.ArgumentMatchers.eq(subscriptionId),
+                org.mockito.ArgumentMatchers.eq(travelId), org.mockito.ArgumentMatchers.eq("traveler-1"),
+                org.mockito.ArgumentMatchers.eq(occurredAt), org.mockito.ArgumentMatchers.any(LocalDate.class));
+        verify(repository).handleSubscriptionCancelled(
+                eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        verify(repository).handleSubscriptionExpired(
+                eventId, subscriptionId, travelId, "traveler-1", occurredAt);
+        verify(repository).rateTravel(
+                eventId, feedbackId, travelId, "traveler-1", 5, occurredAt);
+        verify(repository).unrateTravel(eventId, feedbackId, travelId, "traveler-1", occurredAt);
     }
 
     @Test
@@ -50,5 +82,18 @@ class TravelGraphServiceTest {
 
         assertThat(service.findCandidates(today, 20)).containsExactly(attributes);
         assertThat(service.findByIds(List.of(id))).containsExactly(attributes);
+    }
+
+    @Test
+    void reconciliationSwallowsTransientFailureForNextScheduledRun() {
+        org.mockito.Mockito.doThrow(new RuntimeException("neo4j down"))
+                .when(repository).reconcileCompletedSubscriptions(
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+
+        service.reconcileCompletedSubscriptions();
+
+        verify(repository).reconcileCompletedSubscriptions(
+                org.mockito.ArgumentMatchers.any(LocalDate.class),
+                org.mockito.ArgumentMatchers.any(java.time.Instant.class));
     }
 }

@@ -7,5 +7,8 @@ public record FeedbackDeletedEvent(
         UUID eventId,
         String eventType,
         Instant occurredAt,
-        UUID feedbackId
-) {}
+        UUID feedbackId,
+        UUID travelId,
+        UUID subscriptionId,
+        String travelerId
+) implements EventEnvelope {}

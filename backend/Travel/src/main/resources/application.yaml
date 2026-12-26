@@ -26,6 +26,9 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
+        security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+        sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+        sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
 
 server:
   port: ${TRAVEL_SERVER_PORT:8082}
@@ -49,6 +52,7 @@ eureka:
 travel:
   recommendation-outbox:
     topic: ${RECOMMENDATION_TRAVEL_TOPIC:travel-events}
+    subscription-topic: ${RECOMMENDATION_SUBSCRIPTION_TOPIC:subscription-events}
     enabled: ${RECOMMENDATION_OUTBOX_ENABLED:true}
     backfill-enabled: ${RECOMMENDATION_OUTBOX_BACKFILL_ENABLED:true}
     poll-interval-ms: ${RECOMMENDATION_OUTBOX_POLL_INTERVAL_MS:1000}

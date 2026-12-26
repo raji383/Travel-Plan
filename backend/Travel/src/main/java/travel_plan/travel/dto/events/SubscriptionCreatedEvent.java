@@ -14,4 +14,4 @@ public record SubscriptionCreatedEvent(
         String status,
         BigDecimal amount,
         String currency
-) {}
+) implements EventEnvelope {}

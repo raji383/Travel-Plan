@@ -18,8 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
@@ -54,8 +53,8 @@ class FeedbackOutboxPublisherTest {
     void successfulPublishMarksEventPublished() {
         OutboxEvent event = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
-                .thenReturn(new PageImpl<>(List.of(event)));
+                OutboxStatus.PENDING.name(), now, 50))
+                .thenReturn(List.of(event));
         when(kafkaTemplate.send(
                 eq("feedback-events"),
                 eq(event.getAggregateId().toString()),
@@ -80,8 +79,8 @@ class FeedbackOutboxPublisherTest {
     void failedPublishLeavesEventPendingWithBackoff() {
         OutboxEvent event = pendingEvent();
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
-                .thenReturn(new PageImpl<>(List.of(event)));
+                OutboxStatus.PENDING.name(), now, 50))
+                .thenReturn(List.of(event));
         when(kafkaTemplate.send(eq("feedback-events"), anyString(), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new RuntimeException("broker down")));
 
@@ -100,13 +99,30 @@ class FeedbackOutboxPublisherTest {
     @SuppressWarnings("unchecked")
     void noDueEventsDoesNotSendAnything() {
         when(outboxEventRepository.findDueForUpdate(
-                OutboxStatus.PENDING, now, PageRequest.of(0, 50)))
-                .thenReturn(new PageImpl<>(List.of()));
+                OutboxStatus.PENDING.name(), now, 50))
+                .thenReturn(List.of());
 
         assertThat(publisher.publishPending()).isZero();
 
         verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
         verify(outboxEventRepository, never()).save(any());
+    }
+
+    @Test
+    void claimingQueryLocksSkippedRowsAndPreservesPerFeedbackOrder() throws Exception {
+        Query query = OutboxEventRepository.class
+                .getMethod("findDueForUpdate", String.class, Instant.class, int.class)
+                .getAnnotation(Query.class);
+
+        assertThat(query).isNotNull();
+        assertThat(query.nativeQuery()).isTrue();
+        assertThat(query.value())
+                .contains("FOR UPDATE SKIP LOCKED")
+                .contains("NOT EXISTS")
+                .contains("earlier.aggregate_id = e.aggregate_id")
+                .contains("earlier.status = :status")
+                .contains("LIMIT :batchSize")
+                .contains("next_attempt_at <= :now");
     }
 
     private static OutboxEvent pendingEvent() {
