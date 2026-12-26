@@ -6,10 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,8 @@ import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.repository.OutboxEventRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.service.client.UserPaypalEmailResponse;
+import travel_plan.travel.service.client.UserServiceFeignClient;
 
 @SpringBootTest(properties = {
         "INTERNAL_TOKEN=test-internal-token",
@@ -47,6 +51,8 @@ import travel_plan.travel.repository.TravelRepository;
         "travel.recommendation-outbox.backfill-enabled=false"
 })
 class TravelOutboxIntegrationTest {
+
+    private static final String ADMIN_ID = UUID.randomUUID().toString();
 
     @Autowired
     private TravelService travelService;
@@ -63,11 +69,16 @@ class TravelOutboxIntegrationTest {
     private SearchIndexingClient searchIndexingClient;
     @MockBean
     private RecommendationServiceClient recommendationServiceClient;
+    @MockBean
+    private UserServiceFeignClient userServiceClient;
 
     @BeforeEach
     void setUp() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "admin-1", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+                ADMIN_ID, null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        when(userServiceClient.getPaypalEmail(UUID.fromString(ADMIN_ID)))
+                .thenReturn(new UserPaypalEmailResponse(
+                        UUID.fromString(ADMIN_ID), "manager@example.com"));
         outboxEventRepository.deleteAll();
         travelRepository.deleteAll();
     }
@@ -82,7 +93,7 @@ class TravelOutboxIntegrationTest {
         var response = travelService.create(new CreateTravelRequest(
                 "Atlas Tour", "Description",
                 LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 5),
-                new BigDecimal("500.00"), null), "admin-1");
+                new BigDecimal("500.00"), null), ADMIN_ID);
 
         List<OutboxEvent> events = outboxEventRepository.findAll();
         assertThat(events).hasSize(1);
@@ -202,7 +213,7 @@ class TravelOutboxIntegrationTest {
         assertThatThrownBy(() -> travelService.create(new CreateTravelRequest(
                 "Will roll back", "Description",
                 LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 5),
-                new BigDecimal("500.00"), null), "admin-1"))
+                new BigDecimal("500.00"), null), ADMIN_ID))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("index unavailable");
 
@@ -251,7 +262,7 @@ class TravelOutboxIntegrationTest {
         travelService.create(new CreateTravelRequest(
                 "New trip", null,
                 LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 2),
-                new BigDecimal("100.00"), null), "admin-1");
+                new BigDecimal("100.00"), null), ADMIN_ID);
         assertThat(backfillService.backfillExistingTravels()).isZero();
     }
 }
