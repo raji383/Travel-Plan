@@ -188,6 +188,21 @@ class PaymentServiceTest {
         assertThat(storedPayment.get().getStatus()).isEqualTo(PaymentStatus.PROCESSING);
     }
 
+        @Test
+        void leavesPendingCaptureProcessingWithoutNotifyingTravel() {
+                Payment payment = payment(PaymentStatus.PROCESSING);
+                payment.setProviderOrderId("order-1");
+                storedPayment.set(payment);
+                when(processor.capture("order-1", payment.getIdempotencyKey()))
+                                .thenReturn(CaptureResult.pending());
+
+                var response = service.capture(PAYMENT_ID, "traveler-1");
+
+                assertThat(response.status()).isEqualTo(PaymentStatus.PROCESSING);
+                assertThat(storedPayment.get().getStatus()).isEqualTo(PaymentStatus.PROCESSING);
+                org.mockito.Mockito.verifyNoInteractions(travelClient);
+        }
+
     private static SubscriptionPaymentInfo subscription(String travelerId) {
         return new SubscriptionPaymentInfo(SUBSCRIPTION_ID, TRAVEL_ID, travelerId,
                 "PENDING_PAYMENT", new BigDecimal("100.00"), "MAD", NOW.plusSeconds(600),

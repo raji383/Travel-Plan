@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 
 import travel_plan.payment.client.PayPalClient;
 import travel_plan.payment.config.PayPalProperties;
@@ -70,6 +74,39 @@ class PayPalProcessorTest {
 
         assertThat(processor.capture("order-pending", "key").status()).isEqualTo(CaptureStatus.PENDING);
         assertThat(processor.capture("order-empty", "key").status()).isEqualTo(CaptureStatus.FAILED);
+    }
+
+    @Test
+    void treatsAlreadyCapturedOrderAsPendingForReconciliation() {
+        PayPalProcessor processor = new PayPalProcessor(client,
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
+                new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
+                        "https://travel.test"));
+        when(client.captureOrder("order-captured", "key"))
+                .thenThrow(paypalError("ORDER_ALREADY_CAPTURED"));
+
+        assertThat(processor.capture("order-captured", "key").status()).isEqualTo(CaptureStatus.PENDING);
+    }
+
+    @Test
+    void treatsAlreadyFullyRefundedCaptureAsRefunded() {
+        PayPalProcessor processor = new PayPalProcessor(client,
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
+                new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
+                        "https://travel.test"));
+        when(client.refundCapture("capture-fully-refunded", new BigDecimal("10.00"), "USD", "refund-key"))
+                .thenThrow(paypalError("CAPTURE_FULLY_REFUNDED"));
+
+        var result = processor.refund("capture-fully-refunded", new BigDecimal("10.00"), "USD", "refund-key");
+
+        assertThat(result.accepted()).isTrue();
+        assertThat(result.refundId()).isNull();
+    }
+
+    private static HttpClientErrorException paypalError(String issue) {
+        return HttpClientErrorException.create(HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity",
+                HttpHeaders.EMPTY, ("{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\""
+                        + issue + "\"}]}").getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }
 
     private static PayPalCaptureResponse capture(String status) {

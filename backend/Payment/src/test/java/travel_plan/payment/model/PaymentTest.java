@@ -52,6 +52,17 @@ class PaymentTest {
     }
 
     @Test
+    void cannotCancelPaymentWhileCaptureIsProcessing() {
+        Payment payment = payment();
+        payment.markProcessing();
+
+        assertThatThrownBy(payment::cancel)
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Cannot cancel a payment that is PROCESSING");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PROCESSING);
+    }
+
+    @Test
     void rejectsInvalidStateTransitions() {
         Payment payment = payment();
         payment.markFailed("declined");

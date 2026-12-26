@@ -72,6 +72,10 @@ public class PayPalProcessor implements PaymentProcessor {
                 if (body.contains("ORDER_NOT_APPROVED")) {
                     return CaptureResult.notApproved();
                 }
+                if (body.contains("ORDER_ALREADY_CAPTURED")) {
+                    log.error("Order {} was already captured; verify its capture in PayPal", orderId);
+                    return CaptureResult.pending();
+                }
                 return CaptureResult.failed("Payment declined by PayPal");
             }
             throw e;
@@ -87,7 +91,12 @@ public class PayPalProcessor implements PaymentProcessor {
             return new RefundResult(ok, res.id(), ok ? null : "Refund " + res.status());
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().is4xxClientError()) {
-                log.warn("PayPal rejected refund for capture {}: {}", captureId, e.getResponseBodyAsString());
+                String body = e.getResponseBodyAsString();
+                if (body.contains("CAPTURE_FULLY_REFUNDED")) {
+                    log.info("Capture {} is already fully refunded in PayPal", captureId);
+                    return new RefundResult(true, null, null);
+                }
+                log.warn("PayPal rejected refund for capture {}: {}", captureId, body);
                 return new RefundResult(false, null, "PayPal rejected the refund");
             }
             throw e;

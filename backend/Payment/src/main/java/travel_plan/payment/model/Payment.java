@@ -170,7 +170,7 @@ public class Payment {
     }
 
     public void cancel() {
-        require(status == PaymentStatus.CREATED || status == PaymentStatus.PROCESSING,
+        require(status == PaymentStatus.CREATED,
                 "Cannot cancel a payment that is " + status);
         status = PaymentStatus.CANCELLED;
     }
