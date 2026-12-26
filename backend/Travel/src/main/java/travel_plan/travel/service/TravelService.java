@@ -9,6 +9,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.request.CreateTravelRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
@@ -33,6 +34,8 @@ import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.event.TravelDeletedEvent;
 import travel_plan.travel.search.event.TravelIndexingEvent;
 import travel_plan.travel.search.service.TravelSearchService;
+import travel_plan.travel.service.client.UserPaypalEmailResponse;
+import travel_plan.travel.service.client.UserServiceFeignClient;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +47,7 @@ public class TravelService {
         private final ApplicationEventPublisher eventPublisher;
         private final TravelSearchService travelSearchService;
         private final SubscriptionService subscriptionService;
+        private final UserServiceFeignClient userServiceClient;
 
         @Transactional
         public int archiveEndedTravels(LocalDate today) {
@@ -105,6 +109,20 @@ public class TravelService {
 
         @Transactional
         public TravelResponse create(CreateTravelRequest request, String adminId) {
+                if (!travelRepository.existsByCreatedBy(adminId)) {
+                        UserPaypalEmailResponse payoutProfile;
+                        try {
+                                payoutProfile = userServiceClient.getPaypalEmail(UUID.fromString(adminId));
+                        } catch (FeignException exception) {
+                                throw ApiException.serviceUnavailable(
+                                                "Unable to verify your PayPal payout email. Please try again.");
+                        }
+                        if (payoutProfile == null || payoutProfile.paypalEmail() == null
+                                        || payoutProfile.paypalEmail().isBlank()) {
+                                throw ApiException.preconditionRequired(
+                                                "Add a PayPal payout email before creating your first travel.");
+                        }
+                }
                 Travel travel = travelMapper.toEntity(request);
                 travel.setStatus(TravelStatus.DRAFT);
                 travel.setCreatedBy(adminId);
@@ -124,6 +142,12 @@ public class TravelService {
                 Travel travel = travelRepository.findById(UUID.fromString(id))
                                 .orElseThrow(() -> ApiException.notFound("Travel not found with id: " + id));
                 assertOwnerOrAdmin(travel, userId, admin);
+                boolean datesChange =
+                                (request.startDate() != null && !request.startDate().equals(travel.getStartDate()))
+                                || (request.endDate() != null && !request.endDate().equals(travel.getEndDate()));
+                if (datesChange && subscriptionService.availability(travel.getId()).taken() > 0) {
+                        throw ApiException.conflict("Dates cannot change while there are active subscriptions");
+                }
                 travelMapper.updateEntity(travel, request);
                 travel.setUpdatedBy(userId);
                 Travel updatedTravel = travelRepository.save(travel);

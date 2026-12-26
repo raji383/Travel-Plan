@@ -53,6 +53,8 @@ public class SubscriptionService {
                 .ifPresent(s -> {
                     s.expire();
                     subscriptionRepository.saveAndFlush(s);
+                    events.publishEvent(new SubscriptionCancelledEvent(
+                            s.getId(), travelId, travelerId, s.getPaymentId(), false));
                 });
 
         if (subscriptionRepository.existsActive(travelId, travelerId, ACTIVE)) {

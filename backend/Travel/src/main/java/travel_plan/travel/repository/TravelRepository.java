@@ -17,6 +17,8 @@ import travel_plan.travel.model.enums.TravelStatus;
 
 public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecificationExecutor<Travel> {
 
+  boolean existsByCreatedBy(String createdBy);
+
   List<Travel> findByStatusAndEndDateLessThanEqual(TravelStatus status, LocalDate endDate);
 
   @Query("select t from Travel t where lower(t.title) like lower(concat('%', :q, '%')) order by t.title")

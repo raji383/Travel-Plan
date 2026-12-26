@@ -182,6 +182,8 @@ class SubscriptionServiceTest {
         assertThat(stale.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
         assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
         verify(subscriptionRepository).saveAndFlush(stale);
+        verify(events).publishEvent(new SubscriptionCancelledEvent(
+                stale.getId(), travel.getId(), "traveler-1", null, false));
     }
 
     @Test
@@ -219,6 +221,34 @@ class SubscriptionServiceTest {
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(subscription.getCancelledBy()).isEqualTo("traveler-1");
         verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+    }
+
+    @Test
+    void managerCannotCancelSubscriptionAfterTravelEnds() {
+        travel.setEndDate(LocalDate.of(2026, 1, 9));
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.confirm("payment-1", now.minusSeconds(60));
+        when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
+
+        assertThatThrownBy(() -> service.cancel(subscription.getId(), "manager-1", false))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("This travel has ended and can no longer be cancelled");
+        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
+    }
+
+    @Test
+    void cancellingAllSubscriptionsAfterTravelEndsIsRejected() {
+        travel.setEndDate(LocalDate.of(2026, 1, 9));
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.confirm("payment-1", now.minusSeconds(60));
+        when(subscriptionRepository.findByTravel_IdAndStatusIn(travel.getId(),
+                List.of(SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CONFIRMED)))
+                .thenReturn(List.of(subscription));
+
+        assertThatThrownBy(() -> service.cancelAllForTravel(travel.getId(), "manager-1"))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("This travel has ended and can no longer be cancelled");
+        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
     }
 
     @Test

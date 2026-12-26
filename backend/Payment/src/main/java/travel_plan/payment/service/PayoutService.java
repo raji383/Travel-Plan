@@ -134,20 +134,26 @@ public class PayoutService {
                 failAndRelease(payout.getId(), "PayPal rejected the payout");
             } else {
                 log.error("Payout {} submission needs retry or review: {}", payout.getId(), body);
-                tx.executeWithoutResult(status -> {
-                    ManagerPayout p = payoutRepository.findById(payout.getId()).orElseThrow();
-                    p.recordAttemptFailure(duplicateBatch ? "Duplicate sender_batch_id; verify in PayPal" : "Provider error");
-                    payoutRepository.save(p);
-                });
+            recordAttemptFailure(payout.getId(),
+                duplicateBatch ? "Duplicate sender_batch_id; verify in PayPal" : "Provider error");
             }
         } catch (RuntimeException e) {
             log.warn("Could not reach PayPal for payout {}, will retry with same sender_batch_id", payout.getId(), e);
-            tx.executeWithoutResult(status -> {
-                ManagerPayout p = payoutRepository.findById(payout.getId()).orElseThrow();
-                p.recordAttemptFailure("Provider unreachable");
-                payoutRepository.save(p);
-            });
+            recordAttemptFailure(payout.getId(), "Provider unreachable");
         }
+    }
+
+    private void recordAttemptFailure(UUID payoutId, String reason) {
+        tx.executeWithoutResult(status -> {
+            ManagerPayout payout = payoutRepository.findById(payoutId).orElseThrow();
+            payout.recordAttemptFailure(reason);
+            payoutRepository.save(payout);
+            if (payout.getAttempts() >= maxAttempts) {
+                log.error("Payout {} for manager {} reached {} failed submission attempts and remains SENDING; "
+                                + "verify its status in PayPal before taking action",
+                        payout.getId(), payout.getManagerId(), maxAttempts);
+            }
+        });
     }
 
     private void pollStatus(ManagerPayout payout) {
