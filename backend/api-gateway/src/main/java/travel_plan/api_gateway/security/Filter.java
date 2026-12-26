@@ -117,24 +117,28 @@ public class Filter implements GlobalFilter, Ordered {
 
             String jwtVer = verClaim.toString();
             String key = "auth:user:" + userId;
-            return reactiveRedis.opsForHash().entries(key)
+            Mono<Map<String, String>> authState = reactiveRedis.opsForHash().entries(key)
                 .collectMap(entry -> entry.getKey().toString(), entry -> entry.getValue().toString())
                 .flatMap(state -> state.isEmpty()
                     ? fetchAndCacheFromUsersService(userId)
                     : Mono.just(state))
-                .flatMap(state -> {
-                    if (!"ACTIVE".equals(state.get("status"))) {
-                        return unauthorized(sanitizedExchange);
-                    }
-                    if (!jwtVer.equals(state.get("ver"))) {
-                        return unauthorized(sanitizedExchange);
-                    }
+                .onErrorResume(error -> Mono.just(Map.of("status", "AUTH_STATE_ERROR")));
 
-                    return authorizeAndForward(sanitizedExchange, chain, userId, state.get("role"));
-                })
-                .onErrorResume(error -> writeError(sanitizedExchange, HttpStatus.SERVICE_UNAVAILABLE,
-                    "{\"code\":\"AUTH_STATE_UNAVAILABLE\",\"message\":\"Authentication state unavailable\",\"details\":{}}"
-                        .getBytes(StandardCharsets.UTF_8))); 
+            return authState.flatMap(state -> {
+                if ("AUTH_STATE_ERROR".equals(state.get("status"))) {
+                    return writeError(sanitizedExchange, HttpStatus.SERVICE_UNAVAILABLE,
+                        "{\"code\":\"AUTH_STATE_UNAVAILABLE\",\"message\":\"Authentication state unavailable\",\"details\":{}}"
+                            .getBytes(StandardCharsets.UTF_8));
+                }
+                if (!"ACTIVE".equals(state.get("status"))) {
+                    return unauthorized(sanitizedExchange);
+                }
+                if (!jwtVer.equals(state.get("ver"))) {
+                    return unauthorized(sanitizedExchange);
+                }
+
+                return authorizeAndForward(sanitizedExchange, chain, userId, state.get("role"));
+            });
 
         } catch (JwtException | IllegalArgumentException exception) {
             return unauthorized(sanitizedExchange);
@@ -199,7 +203,7 @@ public class Filter implements GlobalFilter, Ordered {
                                 "role", body.get("role").toString(),
                                 "status", body.get("status").toString());
                         return reactiveRedis.opsForHash().putAll(key, state)
-                                .then(reactiveRedis.persist(key))
+                                .then(reactiveRedis.expire(key, Duration.ofMinutes(15)))
                                 .thenReturn(state);
                     });
                 });

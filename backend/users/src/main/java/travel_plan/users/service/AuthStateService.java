@@ -22,11 +22,14 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
+import travel_plan.users.exception.ApiException;
+
 
 @Service
 public class AuthStateService {
     private static final long GRACE_WINDOW_MS = 15_000L;
-    private static final Duration DELETED_TOMBSTONE_TTL = Duration.ofHours(2); 
+    private static final Duration DELETED_TOMBSTONE_TTL = Duration.ofHours(2);
+    private static final Duration ACTIVE_STATE_TTL = Duration.ofMinutes(15);
 
     private static final DefaultRedisScript<String> CONSUME_RT_SCRIPT = new DefaultRedisScript<>("""
         local key = KEYS[1]
@@ -69,7 +72,7 @@ public class AuthStateService {
                 "role", role,
                 "status", "ACTIVE"
         ));
-        redis.persist(key);
+        redis.expire(key, ACTIVE_STATE_TTL);
     }
 
     public void markUserDeleted(UUID userId) {
@@ -104,7 +107,7 @@ public class AuthStateService {
 
     public RotatedToken rotate(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
-            throw new ApiException.unauthorized("Missing refresh token");
+            throw  ApiException.unauthorized("Missing refresh token");
         }
         String hash = sha256Hex(rawToken);
         String result = redis.execute(
@@ -114,16 +117,16 @@ public class AuthStateService {
                 String.valueOf(GRACE_WINDOW_MS)
         );
         if (result == null || result.equals("MISSING")) {
-            throw new ApiException.unauthorized("Invalid refresh token");
+            throw  ApiException.unauthorized("Invalid refresh token");
         }
         if (result.equals("GRACE")) {
             // Concurrent tab already rotated this token and received the new cookie
-            throw new ApiException.conflict("Refresh already in progress");
+            throw  ApiException.conflict("Refresh already in progress");
         }
         if (result.startsWith("REUSED:")) {
             String[] parts = result.split(":");
             revokeFamily(UUID.fromString(parts[1]), parts[2]); // probable token theft
-            throw new ApiException.unauthorized("Refresh token reused");
+            throw  ApiException.unauthorized("Refresh token reused");
         }
 
         String[] parts = result.split(":");

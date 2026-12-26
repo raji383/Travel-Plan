@@ -9,10 +9,12 @@ import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ErrorMessage } from '../services/error-message';
 import { authInterceptor } from './auth-interceptor';
+import { AuthService } from '../services/auth.service';
 
 describe('authInterceptor', () => {
   const router = { navigate: vi.fn() };
   let errorMessage: ErrorMessage;
+  const auth = { refresh: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 401 }))) };
 
   const intercept = (request: HttpRequest<unknown>, next: HttpHandlerFn) =>
     TestBed.runInInjectionContext(() => authInterceptor(request, next));
@@ -21,13 +23,17 @@ describe('authInterceptor', () => {
     localStorage.removeItem('jwtToken');
     router.navigate.mockClear();
     TestBed.configureTestingModule({
-      providers: [{ provide: Router, useValue: router }],
+      providers: [
+        { provide: Router, useValue: router },
+        { provide: AuthService, useValue: auth },
+      ],
     });
     errorMessage = TestBed.inject(ErrorMessage);
     vi.spyOn(errorMessage, 'show');
   });
 
   afterEach(() => {
+    auth.refresh.mockClear();
     localStorage.removeItem('jwtToken');
     errorMessage.dismiss();
   });

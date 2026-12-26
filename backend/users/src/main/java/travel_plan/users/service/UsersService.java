@@ -69,7 +69,7 @@ public class UsersService {
         User user = findUser(id);
         String email = normalizeEmail(request.getEmail());
         ensureEmailAvailableForUser(email, id);
-        updatePasswordIfProvided(user, request);
+        boolean passwordChanged = updatePasswordIfProvided(user, request);
 
         Role previousRole = user.getRole();
         user.setFirstName(request.getUsername().trim());
@@ -83,15 +83,20 @@ public class UsersService {
             user.setRole(request.getRole());
         }
         boolean roleChanged = !Objects.equals(previousRole, user.getRole());
-        if (roleChanged) {
+        if (roleChanged || passwordChanged) {
             user.setTokenVersion(user.getTokenVersion() + 1);
         }
         userRepository.save(user);
-        if (roleChanged) {
+        if (roleChanged || passwordChanged) {
             UUID userId = user.getId();
             String newRole = user.getRole().name();
             int newVer = user.getTokenVersion();
-            authStateService.afterCommit(() -> authStateService.syncActiveUser(userId, newRole, newVer));
+            authStateService.afterCommit(() -> {
+                if (passwordChanged) {
+                    authStateService.revokeAllSessions(userId);
+                }
+                authStateService.syncActiveUser(userId, newRole, newVer);
+            });
         }
 
         return saveUser(user);
@@ -160,16 +165,17 @@ public class UsersService {
                 });
     }
 
-    private void updatePasswordIfProvided(User user, UpdateUserRequest request) {
+    private boolean updatePasswordIfProvided(User user, UpdateUserRequest request) {
         String password = request.getPassword();
         String confirmation = request.getConfirmPassword();
         boolean passwordProvided = password != null && !password.isBlank();
         boolean confirmationProvided = confirmation != null && !confirmation.isBlank();
 
         if (!passwordProvided && !confirmationProvided) {
-            return;
+            return false;
         }
-        if (!passwordProvided || !confirmationProvided || !password.equals(confirmation)) {
+        if (!passwordProvided || !confirmationProvided || password == null
+                || confirmation == null || !password.equals(confirmation)) {
             throw ApiException.badRequest("Passwords do not match");
         }
         if (password.length() < 8 || password.length() > 72) {
@@ -177,6 +183,7 @@ public class UsersService {
         }
 
         user.setPassword(passwordEncoder.encode(password));
+        return true;
     }
 
     private UserResponse saveUser(User user) {

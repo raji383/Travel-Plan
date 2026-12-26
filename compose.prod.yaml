@@ -88,6 +88,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
@@ -202,6 +204,9 @@ services:
       CORS_ALLOWED_ORIGINS: "https://localhost:${FRONTEND_HTTPS_PORT:-8443},https://127.0.0.1:${FRONTEND_HTTPS_PORT:-8443}"
       EUREKA_URL: http://eureka:8761/eureka
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       API_GATEWAY_SSL_PASS: ${API_GATEWAY_SSL_PASS:?Set API_GATEWAY_SSL_PASS in .env}
     depends_on:
       redis:
@@ -271,6 +276,35 @@ services:
     networks:
       - travel-network
 
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    mem_limit: 512m
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - travel-network
+
   grafana:
     image: grafana/grafana:11.0.0
     restart: unless-stopped
@@ -299,6 +333,7 @@ volumes:
   alloy_data:
   prometheus_data:
   grafana_data:
+  redis_data:
 
 networks:
   travel-network:
