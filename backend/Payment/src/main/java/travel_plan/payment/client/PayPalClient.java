@@ -122,6 +122,14 @@ public class PayPalClient {
                 .body(PayPalCaptureResponse.class);
     }
 
+    public PayPalCaptureResponse getOrder(String orderId) {
+        return restClient.get()
+                .uri("/v2/checkout/orders/{id}", orderId)
+                .headers(h -> h.setBearerAuth(getAccessToken()))
+                .retrieve()
+                .body(PayPalCaptureResponse.class);
+    }
+
     public PayPalRefundResponse refundCapture(String captureId, BigDecimal amount,
             String currency, String requestId) {
         Map<String, Object> body = Map.of("amount",
@@ -182,4 +190,6 @@ public class PayPalClient {
                 .retrieve()
                 .body(PayPalPayoutDetailsResponse.class);
     }
+
+  
 }

@@ -54,17 +54,7 @@ public class PayPalProcessor implements PaymentProcessor {
     @Override
     public CaptureResult capture(String orderId, String idempotencyKey) {
         try {
-            var res = client.captureOrder(orderId, idempotencyKey);
-            var capture = firstCapture(res);
-            if (capture == null) {
-                return CaptureResult.failed("PayPal returned no capture");
-            }
-            return switch (capture.status()) {
-                case "COMPLETED" -> new CaptureResult(CaptureStatus.COMPLETED, capture.id(),
-                        new BigDecimal(capture.amount().value()), capture.amount().currencyCode(), null);
-                case "PENDING" -> CaptureResult.pending();
-                default -> CaptureResult.failed("Capture " + capture.status());
-            };
+            return toResult(client.captureOrder(orderId, idempotencyKey));
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 422) {
                 String body = e.getResponseBodyAsString();
@@ -73,13 +63,26 @@ public class PayPalProcessor implements PaymentProcessor {
                     return CaptureResult.notApproved();
                 }
                 if (body.contains("ORDER_ALREADY_CAPTURED")) {
-                    log.error("Order {} was already captured; verify its capture in PayPal", orderId);
-                    return CaptureResult.pending();
+                    log.warn("Order {} was already captured; retrieving its PayPal details", orderId);
+                    return toResult(client.getOrder(orderId));
                 }
                 return CaptureResult.failed("Payment declined by PayPal");
             }
             throw e;
         }
+    }
+
+    private CaptureResult toResult(PayPalCaptureResponse response) {
+        var capture = firstCapture(response);
+        if (capture == null) {
+            return CaptureResult.failed("PayPal returned no capture");
+        }
+        return switch (capture.status()) {
+            case "COMPLETED" -> new CaptureResult(CaptureStatus.COMPLETED, capture.id(),
+                    new BigDecimal(capture.amount().value()), capture.amount().currencyCode(), null);
+            case "PENDING" -> CaptureResult.pending();
+            default -> CaptureResult.failed("Capture " + capture.status());
+        };
     }
 
     @Override

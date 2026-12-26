@@ -77,15 +77,20 @@ class PayPalProcessorTest {
     }
 
     @Test
-    void treatsAlreadyCapturedOrderAsPendingForReconciliation() {
+        void retrievesCaptureForAlreadyCapturedOrder() {
         PayPalProcessor processor = new PayPalProcessor(client,
                 new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
                 new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
                         "https://travel.test"));
         when(client.captureOrder("order-captured", "key"))
                 .thenThrow(paypalError("ORDER_ALREADY_CAPTURED"));
+                when(client.getOrder("order-captured")).thenReturn(capture("COMPLETED"));
 
-        assertThat(processor.capture("order-captured", "key").status()).isEqualTo(CaptureStatus.PENDING);
+                var result = processor.capture("order-captured", "key");
+
+                assertThat(result.status()).isEqualTo(CaptureStatus.COMPLETED);
+                assertThat(result.captureId()).isEqualTo("capture-1");
+                assertThat(result.amount()).isEqualByComparingTo("10.00");
     }
 
     @Test

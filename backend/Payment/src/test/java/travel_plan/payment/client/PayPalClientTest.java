@@ -45,6 +45,12 @@ class PayPalClientTest {
                 .andRespond(withSuccess("""
                         {"id":"order-1","status":"COMPLETED","purchase_units":[{"payments":{"captures":[{"id":"capture-1","status":"COMPLETED","amount":{"currency_code":"USD","value":"10.00"}}]}}]}
                         """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://paypal.test/v2/checkout/orders/order-1"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer access-token"))
+                .andRespond(withSuccess("""
+                        {"id":"order-1","status":"COMPLETED","purchase_units":[{"payments":{"captures":[{"id":"capture-1","status":"COMPLETED","amount":{"currency_code":"USD","value":"10.00"}}]}}]}
+                        """, MediaType.APPLICATION_JSON));
         server.expect(requestTo("https://paypal.test/v2/payments/captures/capture-1/refund"))
                 .andExpect(header("Authorization", "Bearer access-token"))
                 .andRespond(withSuccess("""
@@ -55,11 +61,13 @@ class PayPalClientTest {
                 "Travel Plan subscription", "order-key", PaymentMethod.PAYPAL,
                 "https://travel.test/checkout/return", "https://travel.test/checkout/cancel");
         var capture = client.captureOrder(order.id(), "capture-key");
+        var orderDetails = client.getOrder(order.id());
         var refund = client.refundCapture("capture-1", new BigDecimal("10.00"), "USD", "refund-key");
 
         assertThat(client.getAccessToken()).isEqualTo("access-token");
         assertThat(order.id()).isEqualTo("order-1");
         assertThat(capture.purchaseUnits().get(0).payments().captures().get(0).id()).isEqualTo("capture-1");
+        assertThat(orderDetails.purchaseUnits().get(0).payments().captures().get(0).id()).isEqualTo("capture-1");
         assertThat(refund.id()).isEqualTo("refund-1");
         server.verify();
     }
