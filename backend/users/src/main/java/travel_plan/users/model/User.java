@@ -41,4 +41,7 @@ public class User {
 
     @Column(nullable = false, columnDefinition = "boolean default true")
     private boolean enabled = true;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 1;
 }
