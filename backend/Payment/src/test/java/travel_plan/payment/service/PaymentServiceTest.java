@@ -203,6 +203,69 @@ class PaymentServiceTest {
                 org.mockito.Mockito.verifyNoInteractions(travelClient);
         }
 
+    @Test
+    void restoresCreatedStatusWhenPayPalRequiresApproval() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(processor.capture("order-1", payment.getIdempotencyKey()))
+                .thenReturn(CaptureResult.notApproved());
+
+        assertThatThrownBy(() -> service.capture(PAYMENT_ID, "traveler-1"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getStatus())
+                        .isEqualTo(HttpStatus.CONFLICT));
+
+        assertThat(storedPayment.get().getStatus()).isEqualTo(PaymentStatus.CREATED);
+    }
+
+    @Test
+    void marksDeclinedCaptureFailedWithoutNotifyingTravel() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(processor.capture("order-1", payment.getIdempotencyKey()))
+                .thenReturn(CaptureResult.failed("declined"));
+
+        var response = service.capture(PAYMENT_ID, "traveler-1");
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(storedPayment.get().getFailureReason()).isEqualTo("declined");
+        org.mockito.Mockito.verifyNoInteractions(travelClient);
+    }
+
+    @Test
+    void returnsAlreadyRefundedPaymentWithoutCallingProvider() {
+        Payment payment = payment(PaymentStatus.REFUNDED);
+        storedPayment.set(payment);
+
+        var response = service.refund(PAYMENT_ID, "RETRY");
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.REFUNDED);
+        org.mockito.Mockito.verifyNoInteractions(processor);
+    }
+
+    @Test
+    void cancelsUnpaidSubscriptionPaymentsAndReturnsNothingForEmptySubscriptions() {
+        Payment payment = payment(PaymentStatus.CREATED);
+        payment.setProviderOrderId("order-1");
+        storedPayment.set(payment);
+        when(paymentRepository.findBySubscriptionIdAndStatusIn(SUBSCRIPTION_ID,
+                java.util.EnumSet.of(PaymentStatus.CREATED, PaymentStatus.SUCCEEDED,
+                        PaymentStatus.REFUND_PENDING, PaymentStatus.REFUND_FAILED)))
+                .thenAnswer(invocation -> payment.getStatus() == PaymentStatus.CANCELLED
+                        ? List.of()
+                        : List.of(payment));
+
+        var cancelled = service.releaseSubscription(SUBSCRIPTION_ID, "SUBSCRIPTION_CANCELLED");
+        var empty = service.releaseSubscription(SUBSCRIPTION_ID, "SUBSCRIPTION_CANCELLED");
+
+        assertThat(cancelled).isEqualTo(travel_plan.payment.dto.feignclient.RefundOutcome.UNPAID_CANCELLED);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        assertThat(empty).isEqualTo(travel_plan.payment.dto.feignclient.RefundOutcome.NOTHING_TO_DO);
+        org.mockito.Mockito.verify(processor).cancel("order-1");
+    }
+
     private static SubscriptionPaymentInfo subscription(String travelerId) {
         return new SubscriptionPaymentInfo(SUBSCRIPTION_ID, TRAVEL_ID, travelerId,
                 "PENDING_PAYMENT", new BigDecimal("100.00"), "MAD", NOW.plusSeconds(600),

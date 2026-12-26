@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 
 import travel_plan.payment.client.PayPalClient;
 import travel_plan.payment.config.PayPalProperties;
@@ -108,8 +109,51 @@ class PayPalProcessorTest {
         assertThat(result.refundId()).isNull();
     }
 
+    @Test
+    void mapsNotApprovedDeclinedAndMissingCaptures() {
+        PayPalProcessor processor = processor();
+        when(client.captureOrder("unapproved", "key")).thenThrow(paypalError("ORDER_NOT_APPROVED"));
+        when(client.captureOrder("declined", "key")).thenReturn(capture("DECLINED"));
+        when(client.captureOrder("empty", "key")).thenReturn(null);
+
+        assertThat(processor.capture("unapproved", "key").status()).isEqualTo(CaptureStatus.NOT_APPROVED);
+        assertThat(processor.capture("declined", "key").failureReason()).isEqualTo("Capture DECLINED");
+        assertThat(processor.capture("empty", "key").failureReason()).isEqualTo("PayPal returned no capture");
+    }
+
+    @Test
+    void mapsRejectedRefundsAndPropagatesProviderServerErrors() {
+        PayPalProcessor processor = processor();
+        BigDecimal amount = new BigDecimal("10.00");
+        when(client.refundCapture("declined", amount, "USD", "key"))
+                .thenReturn(new PayPalRefundResponse("refund-1", "DENIED"));
+        when(client.refundCapture("empty", amount, "USD", "key")).thenReturn(null);
+        when(client.refundCapture("rejected", amount, "USD", "key"))
+                .thenThrow(paypalError("REFUND_NOT_ALLOWED"));
+        when(client.refundCapture("server-error", amount, "USD", "key"))
+                .thenThrow(HttpServerErrorException.create(HttpStatus.BAD_GATEWAY, "Bad Gateway",
+                        HttpHeaders.EMPTY, new byte[0], StandardCharsets.UTF_8));
+
+        assertThat(processor.refund("declined", amount, "USD", "key").failureReason())
+                .isEqualTo("Refund DENIED");
+        assertThat(processor.refund("empty", amount, "USD", "key").failureReason())
+                .isEqualTo("PayPal returned no refund response");
+        assertThat(processor.refund("rejected", amount, "USD", "key").failureReason())
+                .isEqualTo("PayPal rejected the refund");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> processor.refund("server-error", amount, "USD", "key"))
+                .isInstanceOf(HttpServerErrorException.class);
+    }
+
+    private PayPalProcessor processor() {
+        return new PayPalProcessor(client,
+                new PayPalProperties("https://paypal.test", "client", "secret", "https://paypal.test/checkoutnow"),
+                new PaymentProperties(PaymentEnvironment.SANDBOX, "USD", java.util.Map.of(), "token", 10,
+                        "https://travel.test"));
+    }
+
     private static HttpClientErrorException paypalError(String issue) {
-        return HttpClientErrorException.create(HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity",
+        return HttpClientErrorException.create(HttpStatus.valueOf(422), "Unprocessable Entity",
                 HttpHeaders.EMPTY, ("{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\""
                         + issue + "\"}]}").getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8);
     }

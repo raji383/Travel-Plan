@@ -69,6 +69,10 @@ class ManagerEarningControllerTest {
         assertThat(totals.paid()).containsEntry("USD", new BigDecimal("3.00"));
         assertThat(totals.earnings()).isSameAs(earnings);
         assertThat(totals.payouts()).isSameAs(payouts);
+
+        when(earningRepository.findByManagerIdOrderByCreatedAtDesc("admin-1")).thenReturn(List.of());
+        when(payoutRepository.findByManagerIdOrderByCreatedAtDesc("admin-1")).thenReturn(List.of());
+        assertThat(controller.myEarnings("admin-1", "ADMIN").earnings()).isEmpty();
     }
 
     @Test

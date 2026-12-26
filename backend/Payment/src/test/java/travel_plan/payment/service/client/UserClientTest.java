@@ -2,11 +2,13 @@ package travel_plan.payment.service.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 import java.util.UUID;
 
+import feign.FeignException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -42,5 +44,12 @@ class UserClientTest {
         when(client.getPaypalEmail(MANAGER_ID))
                 .thenReturn(new UserPaypalEmailResponse(MANAGER_ID, " "));
         assertThat(userClient.getPaypalEmail(MANAGER_ID.toString())).isEmpty();
+    }
+
+    @Test
+    void treatsMissingManagerAsUnavailableForPayout() {
+        when(client.getPaypalEmail(MANAGER_ID)).thenThrow(mock(FeignException.NotFound.class));
+
+        assertThat(new UserClient(client).getPaypalEmail(MANAGER_ID.toString())).isEmpty();
     }
 }

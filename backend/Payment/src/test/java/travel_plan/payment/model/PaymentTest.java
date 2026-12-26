@@ -72,6 +72,18 @@ class PaymentTest {
                 .isInstanceOf(ApiException.class);
     }
 
+    @Test
+    void returnsProcessingPaymentToCreatedAndAllowsNullFailureReason() {
+        Payment payment = payment();
+        payment.markProcessing();
+        payment.backToCreated();
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CREATED);
+
+        payment.markFailed(null);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payment.getFailureReason()).isNull();
+    }
+
     private static Payment payment() {
         return Payment.create(UUID.randomUUID(), UUID.randomUUID(), "traveler-1",
                 PaymentProvider.PAYPAL, PaymentMethod.PAYPAL, new BigDecimal("10.00"), "USD");
