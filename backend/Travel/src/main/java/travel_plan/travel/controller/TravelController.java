@@ -49,6 +49,12 @@ public class TravelController {
         return ResponseEntity.ok(travelService.getSuggestions(q));
     }
 
+    public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
+            String q, TravelStatus status, LocalDate startDate, LocalDate endDate,
+            TransportType transportType, int page, int size) {
+        return getTravels(q, status, startDate, endDate, transportType, null, null, "date", page, size);
+    }
+
     @GetMapping
     public ResponseEntity<PageResponse<TravelSummaryDto>> getTravels(
             @RequestParam(required = false) String q,
@@ -56,18 +62,28 @@ public class TravelController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) TransportType transportType,
+            @RequestParam(required = false) java.math.BigDecimal minPrice,
+            @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(defaultValue = "date") String sort,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            Principal principal,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
-        boolean manager = "TRAVEL_MANAGER".equals(role);
-        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, page, size,
-                manager ? principal.getName() : null));
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size));
     }
 
     @GetMapping("/destinations/popular")
     public ResponseEntity<List<PopularDestinationResponse>> getPopularDestinations() {
         return ResponseEntity.ok(travelService.getPopularDestinations());
+    }
+
+    @GetMapping("/internal/summaries")
+    public ResponseEntity<List<TravelSummaryDto>> getTravelSummaries(
+            @RequestParam List<UUID> ids) {
+        return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
+    }
+
+    @GetMapping("/internal/managers/{managerId}/travels")
+    public ResponseEntity<List<UUID>> getManagerTravelIds(@PathVariable String managerId) {
+        return ResponseEntity.ok(travelService.getTravelIdsByManager(managerId));
     }
 
     @GetMapping("/{id}")
@@ -85,37 +101,32 @@ public class TravelController {
 
     @PutMapping("/{id}")
     public ResponseEntity<TravelResponse> putMethodName(@RequestBody @Valid UpdateTravelRequest request,
-            Principal principal, @PathVariable String id,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
+            Principal principal, @PathVariable String id) {
 
-        return ResponseEntity.ok(travelService.update(id, request, principal.getName(), "ADMIN".equals(role)));
+        return ResponseEntity.ok(travelService.update(id, request, principal.getName()));
     }
 
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
-        return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName(), "ADMIN".equals(role)));
+    public ResponseEntity<String> postMethodName(Principal principal, @PathVariable String id) {
+        return ResponseEntity.ok().body(travelService.cancelTravel(id, principal.getName()));
     }
 
     @PatchMapping("/{id}/discount")
     public ResponseEntity<DiscountResponse> discountTravel(Principal principal, @PathVariable String id,
-            @RequestBody @Valid UpdateDiscountRequest request,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
-        return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), "ADMIN".equals(role), request));
+            @RequestBody @Valid UpdateDiscountRequest request) {
+        return ResponseEntity.ok().body(travelService.discountTravel(id, principal.getName(), request));
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<String> changeStatus(Principal principal, @PathVariable UUID id,
-            @RequestBody @Valid ChangeTravelStatusRequest request,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
-        travelService.changeStatus(id, principal.getName(), "ADMIN".equals(role), request.status());
+            @RequestBody @Valid ChangeTravelStatusRequest request) {
+        travelService.changeStatus(id, principal.getName(), request.status());
         return ResponseEntity.ok().body("Travel status changed successfully");
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteTravel(@PathVariable UUID id, Principal principal,
-            @RequestHeader(value = "X-Authenticated-Role", required = false) String role) {
-        travelService.deleteTravel(id, principal.getName(), "ADMIN".equals(role));
+    public ResponseEntity<String> deleteTravel(@PathVariable UUID id) {
+        travelService.deleteTravel(id);
         return ResponseEntity.ok().body("Travel deleted successfully");
     }
 }

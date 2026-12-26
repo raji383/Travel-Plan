@@ -13,6 +13,8 @@ import { TravelDetails } from './shared/components/travel-details/travel-details
 import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
 import { Register } from './features/register/register';
 import { RoleRequests } from './features/dashboard/role-requests';
+import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
+import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
 
@@ -59,7 +61,25 @@ export const routes: Routes = [
         component: TravelDetails,
         data: {
           canEdit: false,
+          canViewFeedback: false,
           backUrl: '/home',
+        },
+      },
+
+      // Travel manager dashboard and owned travel reviews
+      {
+        path: 'manager',
+        component: ManagerDashboard,
+        canActivate: [roleGuard(['TRAVEL_MANAGER'])],
+      },
+      {
+        path: 'manager/travels/:travelId',
+        component: TravelDetails,
+        canActivate: [roleGuard(['TRAVEL_MANAGER'])],
+        data: {
+          canEdit: false,
+          canViewFeedback: true,
+          backUrl: '/manager',
         },
       },
 
@@ -93,8 +113,13 @@ export const routes: Routes = [
             component: TravelDetails,
             data: {
               canEdit: true,
+              canViewFeedback: true,
               backUrl: '/dashboard/travels',
             },
+          },
+          {
+            path: 'feedback',
+            component: AdminFeedback,
           },
           {
             path: 'popular-destinations',

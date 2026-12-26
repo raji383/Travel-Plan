@@ -85,11 +85,15 @@ class ControllerDelegationTest {
         List<PopularDestinationResponse> popularDestinations = List.of(
                 new PopularDestinationResponse("Rabat", 3));
         when(travelService.getPopularDestinations()).thenReturn(popularDestinations);
+        when(travelService.getTravelIdsByManager("manager-1")).thenReturn(List.of(travelId));
 
-        assertThat(travelController.getTravels(null, null, null, null, null, 0, 10, principal, "ADMIN").getStatusCode())
+        assertThat(travelController.getTravels(null, null, null, null, null,
+                null, null, "date", 0, 10).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(travelController.getTravelById(travelId).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(travelController.getPopularDestinations().getBody()).isEqualTo(popularDestinations);
+        assertThat(travelController.getManagerTravelIds("manager-1").getBody())
+                .containsExactly(travelId);
         var createResponse = travelController.create(
                 new CreateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN, null), principal);
         assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -97,17 +101,18 @@ class ControllerDelegationTest {
 
         travelController.putMethodName(
                 new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN),
-                principal, travelId.toString(), "ADMIN");
-        travelController.postMethodName(principal, travelId.toString(), "ADMIN");
-        travelController.discountTravel(principal, travelId.toString(), new UpdateDiscountRequest(BigDecimal.TEN), "ADMIN");
-        travelController.changeStatus(principal, travelId, new ChangeTravelStatusRequest(TravelStatus.PUBLISHED), "ADMIN");
-        travelController.deleteTravel(travelId, principal, "ADMIN");
+                principal, travelId.toString());
+        travelController.postMethodName(principal, travelId.toString());
+        travelController.discountTravel(principal, travelId.toString(), new UpdateDiscountRequest(BigDecimal.TEN));
+        travelController.changeStatus(principal, travelId, new ChangeTravelStatusRequest(TravelStatus.PUBLISHED));
+        travelController.deleteTravel(travelId);
 
         verify(travelService).update(travelId.toString(),
-                new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin", true);
-        verify(travelService).changeStatus(travelId, "admin", true, TravelStatus.PUBLISHED);
-        verify(travelService).deleteTravel(travelId, "admin", true);
+                new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin");
+        verify(travelService).changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
+        verify(travelService).deleteTravel(travelId);
         verify(travelService).getPopularDestinations();
+        verify(travelService).getTravelIdsByManager("manager-1");
     }
 
     @Test

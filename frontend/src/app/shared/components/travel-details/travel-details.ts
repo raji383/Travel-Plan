@@ -19,6 +19,7 @@ import { MediaService } from '../../../core/services/media-service';
 import { Router } from '@angular/router';
 import { CreateTransportationRequest } from '../../models/transportation';
 import { ConfirmDialog } from '../confirm-dialog/confirm-dialog';
+import { TravelFeedback } from '../travel-feedback/travel-feedback';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { CheckoutPaymentService } from '../../../core/services/checkout-payment.service';
@@ -69,7 +70,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, TravelFeedback],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',
@@ -94,6 +95,8 @@ export class TravelDetails {
   /** Travel id. With `withComponentInputBinding()` it binds straight from the route param `:travelId`. */
   readonly travelId = input.required<string>();
   readonly canEdit = input(false);
+  /** Separate from `canEdit`: allows viewing all reviews without editing the travel. */
+  readonly canViewFeedback = input(false);
   readonly backUrl = input<string | null>(null);
 
   /** Hooks for the next step (edit / add dialogs). */

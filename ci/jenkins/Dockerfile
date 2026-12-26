@@ -15,6 +15,7 @@ RUN apt-get update \
     ca-certificates \
     curl \
     gnupg \
+    openssh-client \
     python3 \
     python3-venv \
     && install -m 0755 -d /etc/apt/keyrings \
@@ -48,5 +49,7 @@ RUN node --version \
     && docker --version \
     && docker compose version \
     && ansible --version
+
+RUN install -d -o jenkins -g jenkins /home/jenkins/workspaces
 
 USER jenkins

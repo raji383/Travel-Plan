@@ -11,6 +11,7 @@ services:
       TRAVEL_DB_PASSWORD: ${TRAVEL_DB_PASSWORD:?Set TRAVEL_DB_PASSWORD in .env}
       USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      FEEDBACK_DB_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -128,6 +129,22 @@ services:
     networks:
       - travel-network
 
+  search-service:
+    image: travel-plan-search-service:prod
+    restart: unless-stopped
+    environment:
+      SEARCH_SERVER_PORT: 8085
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    depends_on:
+      eureka:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - travel-network
+
   payment:
     image: travel-plan-payment:prod
     scale: 2
@@ -147,6 +164,24 @@ services:
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
       PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
       PAYPAL_CHECKOUT_URL: https://www.paypal.com/checkoutnow
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+    networks:
+      - travel-network
+
+  feedback:
+    image: travel-plan-feedback:prod
+    scale: 2
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/feedback_db
+      SPRING_DATASOURCE_USERNAME: feedback_user
+      SPRING_DATASOURCE_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
     depends_on:
       postgres:
         condition: service_healthy
@@ -213,10 +248,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - type: bind
-        source: "${DOCKER_SOCKET:-${XDG_RUNTIME_DIR:-/var/run}/docker.sock}"
-        target: /var/run/docker.sock
-        read_only: true
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     depends_on:
       - loki

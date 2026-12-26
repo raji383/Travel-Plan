@@ -7,6 +7,7 @@ interface MenuItem {
   label: string;
   route: string;
   icon: string;
+  roles?: string[];
 }
 
 @Component({
@@ -33,7 +34,8 @@ export class Sidebar {
     readonly menuItems: readonly MenuItem[] = [
       { label: 'Home', route: '/home', icon: 'home' },
       { label: 'Profile', route: '/profile', icon: 'person' },
-      { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
+      { label: 'Dashboard', route: '/dashboard', icon: 'dashboard', roles: ['ADMIN'] },
+      { label: 'Manager dashboard', route: '/manager', icon: 'insights', roles: ['TRAVEL_MANAGER'] },
     ];
 
   toggleSidebar(): void {

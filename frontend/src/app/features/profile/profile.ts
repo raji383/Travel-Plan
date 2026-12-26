@@ -7,8 +7,10 @@ import { AuthService } from '../../core/services/auth.service';
 import { AdminService, RoleChangeRequest } from '../../core/services/admin.service';
 import { ManagerPayoutService } from '../../core/services/manager-payout.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { FeedbackService } from '../../core/services/feedback.service';
 import { User } from '../../shared/models/auth';
 import { SubscriptionStatus, TravelSubscription } from '../../shared/models/subscription';
+import { Feedback } from '../../shared/models/feedback';
 import { CurrentSubmission } from './current-submission';
 
 @Component({
@@ -22,13 +24,17 @@ export class Profile implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly payoutService = inject(ManagerPayoutService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly feedbackService = inject(FeedbackService);
 
   readonly user = signal<User | null>(null);
   readonly subscriptions = signal<TravelSubscription[]>([]);
+  readonly feedback = signal<Feedback[]>([]);
   readonly userLoading = signal(true);
   readonly subscriptionsLoading = signal(true);
+  readonly feedbackLoading = signal(true);
   readonly userError = signal('');
   readonly subscriptionsError = signal('');
+  readonly feedbackError = signal('');
   readonly cancellingId = signal<string | null>(null);
   readonly cancelError = signal('');
   readonly roleRequest = signal<RoleChangeRequest | null>(null);
@@ -77,8 +83,10 @@ export class Profile implements OnInit {
   loadProfile(): void {
     this.userLoading.set(true);
     this.subscriptionsLoading.set(true);
+    this.feedbackLoading.set(true);
     this.userError.set('');
     this.subscriptionsError.set('');
+    this.feedbackError.set('');
 
     this.authService.getMe().subscribe({
       next: (user) => {
@@ -94,6 +102,7 @@ export class Profile implements OnInit {
     });
 
     this.loadSubscriptions();
+    this.loadFeedback();
   }
 
   loadRoleRequest(): void {
@@ -184,6 +193,23 @@ export class Profile implements OnInit {
     });
   }
 
+  loadFeedback(): void {
+    this.feedbackLoading.set(true);
+    this.feedbackError.set('');
+    this.feedbackService.getMyFeedback().subscribe({
+      next: (feedback) => {
+        this.feedback.set(
+          [...feedback].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        );
+        this.feedbackLoading.set(false);
+      },
+      error: () => {
+        this.feedbackError.set('We could not load your feedback. Please try again.');
+        this.feedbackLoading.set(false);
+      },
+    });
+  }
+
   cancelSubmission(id: string): void {
     if (this.cancellingId()) return;
 
@@ -203,6 +229,13 @@ export class Profile implements OnInit {
         this.cancellingId.set(null);
       },
     });
+  }
+
+  /** Travel title for a feedback entry, resolved from the user's subscriptions. */
+  feedbackTravelTitle(fb: Feedback): string {
+    const subscription = this.subscriptions().find((s) => s.id === fb.subscriptionId)
+      ?? this.subscriptions().find((s) => s.travelId === fb.travelId);
+    return subscription?.travelTitle || fb.travelId;
   }
 
   statusLabel(status: SubscriptionStatus): string {

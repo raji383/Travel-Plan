@@ -5,7 +5,6 @@ import java.io.IOException;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -15,7 +14,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
-@EnableMethodSecurity
 @EnableWebSecurity
 public class SecurityConfig {
     private final GatewayHeaderAuthFilter gatewayHeaderAuthFilter;
@@ -37,9 +35,7 @@ public class SecurityConfig {
                                 res, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "Authentication required"))
                         .accessDeniedHandler((req, res, accessDeniedException) -> writeError(
                                 res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Access denied")))
-                .authorizeHttpRequests(auth ->
-
-                auth.requestMatchers(
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
                         "/actuator/health",
                         "/actuator/health/**",
                         "/actuator/prometheus",

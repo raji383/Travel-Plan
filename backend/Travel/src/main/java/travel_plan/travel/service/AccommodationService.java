@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import jakarta.transaction.Transactional;
@@ -20,7 +19,6 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.AccommodationRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TravelRepository;
-import travel_plan.travel.search.event.TravelIndexingEvent;
 import travel_plan.travel.security.TravelOwnerAuthorization;
 
 @Service
@@ -31,7 +29,6 @@ public class AccommodationService {
     private final TravelRepository travelRepository;
     private final DestinationRepository destinationRepository;
     private final TravelMapper travelMapper;
-    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public AccommodationResponse addAccommodation(UUID destinationId, CreateAccommodationRequest req) {
@@ -54,7 +51,6 @@ public class AccommodationService {
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
         destination.addAccommodation(a);
         Accommodation savedAccommodation = accommodationRepository.save(a);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
         return travelMapper.toAccommodation(savedAccommodation);
     }
 
@@ -68,7 +64,6 @@ public class AccommodationService {
         validateAccommodationDates(travel, a.getDestination(), req.checkIn(), req.checkOut());
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
         Accommodation updatedAccommodation = accommodationRepository.save(a);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
         return travelMapper.toAccommodation(updatedAccommodation);
     }
 
@@ -80,7 +75,6 @@ public class AccommodationService {
 
         Accommodation a = findAccommodation(travel, id);
         a.getDestination().removeAccommodation(a);
-        eventPublisher.publishEvent(new TravelIndexingEvent(travel.getId()));
     }
 
     private Destination findDestination(Travel travel, UUID destinationId) {

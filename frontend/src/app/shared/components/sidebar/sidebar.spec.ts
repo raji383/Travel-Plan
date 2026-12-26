@@ -1,14 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { User } from '../../models/auth';
 import { Sidebar } from './sidebar';
 
 describe('Sidebar', () => {
   let component: Sidebar;
   let fixture: ComponentFixture<Sidebar>;
   const authService = {
-    getMe: vi.fn(() => of(null)),
+    getMe: vi.fn<() => Observable<User | null>>(() => of(null)),
   };
 
   beforeEach(async () => {
@@ -38,13 +39,45 @@ describe('Sidebar', () => {
     expect(component.collapsed()).toBe(true);
   });
 
-  it('shows the dashboard link to travel managers', () => {
-    component.user.set({
-      id: 'manager-1', username: 'manager', email: 'manager@example.com',
-      role: 'TRAVEL_MANAGER', lastName: null, phone: null, enabled: true,
-    });
-    fixture.detectChanges();
+  it('shows the admin dashboard link only to admins', async () => {
+    authService.getMe.mockReturnValue(of({
+      id: 'admin-1',
+      username: 'Admin',
+      email: 'admin@example.com',
+      role: 'ADMIN',
+      lastName: null,
+      phone: null,
+      enabled: true,
+    }));
+    const adminFixture = TestBed.createComponent(Sidebar);
+    adminFixture.detectChanges();
+    await adminFixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('Dashboard');
+    const links = Array.from(
+      (adminFixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
+    ).map((link) => link.getAttribute('href'));
+    expect(links).toContain('/dashboard');
+    expect(links).not.toContain('/manager');
+  });
+
+  it('shows the manager dashboard link only to travel managers', async () => {
+    authService.getMe.mockReturnValue(of({
+      id: 'manager-1',
+      username: 'Manager',
+      email: 'manager@example.com',
+      role: 'TRAVEL_MANAGER',
+      lastName: null,
+      phone: null,
+      enabled: true,
+    }));
+    const managerFixture = TestBed.createComponent(Sidebar);
+    managerFixture.detectChanges();
+    await managerFixture.whenStable();
+
+    const links = Array.from(
+      (managerFixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
+    ).map((link) => link.getAttribute('href'));
+    expect(links).toContain('/manager');
+    expect(links).not.toContain('/dashboard');
   });
 });

@@ -53,4 +53,14 @@ describe('Dashboard', () => {
 
     expect(component.isAdmin()).toBe(false);
   });
+
+  it('includes a Feedback tab linking to the admin feedback page', () => {
+    fixture.detectChanges();
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
+    );
+    const feedbackLink = links.find((link) => (link.textContent ?? '').includes('Feedback'));
+    expect(feedbackLink).toBeTruthy();
+    expect(feedbackLink?.getAttribute('href')).toContain('feedback');
+  });
 });
