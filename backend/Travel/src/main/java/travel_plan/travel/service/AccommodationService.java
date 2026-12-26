@@ -28,6 +28,7 @@ public class AccommodationService {
     private final TravelRepository travelRepository;
     private final DestinationRepository destinationRepository;
     private final TravelMapper travelMapper;
+    private final TravelEventOutboxService travelEventOutboxService;
 
     @Transactional
     public AccommodationResponse addAccommodation(UUID destinationId, CreateAccommodationRequest req) {
@@ -49,6 +50,7 @@ public class AccommodationService {
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
         destination.addAccommodation(a);
         Accommodation savedAccommodation = accommodationRepository.save(a);
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toAccommodation(savedAccommodation);
     }
 
@@ -61,6 +63,7 @@ public class AccommodationService {
         validateAccommodationDates(travel, a.getDestination(), req.checkIn(), req.checkOut());
         applyAccommodation(a, req.name(), req.address(), req.checkIn(), req.checkOut(), req.price());
         Accommodation updatedAccommodation = accommodationRepository.save(a);
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toAccommodation(updatedAccommodation);
     }
 
@@ -71,6 +74,7 @@ public class AccommodationService {
 
         Accommodation a = findAccommodation(travel, id);
         a.getDestination().removeAccommodation(a);
+        travelEventOutboxService.enqueueUpsert(travel);
     }
 
     private Destination findDestination(Travel travel, UUID destinationId) {

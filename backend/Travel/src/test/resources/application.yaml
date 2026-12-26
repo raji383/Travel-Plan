@@ -31,3 +31,6 @@ travel:
       enabled: false
     outbox:
       enabled: false
+  recommendation-outbox:
+    enabled: false
+    backfill-enabled: false

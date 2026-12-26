@@ -73,6 +73,9 @@ class TravelServiceTest {
     private TravelGraphService travelGraphService;
 
     @Mock
+    private TravelEventOutboxService travelEventOutboxService;
+
+    @Mock
     private TravelIndexDocumentMapper travelIndexDocumentMapper;
 
     @Mock

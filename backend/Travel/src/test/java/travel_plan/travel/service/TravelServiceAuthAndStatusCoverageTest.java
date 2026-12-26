@@ -45,6 +45,7 @@ class TravelServiceAuthAndStatusCoverageTest {
     @Mock private MediaRepository mediaRepository;
     @Mock private DestinationRepository destinationRepository;
     @Mock private TravelGraphService travelGraphService;
+    @Mock private TravelEventOutboxService travelEventOutboxService;
     @Mock private TravelIndexDocumentMapper travelIndexDocumentMapper;
     @Mock private SearchServiceClient searchServiceClient;
     @Mock private SearchIndexingClient searchIndexingClient;

@@ -28,6 +28,7 @@ public class ActivityService {
     private final TravelRepository travelRepository;
     private final DestinationRepository destinationRepository;
     private final TravelMapper travelMapper;
+    private final TravelEventOutboxService travelEventOutboxService;
 
     @Transactional
     public ActivityResponse addActivity(UUID destinationId, CreateActivityRequest req) {
@@ -49,6 +50,7 @@ public class ActivityService {
         applyActivity(a, req.name(), req.description(), req.activityDate(), req.price(), req.optional());
         destination.addActivity(a);
         Activity savedActivity = activityRepository.save(a);
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toActivity(savedActivity);
     }
 
@@ -61,6 +63,7 @@ public class ActivityService {
         validateActivityDate(travel, a.getDestination(), req.activityDate());
         applyActivity(a, req.name(), req.description(), req.activityDate(), req.price(), req.optional());
         Activity updatedActivity = activityRepository.save(a);
+        travelEventOutboxService.enqueueUpsert(travel);
         return travelMapper.toActivity(updatedActivity);
     }
 
@@ -71,6 +74,7 @@ public class ActivityService {
 
         Activity a = findActivity(travel, id);
         a.getDestination().removeActivity(a);
+        travelEventOutboxService.enqueueUpsert(travel);
     }
 
     private Destination findDestination(Travel travel, UUID destinationId) {

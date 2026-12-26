@@ -69,12 +69,29 @@ class TravelEventListenerTest {
     }
 
     @Test
-    void ignoresMalformedOrUnknownEventsWithoutThrowing() {
-        listener.onTravelEvent("not-json");
-        listener.onTravelEvent("{\"eventType\":\"UNKNOWN\"}");
+    void rejectsMalformedAndUnsupportedEventsForDeadLetterHandling() {
+        assertThatThrownBy(() -> listener.onTravelEvent("not-json"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Malformed");
+
+        assertThatThrownBy(() -> listener.onTravelEvent("{\"eventType\":\"UNKNOWN\"}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Unsupported");
+
+        assertThatThrownBy(() -> listener.onTravelEvent(""))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Empty");
 
         verify(graphService, never()).upsertTravel(any());
         verify(graphService, never()).deleteTravel(any());
+    }
+
+    @Test
+    void rejectsInvalidEventStructureForDeadLetterHandling() {
+        assertThatThrownBy(() -> listener.onTravelEvent(
+                "{\"eventType\":\"TRAVEL_UPSERTED\",\"travelId\":\"not-a-uuid\"}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Invalid");
     }
 
     @Test

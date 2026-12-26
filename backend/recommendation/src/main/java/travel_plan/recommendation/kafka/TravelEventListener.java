@@ -1,5 +1,7 @@
 package travel_plan.recommendation.kafka;
 
+import java.util.UUID;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -25,39 +27,75 @@ public class TravelEventListener {
 
     @KafkaListener(topics = "${recommendation.travel-topic:travel-events}")
     public void onTravelEvent(String payload) {
+        if (payload == null || payload.isBlank()) {
+            log.error("Empty travel event payload; routing to DLT");
+            throw new IllegalArgumentException("Empty travel event payload");
+        }
+
         JsonNode root;
-        String eventType;
         try {
             root = objectMapper.readTree(payload);
-            eventType = root.path("eventType").asText("");
         } catch (JsonProcessingException exception) {
-            // A malformed event can never succeed on retry, so drop it.
-            log.error("Ignoring malformed travel event: {}", payload, exception);
-            return;
+            log.error("Malformed travel event payload; routing to DLT. payload={}", payload, exception);
+            throw new IllegalArgumentException("Malformed travel event payload", exception);
         }
+
+        String eventType = root.path("eventType").asText("");
+        UUID eventId = uuidOrNull(root.path("eventId"));
+        UUID travelId = uuidOrNull(root.path("travelId"));
 
         try {
             switch (eventType) {
                 case "TRAVEL_UPSERTED" -> {
                     TravelUpsertedEvent event =
                             objectMapper.treeToValue(root, TravelUpsertedEvent.class);
-                    travelGraphService.upsertTravel(event);
-                    log.debug("Synchronized travel {} in recommendation graph", event.travelId());
+                    try {
+                        travelGraphService.upsertTravel(event);
+                        log.debug("Synchronized travel {} (event {}) in recommendation graph",
+                                event.travelId(), event.eventId());
+                    } catch (RuntimeException exception) {
+                        log.error("Failed to apply TRAVEL_UPSERTED event {} for travel {}; "
+                                        + "retrying before DLT",
+                                event.eventId(), event.travelId(), exception);
+                        throw exception;
+                    }
                 }
                 case "TRAVEL_DELETED" -> {
                     TravelDeletedEvent event =
                             objectMapper.treeToValue(root, TravelDeletedEvent.class);
-                    travelGraphService.deleteTravel(event);
-                    log.debug("Deleted travel {} from recommendation graph", event.travelId());
+                    try {
+                        travelGraphService.deleteTravel(event);
+                        log.debug("Deleted travel {} (event {}) from recommendation graph",
+                                event.travelId(), event.eventId());
+                    } catch (RuntimeException exception) {
+                        log.error("Failed to apply TRAVEL_DELETED event {} for travel {}; "
+                                        + "retrying before DLT",
+                                event.eventId(), event.travelId(), exception);
+                        throw exception;
+                    }
                 }
-                default -> log.warn("Ignoring unsupported travel event type: {}", eventType);
+                default -> {
+                    log.error("Unsupported travel event type '{}' (event {}, travel {}); "
+                                    + "routing to DLT",
+                            eventType, eventId, travelId);
+                    throw new IllegalArgumentException("Unsupported travel event type: " + eventType);
+                }
             }
         } catch (JsonProcessingException exception) {
-            log.error("Ignoring travel event with invalid structure: {}", payload, exception);
-        } catch (RuntimeException exception) {
-            // Graph downtime is transient: rethrow so Kafka retries/recovers the event.
-            log.error("Failed to apply travel event {}; it will be retried", eventType, exception);
-            throw exception;
+            log.error("Invalid travel event structure (event {}, travel {}); routing to DLT",
+                    eventId, travelId, exception);
+            throw new IllegalArgumentException("Invalid travel event structure", exception);
+        }
+    }
+
+    private static UUID uuidOrNull(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(node.asText());
+        } catch (IllegalArgumentException exception) {
+            return null;
         }
     }
 }
