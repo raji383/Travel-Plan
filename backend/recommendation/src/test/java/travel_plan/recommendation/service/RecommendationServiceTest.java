@@ -38,7 +38,7 @@ class RecommendationServiceTest {
         feedbackClient = mock(FeedbackServiceClient.class);
         service = new RecommendationService(
                 graphService,
-                new RecommendationScoringService(),
+                new RecommendationScoringService(clock),
                 travelClient,
                 feedbackClient,
                 clock);

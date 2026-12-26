@@ -55,12 +55,6 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
-        <!-- Neo4j Java driver -->
-        <dependency>
-            <groupId>org.neo4j.driver</groupId>
-            <artifactId>neo4j-java-driver</artifactId>
-        </dependency>
-
 
         <!-- DTO validation -->
         <dependency>

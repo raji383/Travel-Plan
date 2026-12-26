@@ -34,6 +34,8 @@ neo4j:
 recommendation:
   travel-topic: ${RECOMMENDATION_TRAVEL_TOPIC:travel-events}
   travel-dlt-topic: ${RECOMMENDATION_TRAVEL_DLT_TOPIC:travel-events-dlt}
+  subscription-topic: ${RECOMMENDATION_SUBSCRIPTION_TOPIC:subscription-events}
+  feedback-topic: ${RECOMMENDATION_FEEDBACK_TOPIC:feedback-events}
   kafka-retry-attempts: ${RECOMMENDATION_KAFKA_RETRY_ATTEMPTS:2}
   kafka-retry-interval-ms: ${RECOMMENDATION_KAFKA_RETRY_INTERVAL_MS:1000}
 

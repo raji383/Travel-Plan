@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
@@ -46,7 +47,7 @@ public class TravelService {
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
     private final DestinationRepository destinationRepository;
-    private final TravelGraphService travelGraphService;
+    private final RecommendationServiceClient recommendationServiceClient;
     private final TravelEventOutboxService travelEventOutboxService;
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
@@ -146,7 +147,7 @@ public class TravelService {
 
     @Transactional(readOnly = true)
     public List<PopularDestinationResponse> getPopularDestinations() {
-        return travelGraphService.getPopularDestinations();
+        return recommendationServiceClient.getPopularDestinations();
     }
 
     @Transactional(readOnly = true)
@@ -184,7 +185,6 @@ public class TravelService {
         travel.setStatus(TravelStatus.DRAFT);
         travel.setCreatedBy(adminId);
         Travel savedTravel = travelRepository.save(travel);
-        travelGraphService.syncTravel(savedTravel);
         travelEventOutboxService.enqueueUpsert(savedTravel);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(savedTravel);
         searchIndexingClient.indexTravel(savedTravel.getId(), document);
@@ -199,7 +199,6 @@ public class TravelService {
         travelMapper.updateEntity(travel, request);
         travel.setUpdatedBy(adminId);
         Travel updatedTravel = travelRepository.save(travel);
-        travelGraphService.syncTravel(updatedTravel);
         travelEventOutboxService.enqueueUpsert(updatedTravel);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(updatedTravel);
         searchIndexingClient.indexTravel(updatedTravel.getId(), document);
@@ -305,7 +304,6 @@ public class TravelService {
 
         travelRepository.delete(travel);
         travelEventOutboxService.enqueueDelete(id);
-        travelGraphService.deleteTravel(id);
         searchIndexingClient.deleteTravelFromIndex(id);
     }
 

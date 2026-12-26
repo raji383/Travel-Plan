@@ -1,18 +1,20 @@
 package travel_plan.travel.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import travel_plan.travel.dto.events.SubscriptionCancelledEvent;
 import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
+import travel_plan.travel.dto.events.SubscriptionCreatedEvent;
+import travel_plan.travel.dto.events.SubscriptionExpiredEvent;
 import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.exceptions.ApiException;
@@ -21,6 +23,9 @@ import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.SubscriptionStatus;
 import travel_plan.travel.repository.SubscriptionRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.model.OutboxEvent;
+
+import java.math.BigDecimal;
 
 @Service
 @RequiredArgsConstructor
@@ -31,7 +36,7 @@ public class SubscriptionService {
 
     private final TravelRepository travelRepository;
     private final SubscriptionRepository subscriptionRepository;
-    private final ApplicationEventPublisher events;
+    private final TravelEventOutboxService travelEventOutboxService;
     private final Clock clock;
 
 
@@ -60,6 +65,19 @@ public class SubscriptionService {
         }
 
         Subscription saved = subscriptionRepository.save(Subscription.create(travel, travelerId, now));
+        travelEventOutboxService.enqueueSubscriptionEvent(
+                saved.getId(),
+                OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED,
+                new SubscriptionCreatedEvent(
+                        UUID.randomUUID(),
+                        OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED,
+                        now,
+                        saved.getId(),
+                        saved.getTravel().getId(),
+                        saved.getTravelerId(),
+                        saved.getStatus().name(),
+                        saved.getAmount(),
+                        saved.getCurrency()));
         return SubscriptionResponse.from(saved);
     }
 
@@ -89,8 +107,14 @@ public class SubscriptionService {
         boolean enforceCutoff = owner && !manager && !admin;
         s.cancel(userId, LocalDate.now(clock), clock.instant(), enforceCutoff);
 
-        events.publishEvent(new SubscriptionCancelledEvent(
-                s.getId(), s.getTravel().getId(), s.getTravelerId(), s.getPaymentId(), wasConfirmed));
+        travelEventOutboxService.enqueueSubscriptionEvent(
+                s.getId(),
+                OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                new SubscriptionCancelledEvent(
+                        UUID.randomUUID(),
+                        OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                        clock.instant(),
+                        s.getId(), s.getTravel().getId(), s.getTravelerId(), s.getPaymentId(), wasConfirmed));
         return SubscriptionResponse.from(s);
     }
 
@@ -132,13 +156,25 @@ public class SubscriptionService {
             if (expiredPending) {
                 s.expire();
             }
-            events.publishEvent(new SubscriptionCancelledEvent(
-                    s.getId(), s.getTravel().getId(), s.getTravelerId(), paymentId, true));
+            travelEventOutboxService.enqueueSubscriptionEvent(
+                    s.getId(),
+                    OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                    new SubscriptionCancelledEvent(
+                            UUID.randomUUID(),
+                            OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
+                            clock.instant(),
+                            s.getId(), s.getTravel().getId(), s.getTravelerId(), paymentId, true));
             return;
         }
         s.confirm(paymentId, clock.instant());
-        events.publishEvent(new SubscriptionConfirmedEvent(
-                s.getId(), s.getTravel().getId(), s.getTravelerId()));
+        travelEventOutboxService.enqueueSubscriptionEvent(
+                s.getId(),
+                OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED,
+                new SubscriptionConfirmedEvent(
+                        UUID.randomUUID(),
+                        OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED,
+                        clock.instant(),
+                        s.getId(), s.getTravel().getId(), s.getTravelerId()));
     }
 
 
@@ -146,7 +182,19 @@ public class SubscriptionService {
     public int expirePending() {
         List<Subscription> stale = subscriptionRepository.findByStatusAndExpiresAtBefore(
                 SubscriptionStatus.PENDING_PAYMENT, clock.instant());
-        stale.forEach(Subscription::expire);
+        for (Subscription s : stale) {
+            s.expire();
+            subscriptionRepository.saveAndFlush(s);
+            travelEventOutboxService.enqueueSubscriptionEvent(
+                    s.getId(),
+                    OutboxEvent.EVENT_TYPE_SUBSCRIPTION_EXPIRED,
+                    new SubscriptionExpiredEvent(
+                            UUID.randomUUID(),
+                            OutboxEvent.EVENT_TYPE_SUBSCRIPTION_EXPIRED,
+                            clock.instant(),
+                            s.getId(), s.getTravel().getId(), s.getTravelerId(),
+                            s.getStatus().name()));
+        }
         return stale.size();
     }
 

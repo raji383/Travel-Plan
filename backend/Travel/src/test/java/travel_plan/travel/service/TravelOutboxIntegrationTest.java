@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.dto.events.TravelDeletedEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent;
@@ -59,7 +60,7 @@ class TravelOutboxIntegrationTest {
     @MockBean
     private SearchIndexingClient searchIndexingClient;
     @MockBean
-    private TravelGraphService travelGraphService;
+    private RecommendationServiceClient recommendationServiceClient;
 
     @BeforeEach
     void setUp() {
@@ -188,7 +189,6 @@ class TravelOutboxIntegrationTest {
                 outbox.getPayload(), TravelDeletedEvent.class);
         assertThat(payload.eventId()).isEqualTo(outbox.getEventId());
         assertThat(payload.travelId()).isEqualTo(saved.getId());
-        verify(travelGraphService).deleteTravel(saved.getId());
         verify(searchIndexingClient).deleteTravelFromIndex(saved.getId());
     }
 

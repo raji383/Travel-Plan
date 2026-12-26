@@ -148,3 +148,54 @@ that graph with the caller's confirmed/cancelled subscriptions and feedback
 ratings. Already booked travels are excluded. When a traveler has no history,
 results fall back to popular upcoming published travels. If Travel or Feedback
 is unavailable, recommendations still return using the available signals.
+
+| Method | Route | Roles | Description |
+|---|---|---|---|
+| GET | `/api/recommendations/destinations/popular` | Authenticated traveler | Five most visited destinations from the recommendation graph |
+
+## Kafka Topics and Event Contracts
+
+The following topics are used for event-driven integration:
+
+| Topic | Producer | Consumer | Description |
+|---|---|---|---|
+| `travel-events` | Travel Service | Recommendation Service | Travel upsert/delete snapshots (key: travelId) |
+| `travel-events-dlt` | Recommendation Service | (dead letter) | Failed travel events after retries |
+| `subscription-events` | Travel Service | Recommendation Service | Subscription lifecycle (key: subscriptionId) |
+| `feedback-events` | Feedback Service | Recommendation Service | Feedback lifecycle (key: feedbackId) |
+
+All events are JSON-serialized records with `eventId`, `eventType`, and
+`occurredAt` fields. Malformed or unsupported events are routed to the
+corresponding dead letter topic instead of being silently discarded.
+
+## Transactional Outbox
+
+Travel Service and Feedback Service both use a transactional outbox pattern:
+business changes and outbox rows are committed in the same database
+transaction. A separate publisher drains `PENDING` rows to Kafka with retry
+backoff. Failed sends remain `PENDING` and are retried on the next poll or
+after service restart, guaranteeing no event loss.
+
+## Subscription Events
+
+Travel Service publishes subscription lifecycle events to `subscription-events`:
+
+- `SUBSCRIPTION_CREATED` — when a traveler subscribes to a travel
+- `SUBSCRIPTION_CONFIRMED` — when payment is confirmed
+- `SUBSCRIPTION_CANCELLED` — when a subscription is cancelled
+- `SUBSCRIPTION_EXPIRED` — when a pending payment subscription expires
+
+Recommendation Service consumes these to maintain `(:Traveler)-[:SUBSCRIBED_TO]->(:Travel)`
+and `(:Traveler)-[:PARTICIPATED_IN]->(:Travel)` graph relationships. Only
+completed (past) confirmed travels count as participation.
+
+## Feedback Events
+
+Feedback Service publishes feedback lifecycle events to `feedback-events`:
+
+- `FEEDBACK_CREATED` — when a traveler submits feedback
+- `FEEDBACK_DELETED` — when an admin deletes feedback
+
+Recommendation Service consumes these to maintain `(:Traveler)-[:RATED {rating}]->(:Travel)`
+graph relationships. Feedback updates replace the existing rating relationship;
+feedback deletion removes it.

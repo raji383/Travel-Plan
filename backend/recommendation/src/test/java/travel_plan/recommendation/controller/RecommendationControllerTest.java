@@ -17,11 +17,13 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
+import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 import travel_plan.recommendation.dto.response.RecommendationResponse;
 import travel_plan.recommendation.dto.response.TravelHistoryResponse;
 import travel_plan.recommendation.security.GatewayHeaderAuthFilter;
 import travel_plan.recommendation.security.SecurityConfig;
 import travel_plan.recommendation.service.RecommendationService;
+import travel_plan.recommendation.service.TravelGraphService;
 
 @WebMvcTest(RecommendationController.class)
 @Import({SecurityConfig.class, GatewayHeaderAuthFilter.class})
@@ -32,6 +34,9 @@ class RecommendationControllerTest {
 
     @MockBean
     private RecommendationService recommendationService;
+
+    @MockBean
+    private TravelGraphService travelGraphService;
 
     @Test
     void requiresAuthentication() throws Exception {
@@ -122,5 +127,20 @@ class RecommendationControllerTest {
                 .andExpect(jsonPath("$[0].subscriptionId").value(subscriptionId.toString()))
                 .andExpect(jsonPath("$[0].title").value("Old Trip"))
                 .andExpect(jsonPath("$[0].rating").value(5));
+    }
+
+    @Test
+    void returnsPopularDestinations() throws Exception {
+        when(travelGraphService.getPopularDestinations()).thenReturn(List.of(
+                new PopularDestinationResponse("Rabat", 4),
+                new PopularDestinationResponse("Fez", 2)));
+
+        mockMvc.perform(get("/api/recommendations/destinations/popular")
+                        .header("X-Authenticated-User-Id", "traveler-1")
+                        .header("X-Authenticated-Role", "TRAVELER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0].name").value("Rabat"))
+                .andExpect(jsonPath("$[0].total").value(4));
     }
 }

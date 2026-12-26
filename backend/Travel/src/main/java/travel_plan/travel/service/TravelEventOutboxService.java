@@ -62,6 +62,18 @@ public class TravelEventOutboxService {
         return enqueue(eventId, travelId, OutboxEvent.EVENT_TYPE_DELETED, event, occurredAt);
     }
 
+    public OutboxEvent enqueueSubscriptionEvent(
+            UUID subscriptionId,
+            String eventType,
+            Object event) {
+        if (subscriptionId == null) {
+            throw new IllegalArgumentException("Subscription id is required for a subscription outbox event");
+        }
+        UUID eventId = UUID.randomUUID();
+        Instant occurredAt = clock.instant();
+        return enqueue(eventId, subscriptionId, eventType, event, occurredAt);
+    }
+
     public TravelUpsertedEvent toUpsertEvent(Travel travel, UUID eventId, Instant occurredAt) {
         List<DestinationData> destinations = safeList(travel.getDestinations()).stream()
                 .filter(Objects::nonNull)

@@ -1,6 +1,7 @@
 
 package travel_plan.feedback.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import travel_plan.feedback.client.TravelServiceClient;
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
 import travel_plan.feedback.client.dto.TravelSnapshot;
+import travel_plan.feedback.dto.events.FeedbackCreatedEvent;
 import travel_plan.feedback.dto.request.CreateFeedbackRequest;
 import travel_plan.feedback.dto.response.FeedbackResponse;
 import travel_plan.feedback.model.Feedback;
@@ -26,6 +28,8 @@ public class FeedbackService {
 
         private final FeedbackRepository feedbackRepository;
         private final TravelServiceClient travelServiceClient;
+        private final FeedbackEventOutboxService feedbackEventOutboxService;
+        private final ObjectMapper objectMapper;
         private final Clock clock;
 
         public FeedbackResponse create(
@@ -91,6 +95,18 @@ public class FeedbackService {
 
                 try {
                         Feedback saved = feedbackRepository.save(feedback);
+                        feedbackEventOutboxService.enqueueFeedbackCreated(
+                                saved.getId(),
+                                new FeedbackCreatedEvent(
+                                        UUID.randomUUID(),
+                                        "FEEDBACK_CREATED",
+                                        clock.instant(),
+                                        saved.getId(),
+                                        saved.getTravelId(),
+                                        saved.getSubscriptionId(),
+                                        saved.getTravelerId(),
+                                        saved.getRating(),
+                                        saved.getComment()));
                         return FeedbackResponse.from(saved);
                 } catch (DataIntegrityViolationException exception) {
                         // Handles concurrent duplicate submissions too
@@ -183,6 +199,7 @@ public class FeedbackService {
                                 .orElseThrow(() -> new ResponseStatusException(
                                                 HttpStatus.NOT_FOUND,
                                                 "Feedback not found"));
+                feedbackEventOutboxService.enqueueFeedbackDeleted(feedbackId);
                 feedbackRepository.delete(feedback);
         }
 

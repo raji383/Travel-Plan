@@ -26,6 +26,9 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import travel_plan.travel.dto.events.SubscriptionCancelledEvent;
 import travel_plan.travel.dto.events.SubscriptionConfirmedEvent;
+import travel_plan.travel.dto.events.SubscriptionCreatedEvent;
+import travel_plan.travel.dto.events.SubscriptionExpiredEvent;
+import travel_plan.travel.model.OutboxEvent;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
 import travel_plan.travel.model.Travel;
@@ -46,7 +49,7 @@ class SubscriptionServiceTest {
     @Mock
     private SubscriptionRepository subscriptionRepository;
     @Mock
-    private ApplicationEventPublisher events;
+    private TravelEventOutboxService travelEventOutboxService;
 
     @InjectMocks
     private SubscriptionService service;
@@ -89,6 +92,7 @@ class SubscriptionServiceTest {
         assertThat(result.expiresAt()).isEqualTo(now.plusSeconds(15 * 60));
         assertThat(result.amount()).isEqualByComparingTo("100");
         verify(subscriptionRepository).save(any(Subscription.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED), any());
     }
 
     @Test
@@ -155,7 +159,7 @@ class SubscriptionServiceTest {
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.CONFIRMED);
         assertThat(subscription.getPaymentId()).isEqualTo("payment-1");
-        verify(events).publishEvent(any(SubscriptionConfirmedEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED), any());
     }
 
     @Test
@@ -167,7 +171,7 @@ class SubscriptionServiceTest {
         service.confirmPayment(subscription.getId(), "late-payment");
 
         assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.EXPIRED);
-        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED), any());
     }
 
     @Test
@@ -180,7 +184,7 @@ class SubscriptionServiceTest {
 
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(subscription.getCancelledBy()).isEqualTo("traveler-1");
-        verify(events).publishEvent(any(SubscriptionCancelledEvent.class));
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED), any());
     }
 
     @Test

@@ -30,6 +30,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
@@ -70,7 +71,7 @@ class TravelServiceTest {
     private DestinationRepository destinationRepository;
 
     @Mock
-    private TravelGraphService travelGraphService;
+    private RecommendationServiceClient recommendationServiceClient;
 
     @Mock
     private TravelEventOutboxService travelEventOutboxService;
@@ -184,10 +185,10 @@ class TravelServiceTest {
     }
 
     @Test
-    void getPopularDestinationsDelegatesToGraphService() {
+    void getPopularDestinationsDelegatesToRecommendationClient() {
         List<PopularDestinationResponse> popularDestinations = List.of(
                 new PopularDestinationResponse("Rabat", 4));
-        when(travelGraphService.getPopularDestinations()).thenReturn(popularDestinations);
+        when(recommendationServiceClient.getPopularDestinations()).thenReturn(popularDestinations);
 
         assertThat(travelService.getPopularDestinations()).isEqualTo(popularDestinations);
     }
@@ -215,8 +216,6 @@ class TravelServiceTest {
         verify(travelRepository)
                 .save(org.mockito.ArgumentMatchers.argThat(saved -> saved.getCreatedBy().equals("admin-1")
                         && saved.getDiscountPercent().compareTo(BigDecimal.ZERO) == 0));
-        verify(travelGraphService).syncTravel(org.mockito.ArgumentMatchers.argThat(saved ->
-                saved.getTitle().equals("New trip")));
         verify(searchIndexingClient).indexTravel(eq(createdId), any(TravelIndexDocument.class));
     }
 
@@ -239,7 +238,6 @@ class TravelServiceTest {
         assertThat(existing.getDescription()).isEqualTo("Updated description");
         assertThat(existing.getUpdatedBy()).isEqualTo("admin-2");
         assertThat(response.basePrice()).isEqualByComparingTo("300");
-        verify(travelGraphService).syncTravel(existing);
         verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
     }
 
@@ -371,7 +369,6 @@ class TravelServiceTest {
         travelService.deleteTravel(travelId);
 
         verify(travelRepository).delete(draft);
-        verify(travelGraphService).deleteTravel(travelId);
         verify(searchIndexingClient).deleteTravelFromIndex(travelId);
 
         draft.setStatus(TravelStatus.PUBLISHED);

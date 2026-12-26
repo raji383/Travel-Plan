@@ -42,7 +42,6 @@ import travel_plan.travel.repository.ActivityRepository;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.TransportationRepository;
 import travel_plan.travel.repository.TravelRepository;
-
 @ExtendWith(MockitoExtension.class)
 class TravelItemServicesTest {
 
@@ -56,8 +55,6 @@ class TravelItemServicesTest {
     private TransportationRepository transportationRepository;
     @Mock
     private TravelRepository travelRepository;
-    @Mock
-    private TravelGraphService travelGraphService;
     @Mock
     private TravelEventOutboxService travelEventOutboxService;
     @Mock
@@ -215,7 +212,6 @@ class TravelItemServicesTest {
         assertThat(response.position()).isEqualTo(1);
         assertThat(response.city()).isEqualTo("Rabat");
         verify(destinationRepository).save(any(Destination.class));
-        verify(travelGraphService).syncTravel(travel);
         verify(travelEventOutboxService).enqueueUpsert(travel);
         assertThatThrownBy(() -> destinationService.addDestination(travelId,
                 new CreateDestinationRequest("Fez", "Morocco", date(4), date(5), 1)))
@@ -243,7 +239,6 @@ class TravelItemServicesTest {
         destinationService.deleteDestination(destinationId);
         assertThat(travel.getDestinations()).isEmpty();
         assertThat(destination.getTravel()).isNull();
-        verify(travelGraphService, times(2)).syncTravel(travel);
         verify(travelEventOutboxService, times(2)).enqueueUpsert(travel);
     }
 

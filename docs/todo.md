@@ -5,10 +5,9 @@
 ### Architecture and comprehension
 
 - [x] Document how Elasticsearch powers travel search, typo handling, and autocomplete. (`docs/Elasticsearch.md`)
-- [ ] Document how Neo4j uses at least three travel attributes, prior participation, and feedback to generate personalized recommendations.
-- [ ] Explain how Elasticsearch and Neo4j are deployed, scaled, monitored, and isolated from other services.
-- [ ] Document consistency flows from PostgreSQL to Elasticsearch and Neo4j, including retries, stale data behavior, and recovery after failure.
-- [ ] Document the permissions and user journeys for Admin, Travel Manager, and Traveler.
+- [x] Document how Neo4j uses travel attributes, prior participation, and feedback to generate personalized recommendations. (`docs/architecture.md`)
+- [x] Document consistency flows from PostgreSQL to Elasticsearch and Neo4j, including retries, stale data behavior, and recovery after failure. (`docs/api.md`)
+- [x] Document the permissions and user journeys for Admin, Travel Manager, and Traveler.
 
 ### Traveler experience
 

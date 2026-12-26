@@ -16,26 +16,38 @@ flowchart TB
         Users["Users"]
         Travel["Travel"]
         Payment["Payment"]
+        Feedback["Feedback"]
+        Recommendation["Recommendation"]
 
         Frontend -->|/api/**| Gateway
         Gateway <--> Eureka
         Gateway --> Users
         Gateway --> Travel
         Gateway --> Payment
+        Gateway --> Feedback
+        Gateway --> Recommendation
+    end
+
+    subgraph Messaging["Event streaming"]
+        Kafka[("Kafka")]
     end
 
     subgraph Data["Data layer"]
         UsersDB[("users_db")]
         TravelDB[("travel_db")]
         PaymentDB[("payment_db")]
+        FeedbackDB[("feedback_db")]
         Neo4j[("Neo4j")]
         Elasticsearch[("Elasticsearch")]
 
         Users --> UsersDB
         Travel --> TravelDB
         Payment --> PaymentDB
-        Travel --> Neo4j
-        Travel --> Elasticsearch
+        Feedback --> FeedbackDB
+        Recommendation -.-> Neo4j
+        Travel -.->|writes events| Kafka
+        Feedback -.->|writes events| Kafka
+        Recommendation -.->|reads events| Kafka
     end
 
     subgraph Observability["Observability"]
@@ -83,6 +95,33 @@ The Travel service manages travel records and related destinations,
 accommodations, activities, transportation, and media. It owns `travel_db`.
 Cloudinary credentials are read from environment variables.
 
+Travel publishes travel snapshots through its transactional outbox to the
+`travel-events` Kafka topic. Travel no longer writes directly to Neo4j; the
+Recommendation Service is the exclusive Neo4j writer for recommendation graph
+data. Travel also publishes subscription lifecycle events to
+`subscription-events`.
+
+### Feedback
+
+The Feedback service manages traveler feedback records. It owns `feedback_db`.
+Feedback is published through its transactional outbox to the `feedback-events`
+Kafka topic.
+
+### Recommendation
+
+The Recommendation Service is the exclusive owner of Neo4j write operations.
+It consumes `travel-events`, `subscription-events`, and `feedback-events`
+from Kafka and maintains the recommendation graph:
+
+- `(:Travel)-[:VISITS]->(:City)` — from travel events
+- `(:Traveler)-[:SUBSCRIBED_TO]->(:Travel)` — from subscription events
+- `(:Traveler)-[:PARTICIPATED_IN]->(:Travel)` — from completed confirmed subscriptions
+- `(:Traveler)-[:RATED {rating}]->(:Travel)` — from feedback events
+
+It also serves personalized recommendations (`/api/recommendations`),
+travel history (`/api/recommendations/history`), and popular destinations
+(`/api/recommendations/destinations/popular`).
+
 ### Payment
 
 The Payment service currently exposes Payment Gateway configuration CRUD.
@@ -97,6 +136,7 @@ PostgreSQL initializes three application databases and owners using
 - `users_db` / `users_user`
 - `travel_db` / `travel_user`
 - `payment_db` / `payment_user`
+- `feedback_db` / `feedback_user`
 
 ### Neo4j
 

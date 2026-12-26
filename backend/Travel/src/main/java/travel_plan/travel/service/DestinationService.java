@@ -26,7 +26,6 @@ public class DestinationService {
     private final TravelRepository travelRepository;
     private final TravelMapper travelMapper;
     private final DestinationRepository destinationRepository;
-    private final TravelGraphService travelGraphService;
     private final TravelEventOutboxService travelEventOutboxService;
 
     private static final int MAX_DESTINATIONS = 10;
@@ -58,7 +57,6 @@ public class DestinationService {
         d.setPosition(position);
         travel.addDestination(d);
         Destination savedDestination = destinationRepository.save(d);
-        travelGraphService.syncTravel(travel);
         travelEventOutboxService.enqueueUpsert(travel);
 
         return travelMapper.toDestination(savedDestination);
@@ -130,7 +128,6 @@ public class DestinationService {
         d.setArrivalDate(req.arrivalDate());
         d.setDepartureDate(req.departureDate());
         d.setPosition(position);
-        travelGraphService.syncTravel(travel);
         travelEventOutboxService.enqueueUpsert(travel);
 
         return travelMapper.toDestination(d);
@@ -141,7 +138,6 @@ public class DestinationService {
         Travel travel = lockTravelOf(id);
         travel.assertEditable();
         travel.removeDestination(findIn(travel, id));
-        travelGraphService.syncTravel(travel);
         travelEventOutboxService.enqueueUpsert(travel);
     }
 

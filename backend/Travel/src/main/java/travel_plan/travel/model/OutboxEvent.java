@@ -40,6 +40,10 @@ public class OutboxEvent {
     public static final String AGGREGATE_TYPE_TRAVEL = "TRAVEL";
     public static final String EVENT_TYPE_UPSERTED = "TRAVEL_UPSERTED";
     public static final String EVENT_TYPE_DELETED = "TRAVEL_DELETED";
+    public static final String EVENT_TYPE_SUBSCRIPTION_CREATED = "SUBSCRIPTION_CREATED";
+    public static final String EVENT_TYPE_SUBSCRIPTION_CONFIRMED = "SUBSCRIPTION_CONFIRMED";
+    public static final String EVENT_TYPE_SUBSCRIPTION_CANCELLED = "SUBSCRIPTION_CANCELLED";
+    public static final String EVENT_TYPE_SUBSCRIPTION_EXPIRED = "SUBSCRIPTION_EXPIRED";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

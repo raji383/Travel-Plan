@@ -2,6 +2,8 @@ package travel_plan.recommendation.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -39,6 +41,12 @@ public class RecommendationScoringService {
     private static final double QUALITY_WEIGHT = 0.4;
     private static final double POPULARITY_WEIGHT = 0.2;
 
+    private final Clock clock;
+
+    public RecommendationScoringService(Clock clock) {
+        this.clock = clock;
+    }
+
     public UserProfile buildProfile(
             List<SubscriptionSnapshot> subscriptions,
             List<FeedbackSnapshot> feedback,
@@ -48,6 +56,8 @@ public class RecommendationScoringService {
                 subscriptions == null ? List.of() : subscriptions;
         List<FeedbackSnapshot> safeFeedback = feedback == null ? List.of() : feedback;
         Map<UUID, TravelAttributes> safeCatalog = catalog == null ? Map.of() : catalog;
+
+        LocalDate today = LocalDate.now(clock);
 
         Map<UUID, Integer> ratings = new LinkedHashMap<>();
         for (FeedbackSnapshot entry : safeFeedback) {
@@ -64,7 +74,7 @@ public class RecommendationScoringService {
         Set<UUID> excluded = new HashSet<>();
 
         double priceSum = 0;
-        int priceCount = 0;
+        double totalWeight = 0;
         long durationSum = 0;
         int durationCount = 0;
 
@@ -82,11 +92,19 @@ public class RecommendationScoringService {
             TravelAttributes travel = safeCatalog.get(subscription.travelId());
 
             if ("CONFIRMED".equals(status)) {
-                participated.add(subscription.travelId());
                 excluded.add(subscription.travelId());
+
+                // Only completed travels (end date in the past) count as
+                // prior participation. Future confirmed bookings are excluded
+                // from recommendations but are not treated as completed trips.
                 if (travel == null) {
                     continue;
                 }
+                if (travel.endDate() != null && !travel.endDate().isBefore(today)) {
+                    continue;
+                }
+
+                participated.add(subscription.travelId());
 
                 int rating = ratings.getOrDefault(travel.travelId(), 3);
                 double signal = ratingSignal(rating);
@@ -99,7 +117,7 @@ public class RecommendationScoringService {
                 if (signal > 0) {
                     if (travel.finalPrice() != null) {
                         priceSum += travel.finalPrice().doubleValue() * signal;
-                        priceCount++;
+                        totalWeight += signal;
                     }
                     if (travel.durationDays() > 0) {
                         durationSum += travel.durationDays();
@@ -114,18 +132,16 @@ public class RecommendationScoringService {
                 addWeights(countryWeights, travel.countries(), signal);
                 addWeights(activityWeights, travel.activities(), signal);
                 addWeights(transportWeights, travel.transportTypes(), signal);
+            } else if ("EXPIRED".equals(status)) {
+                excluded.add(subscription.travelId());
             }
         }
 
-        // Feedback on travels not represented by a subscription still informs
-        // preferences when the catalog knows the travel.
+        // Feedback always informs preferences, even when the traveler has no
+        // matching subscription record. Feedback on travels known to the catalog
+        // updates the same preference weights.
         for (FeedbackSnapshot entry : safeFeedback) {
             if (entry.travelId() == null || !safeCatalog.containsKey(entry.travelId())) {
-                continue;
-            }
-            if (safeSubscriptions.stream().anyMatch(s ->
-                    entry.travelId().equals(s.travelId())
-                            && "CONFIRMED".equals(s.status()))) {
                 continue;
             }
             TravelAttributes travel = safeCatalog.get(entry.travelId());
@@ -136,9 +152,9 @@ public class RecommendationScoringService {
             addWeights(transportWeights, travel.transportTypes(), signal);
         }
 
-        BigDecimal averagePrice = priceCount == 0
-                ? null
-                : BigDecimal.valueOf(priceSum / priceCount).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal averagePrice = totalWeight > 0
+                ? BigDecimal.valueOf(priceSum / totalWeight).setScale(2, RoundingMode.HALF_UP)
+                : null;
         long averageDuration = durationCount == 0
                 ? 0
                 : Math.max(1, Math.round((double) durationSum / durationCount));
@@ -189,7 +205,13 @@ public class RecommendationScoringService {
         double score = 0.0;
         List<String> reasons = new ArrayList<>();
 
-        if (profile != null && profile.hasHistory()) {
+        boolean hasPreferences = profile != null &&
+                (profile.cityWeights() != null && !profile.cityWeights().isEmpty()
+                        || profile.countryWeights() != null && !profile.countryWeights().isEmpty()
+                        || profile.activityWeights() != null && !profile.activityWeights().isEmpty()
+                        || profile.transportWeights() != null && !profile.transportWeights().isEmpty());
+
+        if (profile != null && hasPreferences) {
             double cityScore = matchScore(travel.cities(), profile.cityWeights()) * CITY_WEIGHT;
             double countryScore = matchScore(travel.countries(), profile.countryWeights())
                     * COUNTRY_WEIGHT;
@@ -210,10 +232,25 @@ public class RecommendationScoringService {
             }
             List<String> matchedActivities = matched(travel.activities(), profile.activityWeights());
             if (!matchedActivities.isEmpty()) {
-                reasons.add("Includes activities you enjoyed: " + String.join(", ", matchedActivities));
+                boolean anyPositive = matchedActivities.stream()
+                        .anyMatch(a -> profile.activityWeights().getOrDefault(a, 0.0) > 0);
+                if (anyPositive) {
+                    reasons.add("Includes activities you enjoyed: "
+                            + String.join(", ", matchedActivities));
+                } else {
+                    reasons.add("Includes activities you have rated poorly: "
+                            + String.join(", ", matchedActivities));
+                }
             }
-            if (!matched(travel.transportTypes(), profile.transportWeights()).isEmpty()) {
-                reasons.add("Uses familiar transport types");
+            List<String> matchedTransports = matched(travel.transportTypes(), profile.transportWeights());
+            if (!matchedTransports.isEmpty()) {
+                boolean anyPositive = matchedTransports.stream()
+                        .anyMatch(t -> profile.transportWeights().getOrDefault(t, 0.0) > 0);
+                if (anyPositive) {
+                    reasons.add("Uses familiar transport types");
+                } else {
+                    reasons.add("Uses transport types you have avoided");
+                }
             }
 
             double priceScore = similarity(

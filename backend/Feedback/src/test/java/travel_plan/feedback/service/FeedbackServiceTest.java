@@ -27,6 +27,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import travel_plan.feedback.client.TravelServiceClient;
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
 import travel_plan.feedback.client.dto.TravelSnapshot;
@@ -43,6 +44,8 @@ class FeedbackServiceTest {
 
     @Mock private FeedbackRepository feedbackRepository;
     @Mock private TravelServiceClient travelServiceClient;
+    @Mock private FeedbackEventOutboxService feedbackEventOutboxService;
+    @Mock private ObjectMapper objectMapper;
 
     @Spy private Clock clock = Clock.fixed(Instant.parse("2025-06-15T12:00:00Z"), ZoneOffset.UTC);
     @InjectMocks private FeedbackService service;

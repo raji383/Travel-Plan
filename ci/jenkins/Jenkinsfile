@@ -1,5 +1,5 @@
-def backendServices = ['eureka', 'users', 'Travel', 'Payment', 'Feedback', 'search-service', 'api-gateway']
-def deployServices = ['eureka', 'users', 'travel', 'payment', 'feedback', 'search-service', 'api-gateway', 'frontend']
+def backendServices = ['eureka', 'users', 'Travel', 'Payment', 'Feedback', 'recommendation', 'search-service', 'api-gateway']
+def deployServices = ['eureka', 'users', 'travel', 'payment', 'feedback', 'recommendation', 'search-service', 'api-gateway', 'frontend']
 def releaseDir = '/var/jenkins_home/travel-plan-releases'
 
 def sonarServer = 'SonarQube'
@@ -148,6 +148,7 @@ pipeline {
                             [name: 'travel-plan-travel', context: 'backend/Travel'],
                             [name: 'travel-plan-payment', context: 'backend/Payment'],
                             [name: 'travel-plan-feedback', context: 'backend/Feedback'],
+                            [name: 'travel-plan-recommendation', context: 'backend/recommendation'],
                             [name: 'travel-plan-search-service', context: 'backend/search-service'],
                             [name: 'travel-plan-api-gateway', context: 'backend/api-gateway'],
                             [name: 'travel-plan-frontend', context: 'frontend']

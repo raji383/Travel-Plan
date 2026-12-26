@@ -1,6 +1,7 @@
 package travel_plan.recommendation.repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Repository;
 import lombok.RequiredArgsConstructor;
 import travel_plan.recommendation.dto.TravelAttributes;
 import travel_plan.recommendation.dto.events.TravelUpsertedEvent;
+import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 
 @Repository
 @RequiredArgsConstructor
@@ -68,6 +70,53 @@ public class TravelGraphRepository {
     private static final String DELETE_TRAVEL = """
             MATCH (t:Travel {id: $id})
             DETACH DELETE t
+            """;
+
+    private static final String SUBSCRIBE_TRAVELER = """
+            MERGE (tr:Traveler {id: $travelerId})
+            WITH tr
+            MATCH (t:Travel {id: $travelId})
+            MERGE (tr)-[r:SUBSCRIBED_TO]->(t)
+            SET r.subscribedAt = $subscribedAt
+            """;
+
+    private static final String UNSUBSCRIBE_TRAVELER = """
+            MATCH (tr:Traveler {id: $travelerId})-[r:SUBSCRIBED_TO]->(t:Travel {id: $travelId})
+            DELETE r
+            """;
+
+    private static final String PARTICIPATE_TRAVELER = """
+            MERGE (tr:Traveler {id: $travelerId})
+            WITH tr
+            MATCH (t:Travel {id: $travelId})
+            MERGE (tr)-[r:PARTICIPATED_IN]->(t)
+            SET r.participatedAt = $participatedAt
+            """;
+
+    private static final String UNPARTICIPATE_TRAVELER = """
+            MATCH (tr:Traveler {id: $travelerId})-[r:PARTICIPATED_IN]->(t:Travel {id: $travelId})
+            DELETE r
+            """;
+
+    private static final String RATE_TRAVEL = """
+            MERGE (tr:Traveler {id: $travelerId})
+            WITH tr
+            MATCH (t:Travel {id: $travelId})
+            MERGE (tr)-[r:RATED]->(t)
+            SET r.rating = $rating,
+                r.ratedAt = $ratedAt
+            """;
+
+    private static final String UNRATE_TRAVEL = """
+            MATCH (tr:Traveler {id: $travelerId})-[r:RATED]->(t:Travel {id: $travelId})
+            DELETE r
+            """;
+
+    private static final String POPULAR_DESTINATIONS = """
+            MATCH (:Travel)-[:VISITS]->(c:City)
+            RETURN c.name AS name, count(*) AS total
+            ORDER BY total DESC
+            LIMIT 5
             """;
 
     private static final String CANDIDATE_RETURN = """
@@ -185,6 +234,69 @@ public class TravelGraphRepository {
         try (var session = driver.session()) {
             session.run(DELETE_TRAVEL, Map.of("id", travelId.toString())).consume();
         }
+    }
+
+    public void subscribeTraveler(String travelerId, UUID travelId, Instant subscribedAt) {
+        try (var session = driver.session()) {
+            session.run(SUBSCRIBE_TRAVELER, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString(),
+                    "subscribedAt", subscribedAt.toString())).consume();
+        }
+    }
+
+    public void unsubscribeTraveler(String travelerId, UUID travelId) {
+        try (var session = driver.session()) {
+            session.run(UNSUBSCRIBE_TRAVELER, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString())).consume();
+        }
+    }
+
+    public void participateTraveler(String travelerId, UUID travelId, Instant participatedAt) {
+        try (var session = driver.session()) {
+            session.run(PARTICIPATE_TRAVELER, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString(),
+                    "participatedAt", participatedAt.toString())).consume();
+        }
+    }
+
+    public void unparticipateTraveler(String travelerId, UUID travelId) {
+        try (var session = driver.session()) {
+            session.run(UNPARTICIPATE_TRAVELER, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString())).consume();
+        }
+    }
+
+    public void rateTravel(String travelerId, UUID travelId, int rating, Instant ratedAt) {
+        try (var session = driver.session()) {
+            session.run(RATE_TRAVEL, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString(),
+                    "rating", rating,
+                    "ratedAt", ratedAt.toString())).consume();
+        }
+    }
+
+    public void unrateTravel(String travelerId, UUID travelId) {
+        try (var session = driver.session()) {
+            session.run(UNRATE_TRAVEL, Map.of(
+                    "travelerId", travelerId,
+                    "travelId", travelId.toString())).consume();
+        }
+    }
+
+    public List<PopularDestinationResponse> findPopularDestinations() {
+        try (var session = driver.session()) {
+            return session.run(POPULAR_DESTINATIONS)
+                    .list(TravelGraphRepository::toPopularDestination);
+        }
+    }
+
+    private static PopularDestinationResponse toPopularDestination(Record record) {
+        return new PopularDestinationResponse(record.get("name").asString(), record.get("total").asLong());
     }
 
     public List<TravelAttributes> findCandidates(LocalDate today, int limit) {
