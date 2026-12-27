@@ -34,6 +34,8 @@ Rebuild the Jenkins image after changing `ci/jenkins/Dockerfile` or CI
 dependencies. `deploy-ansible.sh` also checks the standard Ansible locations
 (`/opt/ansible/bin` and `${HOME}/.local/bin`) and bootstraps Ansible with
 `scripts/install-ansible.sh` if it is unavailable in an existing container.
+When `ensurepip` is missing from the host Python, the installer creates the
+virtual environment without pip and bootstraps pip with `get-pip.py`.
 
 Jenkins workspaces use a Docker-managed volume, so no host workspace path or
 manual workspace chmod is needed. Git trusts repositories under the workspace
