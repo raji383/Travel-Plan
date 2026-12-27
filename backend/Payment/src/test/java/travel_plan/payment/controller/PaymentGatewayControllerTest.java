@@ -61,7 +61,7 @@ class PaymentGatewayControllerTest {
         mockMvc.perform(post("/api/payment-gateway")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"provider":"CARD","displayName":"Stripe","environment":"SANDBOX","enabled":true}
+                        {"provider":"CARD","displayName":"Card Gateway","environment":"SANDBOX","enabled":true}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(GATEWAY_ID.toString()))
@@ -69,7 +69,7 @@ class PaymentGatewayControllerTest {
 
         mockMvc.perform(get("/api/payment-gateway"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].displayName").value("Stripe"));
+                .andExpect(jsonPath("$[0].displayName").value("Card Gateway"));
 
         mockMvc.perform(get("/api/payment-gateway/{id}", GATEWAY_ID))
                 .andExpect(status().isOk())
@@ -78,7 +78,7 @@ class PaymentGatewayControllerTest {
         mockMvc.perform(put("/api/payment-gateway/{id}", GATEWAY_ID)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"provider":"CARD","displayName":"Stripe","environment":"SANDBOX","enabled":true}
+                        {"provider":"CARD","displayName":"Card Gateway","environment":"SANDBOX","enabled":true}
                         """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(true));
@@ -106,6 +106,16 @@ class PaymentGatewayControllerTest {
     }
 
     @Test
+    void rejectsStripeBecauseThereIsNoStripeProvider() throws Exception {
+        mockMvc.perform(post("/api/payment-gateway")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"provider":"STRIPE","displayName":"Stripe","environment":"SANDBOX","enabled":true}
+                        """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void returnsApiErrorsFromTheService() throws Exception {
         when(service.getById(GATEWAY_ID))
                 .thenThrow(ApiException.notFound("Payment gateway not found"));
@@ -122,7 +132,7 @@ class PaymentGatewayControllerTest {
         return new PaymentGatewayResponse(
                 GATEWAY_ID,
                 PaymentProvider.CARD,
-                "Stripe",
+                "Card Gateway",
                 PaymentEnvironment.SANDBOX,
                 true,
                 timestamp,

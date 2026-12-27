@@ -39,6 +39,7 @@ public class SubscriptionService {
     private final TravelRepository travelRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final TravelEventOutboxService travelEventOutboxService;
+    private final SubscriptionPaymentReleaseOutboxService paymentReleaseOutboxService;
     private final Clock clock;
 
     @Transactional
@@ -124,6 +125,8 @@ public class SubscriptionService {
         boolean enforceCutoff = owner && !manager && !admin;
         Instant now = clock.instant();
         s.cancel(userId, LocalDate.now(clock), now, enforceCutoff);
+        paymentReleaseOutboxService.enqueue(s.getId(),
+                wasConfirmed ? "SUBSCRIPTION_CANCELLED" : "UNPAID_CANCELLED", now);
 
         travelEventOutboxService.enqueueSubscriptionEvent(
                 s.getId(),
@@ -225,6 +228,8 @@ public class SubscriptionService {
         for (Subscription subscription : active) {
             boolean wasConfirmed = subscription.getStatus() == SubscriptionStatus.CONFIRMED;
             subscription.cancel(cancelledBy, today, now, false);
+            paymentReleaseOutboxService.enqueue(subscription.getId(),
+                    wasConfirmed ? "SUBSCRIPTION_CANCELLED" : "UNPAID_CANCELLED", now);
             travelEventOutboxService.enqueueSubscriptionEvent(
                     subscription.getId(),
                     OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,
@@ -239,6 +244,7 @@ public class SubscriptionService {
     }
 
     private void enqueueExpired(Subscription subscription, Instant occurredAt) {
+        paymentReleaseOutboxService.enqueue(subscription.getId(), "UNPAID_CANCELLED", occurredAt);
         travelEventOutboxService.enqueueSubscriptionEvent(
                 subscription.getId(),
                 OutboxEvent.EVENT_TYPE_SUBSCRIPTION_EXPIRED,

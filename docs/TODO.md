@@ -15,7 +15,7 @@ Reviewed branch: `rtoken` (26 Dec 2026). This comes from reading the code. Nothi
 
 ## P1: functional bugs
 
-- [ ] **Cancellations are never refunded (fix first).** `SubscriptionPaymentReleaseOutboxListener` waits for a Spring event that nothing publishes. Commit `0c6d889` removed `publishEvent`. Payment is never told, so the traveler is not refunded and the manager earning stays `PENDING` (it will be paid out). Call the release outbox `enqueue` (or `publishEvent`) in `cancel`, `cancelAllForTravel` and `expirePending`, inside the same transaction.
+- [x] **Cancellations are never refunded (fix first).** `cancel`, `cancelAllForTravel` and pending-expiration paths enqueue payment releases in their existing transactions, so Payment can cancel unpaid payments or refund captured ones.
 - [ ] **Archiving always fails.** The scheduler has no request, so no `Authorization` header is sent to `search-service`. The call is rejected and the whole transaction rolls back. Use an internal token for indexing.
 - [ ] **Feedback will break once archiving works.** `checkTravelAccess` returns 403 to travelers for any non-`PUBLISHED` travel, and feedback needs that travel after it ends. Let subscribers read their archived travels.
 - [ ] **Search filters are very likely broken on a fresh Elasticsearch.** `createIndex = false` and I found no code that creates the mapping. With dynamic mapping, `term` filters on `status` and `transportTypes` won't match. Check `curl localhost:9200/travels/_mapping`, then create the index from the annotations.
@@ -24,11 +24,11 @@ Reviewed branch: `rtoken` (26 Dec 2026). This comes from reading the code. Nothi
 - [ ] **`POST /api/index/reindex` does nothing** (returns 202 only). Implement it.
 - [ ] **Travel writes fail when search is down** (synchronous call inside the transaction). Make indexing asynchronous.
 - [ ] **No PostgreSQL search fallback**, although `docs/development.md` says there is one. `TravelSpecification` is unused.
-- [ ] **Managers can't act as travelers.** They only see their own travels and get 403 on others. The subject requires all traveler features.
-- [ ] **Cancel skips the status rules.** `cancelTravel` can cancel a `DRAFT` or `ARCHIVED` travel. Use `canMoveTo`.
+- [x] **Managers can't act as travelers.** Managers can browse published travels and view other published travel details; private statuses remain limited to their own travels.
+- [x] **Cancel skips the status rules.** `cancelTravel` now checks `canMoveTo(CANCELLED)` and only cancels published travels.
 - [ ] **Production uses live PayPal** (`PAYMENTS_ENVIRONMENT: PRODUCTION`, live URLs in `compose.prod.yaml`). Switch to sandbox for the audit.
 - [ ] **Deleting a user leaves their data** in other services. A deleted manager's travels stay published and payable. Publish a `USER_DELETED` event.
-- [ ] **`STRIPE` can be enabled in the admin UI but has no processor.** Remove it or implement it.
+- [x] **`STRIPE` can be enabled in the admin UI but has no processor.** The admin UI and backend accept only `CARD` and `PAYPAL`, and unsupported `STRIPE` requests are rejected.
 
 ## P2: missing features
 

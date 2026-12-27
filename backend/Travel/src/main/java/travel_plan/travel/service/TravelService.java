@@ -92,20 +92,20 @@ public class TravelService {
         String currentUserId = getCurrentUserId();
         String currentRole = getCurrentRole();
 
-        // TRAVEL_MANAGER sees only their own travels
-        if ("TRAVEL_MANAGER".equals(currentRole)) {
-            List<Travel> owned = travelRepository.findByCreatedBy(currentUserId);
-            if (owned.isEmpty()) {
+        // Managers can browse published travels like travelers and filter their own private travels.
+        if ("TRAVEL_MANAGER".equals(currentRole) && status != null && status != TravelStatus.PUBLISHED) {
+            List<UUID> ownedIds = travelRepository.findByCreatedBy(currentUserId).stream()
+                    .map(Travel::getId)
+                    .toList();
+            if (ownedIds.isEmpty()) {
                 return new PageResponse<>(List.of(), page, size, 0, 0);
             }
-            List<UUID> ownedIds = owned.stream().map(Travel::getId).toList();
-            return searchServiceClient.searchTravelsByIds(
-                    ownedIds, q, status, startDate, endDate, transportType,
-                    minPrice, maxPrice, sort, page, size);
+            return searchServiceClient.searchTravelsByIds(ownedIds, q, status, startDate, endDate,
+                    transportType, minPrice, maxPrice, sort, page, size);
         }
 
-        // TRAVELER sees only published travels
-        if ("TRAVELER".equals(currentRole)) {
+        // Travelers and managers without a private-status filter see only published travels.
+        if ("TRAVELER".equals(currentRole) || ("TRAVEL_MANAGER".equals(currentRole) && status == null)) {
             status = TravelStatus.PUBLISHED;
         }
 
@@ -226,6 +226,11 @@ public class TravelService {
         checkTravelModification(travel);
         if (travel.getStatus() == TravelStatus.CANCELLED) {
             throw ApiException.badRequest("Travel is already cancelled");
+        }
+        if (travel.getStatus() != TravelStatus.PUBLISHED
+                || !travel.getStatus().canMoveTo(TravelStatus.CANCELLED)) {
+            throw ApiException.badRequest(
+                    "Cannot move from " + travel.getStatus() + " to " + TravelStatus.CANCELLED);
         }
         travel.setStatus(TravelStatus.CANCELLED);
         travel.setUpdatedBy(adminId);
@@ -357,12 +362,11 @@ public class TravelService {
             return;
         }
         if ("TRAVEL_MANAGER".equals(role)) {
-            if (!userId.equals(travel.getCreatedBy())) {
-                throw ApiException.forbidden("You can only access your own travels");
+            if (userId.equals(travel.getCreatedBy())) {
+                return;
             }
-            return;
         }
-        // TRAVELER: only published travels are accessible
+        // Travelers and managers can access published travels; managers also retain access to their own.
         if (travel.getStatus() != TravelStatus.PUBLISHED) {
             throw ApiException.forbidden("Travel is not publicly available");
         }

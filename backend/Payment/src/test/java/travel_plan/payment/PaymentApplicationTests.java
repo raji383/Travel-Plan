@@ -33,7 +33,7 @@ class PaymentApplicationTests {
 	void persistsAndUpdatesGatewayTimestamps() {
 		PaymentGateway gateway = new PaymentGateway();
 		gateway.setProvider(PaymentProvider.CARD);
-		gateway.setDisplayName("Stripe");
+		gateway.setDisplayName("PayPal Gateway");
 		gateway.setEnvironment(PaymentEnvironment.SANDBOX);
 
 		PaymentGateway saved = repository.saveAndFlush(gateway);
@@ -44,7 +44,7 @@ class PaymentApplicationTests {
 		assertThat(createdAt).isNotNull();
 		assertThat(firstUpdatedAt).isEqualTo(createdAt);
 
-		saved.setDisplayName("Stripe test");
+		saved.setDisplayName("PayPal Gateway test");
 		PaymentGateway updated = repository.saveAndFlush(saved);
 
 		assertThat(updated.getUpdatedAt()).isAfterOrEqualTo(firstUpdatedAt);

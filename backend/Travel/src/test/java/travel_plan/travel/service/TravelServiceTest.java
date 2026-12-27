@@ -293,6 +293,7 @@ class TravelServiceTest {
     void cancelTravelUpdatesStatusAndIndexesTravel() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Trip");
+        travel.setStatus(TravelStatus.PUBLISHED);
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(travel));
         when(travelIndexDocumentMapper.toDocument(any(Travel.class)))
                 .thenReturn(new TravelIndexDocument());
@@ -306,6 +307,21 @@ class TravelServiceTest {
         verify(searchIndexingClient).indexTravel(any(UUID.class), any(TravelIndexDocument.class));
 
         assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
+    }
+
+    @Test
+    void cancelTravelRejectsDraftAndArchivedTravels() {
+        UUID travelId = UUID.randomUUID();
+        Travel draft = travel(travelId, "Draft");
+        Travel archived = travel(travelId, "Archived");
+        archived.setStatus(TravelStatus.ARCHIVED);
+        when(travelRepository.findById(travelId)).thenReturn(Optional.of(draft), Optional.of(archived));
+
+        assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
+        assertBadRequest(() -> travelService.cancelTravel(travelId.toString(), "admin"));
+
+        verify(travelRepository, never()).save(any(Travel.class));
+        verifyNoInteractions(subscriptionService, searchIndexingClient);
     }
 
         @Test
@@ -466,39 +482,42 @@ class TravelServiceTest {
     }
 
     @Test
-    void getTravelsForManagerUsesOnlyOwnedTravelIds() {
+    void getTravelsForManagerCanBrowsePublishedTravels() {
         authenticate("manager-1", "TRAVEL_MANAGER");
-        UUID firstId = UUID.randomUUID();
-        UUID secondId = UUID.randomUUID();
-        Travel first = travel(firstId, "First");
-        Travel second = travel(secondId, "Second");
         var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 2);
-        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(first, second));
-        when(searchServiceClient.searchTravelsByIds(
-                eq(List.of(firstId, secondId)), eq("q"), eq(TravelStatus.DRAFT),
+        when(searchServiceClient.searchTravels(
+                eq("q"), eq(TravelStatus.PUBLISHED),
                 eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
                 .thenReturn(page);
 
-        assertThat(travelService.getTravels("q", TravelStatus.DRAFT, null, null, null, 0, 10))
+        assertThat(travelService.getTravels("q", null, null, null, null, 0, 10))
                 .isSameAs(page);
-        verify(searchServiceClient).searchTravelsByIds(
-                List.of(firstId, secondId), "q", TravelStatus.DRAFT,
-                null, null, null, null, null, "date", 0, 10);
+        verify(searchServiceClient).searchTravels(
+                "q", TravelStatus.PUBLISHED, null, null, null, null, null, "date", 0, 10);
+        verifyNoInteractions(travelRepository);
     }
 
     @Test
-    void getTravelsForManagerReturnsEmptyPageWhenNoOwnedTravels() {
+    void getTravelsForManagerCanFilterOnlyTheirOwnPrivateTravels() {
         authenticate("manager-1", "TRAVEL_MANAGER");
-        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of());
+        UUID ownedId = UUID.randomUUID();
+        Travel owned = travel(ownedId, "Own draft");
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(owned));
+        var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        when(searchServiceClient.searchTravelsByIds(
+                eq(List.of(ownedId)), eq(null), eq(TravelStatus.DRAFT),
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(page);
 
-        var result = travelService.getTravels(null, null, null, null, null, 1, 20);
+        var result = travelService.getTravels(null, TravelStatus.DRAFT, null, null, null, 0, 10);
 
         assertThat(result.content()).isEmpty();
-        assertThat(result.page()).isEqualTo(1);
-        assertThat(result.size()).isEqualTo(20);
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(10);
         assertThat(result.totalElements()).isZero();
         assertThat(result.totalPages()).isZero();
-        verifyNoInteractions(searchServiceClient);
+        verify(searchServiceClient).searchTravelsByIds(List.of(ownedId), null, TravelStatus.DRAFT,
+                null, null, null, null, null, "date", 0, 10);
     }
 
     @Test
@@ -581,7 +600,7 @@ class TravelServiceTest {
     }
 
     @Test
-    void getByIdEnforcesManagerOwnershipAndTravelerPublishedVisibility() {
+    void getByIdAllowsManagersToActAsTravelersButKeepsPrivateTravelsOwned() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Travel");
         travel.setCreatedBy("manager-1");
@@ -593,12 +612,17 @@ class TravelServiceTest {
         assertThat(travelService.getById(travelId)).isNotNull();
 
         authenticate("manager-2", "TRAVEL_MANAGER");
-        assertForbidden(() -> travelService.getById(travelId));
+        assertThat(travelService.getById(travelId)).isNotNull();
 
         authenticate("traveler-1", "TRAVELER");
         assertThat(travelService.getById(travelId)).isNotNull();
 
         travel.setStatus(TravelStatus.DRAFT);
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        assertThat(travelService.getById(travelId)).isNotNull();
+        authenticate("manager-2", "TRAVEL_MANAGER");
+        assertForbidden(() -> travelService.getById(travelId));
+        authenticate("traveler-1", "TRAVELER");
         assertForbidden(() -> travelService.getById(travelId));
     }
 
@@ -607,6 +631,7 @@ class TravelServiceTest {
         UUID travelId = UUID.randomUUID();
         Travel own = travel(travelId, "Own");
         own.setCreatedBy("manager-1");
+        own.setStatus(TravelStatus.PUBLISHED);
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(own));
         when(travelIndexDocumentMapper.toDocument(own)).thenReturn(new TravelIndexDocument());
 
