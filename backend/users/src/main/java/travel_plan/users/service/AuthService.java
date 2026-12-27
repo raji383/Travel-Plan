@@ -24,14 +24,17 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuthStateService authStateService;
 
     public AuthService(
             PasswordEncoder passwordEncoder,
             UserRepository userRepository,
-            JwtService jwtService) {
+            JwtService jwtService,
+            AuthStateService authStateService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.authStateService = authStateService;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -63,7 +66,7 @@ public class AuthService {
         return UserResponse.from(user);
     }
 
-    public LoginResponse login(LoginRequest request) {
+    public AuthTokens login(LoginRequest request) {
         String email = normalizeEmail(request.getUsername());
 
         User user = userRepository.findByEmail(email).orElse(null);
@@ -73,8 +76,47 @@ public class AuthService {
             throw ApiException.unauthorized(INVALID_CREDENTIALS);
         }
 
-        return new LoginResponse(jwtService.generateToken(user));
+        String rawRefreshToken = authStateService.createSession(
+                user.getId(), user.getRole().name(), user.getTokenVersion());
+        return new AuthTokens(new LoginResponse(jwtService.generateToken(user)), rawRefreshToken);
     }
+
+    public AuthTokens refresh(String rawToken) {
+        AuthStateService.RotatedToken rotated = authStateService.rotate(rawToken);
+        User user = userRepository.findById(rotated.userId())
+                .orElseThrow(() -> {
+                    authStateService.revokeAllSessions(rotated.userId());
+                    return ApiException.unauthorized("User not found");
+                });
+        if (!user.isEnabled()) {
+            authStateService.revokeAllSessions(user.getId());
+            throw ApiException.unauthorized("Account is disabled");
+        }
+
+        authStateService.syncActiveUser(user.getId(), user.getRole().name(), user.getTokenVersion());
+        return new AuthTokens(new LoginResponse(jwtService.generateToken(user)), rotated.rawRefreshToken());
+    }
+
+    public void logout(String rawToken) {
+        authStateService.revokeByRawToken(rawToken);
+    }
+
+    public void logoutAll(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+
+        UUID id = user.getId();
+        String role = user.getRole().name();
+        int version = user.getTokenVersion();
+        authStateService.afterCommit(() -> {
+            authStateService.revokeAllSessions(id);
+            authStateService.syncActiveUser(id, role, version);
+        });
+    }
+
+    public record AuthTokens(LoginResponse loginResponse, String rawRefreshToken) {}
 
     public UserResponse getCurrentUser(UUID userId) {
         User user = userRepository.findById(userId)

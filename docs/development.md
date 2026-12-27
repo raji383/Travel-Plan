@@ -71,10 +71,11 @@ docker compose -f compose.prod.yaml up -d
 
 ## Backend services
 
-The Travel service uses PostgreSQL, Neo4j, and Elasticsearch. Start the
-development Compose stack first when running it locally, or configure
-`SPRING_DATASOURCE_*`, `SPRING_NEO4J_*`, and `SPRING_ELASTICSEARCH_URIS` for
-your local services. Elasticsearch is available inside Compose at
+The Travel service uses PostgreSQL and Elasticsearch; Recommendation owns
+Neo4j. Start the development Compose stack first when running locally, or
+configure `SPRING_DATASOURCE_*` and `SPRING_ELASTICSEARCH_URIS` for Travel and
+`NEO4J_URI`, `NEO4J_USERNAME`, and `NEO4J_PASSWORD` for Recommendation.
+Elasticsearch is available inside Compose at
 `http://elasticsearch:9200`; the dev stack also publishes port 9200 on
 localhost. Check its health with:
 

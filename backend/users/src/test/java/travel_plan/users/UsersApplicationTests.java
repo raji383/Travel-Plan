@@ -7,10 +7,12 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
 import travel_plan.users.repository.UserRepository;
+import travel_plan.users.service.AuthStateService;
 import travel_plan.users.service.UsersService;
 
 @SpringBootTest
@@ -21,6 +23,9 @@ class UsersApplicationTests {
 
 	@Autowired
 	private UsersService usersService;
+
+	@MockitoBean
+	private AuthStateService authStateService;
 
 	@Test
 	void contextLoads() {

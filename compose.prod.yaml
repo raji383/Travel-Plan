@@ -141,6 +141,12 @@ services:
       REGISTRY_PORT: 8761
     ports:
       - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -155,6 +161,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
@@ -162,9 +170,18 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8081}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
+    
 
   travel:
     image: travel-plan-travel:prod
@@ -192,13 +209,19 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
       elasticsearch:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${TRAVEL_SERVER_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -212,9 +235,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     depends_on:
       eureka:
-        condition: service_started
+        condition: service_healthy
       elasticsearch:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SEARCH_SERVER_PORT:-8085}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -237,11 +266,18 @@ services:
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
       PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
       PAYPAL_CHECKOUT_URL: https://www.paypal.com/checkoutnow
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL to the public HTTPS origin in .env}
     depends_on:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8083}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -265,11 +301,17 @@ services:
       postgres:
         condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8084}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -299,7 +341,7 @@ services:
       RECOMMENDATION_KAFKA_RETRY_INTERVAL_MS: 1000
     depends_on:
       eureka:
-        condition: service_started
+        condition: service_healthy
       kafka:
         condition: service_healthy
       kafka-init:
@@ -324,21 +366,34 @@ services:
       CORS_ALLOWED_ORIGINS: "https://localhost:${FRONTEND_HTTPS_PORT:-8443},https://127.0.0.1:${FRONTEND_HTTPS_PORT:-8443}"
       EUREKA_URL: http://eureka:8761/eureka
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       API_GATEWAY_SSL_PASS: ${API_GATEWAY_SSL_PASS:?Set API_GATEWAY_SSL_PASS in .env}
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     depends_on:
+      redis:
+        condition: service_healthy
       eureka:
-        condition: service_started
+        condition: service_healthy
       users:
-        condition: service_started
+        condition: service_healthy
       travel:
-        condition: service_started
+        condition: service_healthy
+      search-service:
+        condition: service_healthy
       payment:
-        condition: service_started
+        condition: service_healthy
       feedback:
-        condition: service_started
+        condition: service_healthy
       recommendation:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost:$${API_GATEWAY_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
     networks:
       - travel-network
 
@@ -351,7 +406,13 @@ services:
       - ./frontend/certs:/etc/nginx/certs:ro
     depends_on:
       api-gateway:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     networks:
       - travel-network
 
@@ -396,6 +457,35 @@ services:
     networks:
       - travel-network
 
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    mem_limit: 512m
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - travel-network
+
   grafana:
     image: grafana/grafana:11.0.0
     restart: unless-stopped
@@ -426,6 +516,7 @@ volumes:
   alloy_data:
   prometheus_data:
   grafana_data:
+  redis_data:
 
 networks:
   travel-network:

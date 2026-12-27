@@ -141,15 +141,14 @@ PostgreSQL initializes three application databases and owners using
 ### Neo4j
 
 Neo4j runs in development and production Compose stacks and has persisted
-volumes. The Travel service owns the graph
-integration: it mirrors travel IDs and titles as `Travel` nodes, destination
-names as `City` nodes, and their ordered itinerary as `VISITS` relationships.
-Travel creation and updates, destination changes, and travel deletion update
-the graph. `GET /api/travels/destinations/popular` reads the five most visited
-cities from Neo4j.
+volumes. The Recommendation service owns the graph integration, consuming
+travel, subscription, and feedback events and maintaining its graph. Popular
+destinations are served directly by
+`GET /api/recommendations/destinations/popular`. Travel publishes events
+through its outbox and does not connect directly to Neo4j.
 
-PostgreSQL remains the Travel service's primary relational store; Neo4j
-supports the graph query and is not a replacement for `travel_db`.
+PostgreSQL remains the Travel service's primary relational store; Neo4j is
+owned by Recommendation and is not a replacement for `travel_db`.
 
 ### Elasticsearch
 
@@ -203,8 +202,8 @@ sequenceDiagram
 6. The gateway validates the JWT, applies route authorization, and forwards
    the request to a discovered service.
 7. The downstream service processes the request against its own PostgreSQL
-   database; the Travel service also uses Neo4j for graph-backed destination
-   queries.
+    database; Recommendation uses Neo4j for graph-backed recommendations and
+    popular destinations.
 
 ## Network boundaries
 

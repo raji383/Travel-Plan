@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.AbstractMap;
 import java.util.Base64;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -15,19 +18,112 @@ import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.redis.core.ReactiveHashOperations;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.SignatureException;
+import org.mockito.Mockito;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 class FilterTest {
 
 	private static final String SECRET = Base64.getEncoder()
 			.encodeToString("unit-test-secret-key-unit-test-32".getBytes(StandardCharsets.UTF_8));
+
+	@SuppressWarnings("unchecked")
+	private ReactiveStringRedisTemplate redisWithState(Map<String, String> state) {
+		ReactiveStringRedisTemplate redis = Mockito.mock(ReactiveStringRedisTemplate.class);
+		ReactiveHashOperations<String, Object, Object> hashes = Mockito.mock(ReactiveHashOperations.class);
+		Mockito.when(redis.opsForHash()).thenReturn(hashes);
+		Mockito.when(hashes.entries("auth:user:user-123"))
+				.thenReturn(Flux.fromIterable(state.entrySet()).map(entry ->
+						new AbstractMap.SimpleEntry<Object, Object>(entry.getKey(), entry.getValue())));
+		Mockito.when(hashes.putAll(Mockito.anyString(), Mockito.<Map<Object, Object>>any()))
+				.thenReturn(Mono.just(true));
+		Mockito.when(redis.expire(Mockito.anyString(), Mockito.any(Duration.class))).thenReturn(Mono.just(true));
+		return redis;
+	}
+
+	private Filter statefulFilter(Claims claims, ReactiveStringRedisTemplate redis, WebClient.Builder client) {
+		return new Filter(new StubJwtUtil(claims), new AuthorizationPolicy(), new RolePrivilegeMapper(),
+				redis, client, "internal-token", "gateway-secret");
+	}
+
+	private Claims versionedClaims(Object version) {
+		return Jwts.claims().subject("user-123").add("ver", version).build();
+	}
+
+	@Test
+	void validatesCachedAuthStateAndForwardsTheRedisRole() {
+		var redis = redisWithState(Map.of("status", "ACTIVE", "ver", "0", "role", "TRAVEL_MANAGER"));
+		var exchange = exchange("/api/travels", HttpMethod.GET, "Bearer valid");
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+
+		statefulFilter(versionedClaims(0), redis, null).filter(exchange, request -> {
+			forwarded.set(request);
+			return Mono.empty();
+		}).block();
+
+		assertEquals("TRAVEL_MANAGER", forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
+		assertEquals("gateway-secret", forwarded.get().getRequest().getHeaders().getFirst(Filter.GATEWAY_SECRET_HEADER));
+	}
+
+	@Test
+	void rejectsMissingVersionInactiveStateAndVersionMismatch() {
+		var missingVersion = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
+		statefulFilter(Jwts.claims().subject("user-123").build(), redisWithState(Map.of("status", "ACTIVE")), null)
+				.filter(missingVersion, chain -> Mono.empty()).block();
+		assertUnauthorized(missingVersion);
+
+		for (Map<String, String> state : new Map[] {
+				Map.of("status", "DELETED", "ver", "0", "role", "TRAVELER"),
+				Map.of("status", "ACTIVE", "ver", "2", "role", "TRAVELER") }) {
+			var rejected = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
+			statefulFilter(versionedClaims(0), redisWithState(state), null)
+					.filter(rejected, chain -> Mono.empty()).block();
+			assertUnauthorized(rejected);
+		}
+	}
+
+	@Test
+	void fallsBackToUsersServiceAndCachesActiveState() {
+		var redis = redisWithState(Map.of());
+		WebClient.Builder client = WebClient.builder().exchangeFunction(request -> Mono.just(
+				ClientResponse.create(HttpStatus.OK).header("Content-Type", "application/json")
+						.body("{\"tokenVersion\":0,\"role\":\"TRAVELER\",\"status\":\"ACTIVE\"}").build()));
+		var exchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
+		AtomicBoolean called = new AtomicBoolean();
+
+		statefulFilter(versionedClaims(0), redis, client).filter(exchange, chain -> {
+			called.set(true);
+			return Mono.empty();
+		}).block();
+
+		assertTrue(called.get());
+		Mockito.verify(redis.opsForHash()).putAll("auth:user:user-123",
+				Map.of("ver", "0", "role", "TRAVELER", "status", "ACTIVE"));
+		Mockito.verify(redis).expire("auth:user:user-123", Duration.ofMinutes(15));
+	}
+
+	@Test
+	void mapsUsersServiceLookupFailureToServiceUnavailable() {
+		var redis = redisWithState(Map.of());
+		WebClient.Builder client = WebClient.builder().exchangeFunction(request -> Mono.just(
+				ClientResponse.create(HttpStatus.INTERNAL_SERVER_ERROR).build()));
+		var exchange = exchange("/api/trips", HttpMethod.GET, "Bearer valid");
+
+		statefulFilter(versionedClaims(0), redis, client).filter(exchange, chain -> Mono.empty()).block();
+
+		assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+	}
 
 	@Test
 	void permitsPublicGetAndPostEndpoints() {
@@ -65,7 +161,8 @@ class FilterTest {
 		MockServerWebExchange exchange = MockServerWebExchange.from(
 				MockServerHttpRequest.post("/api/auth/register")
 						.header("X-Authenticated-User-Id", "spoofed-user")
-						.header("X-Authenticated-Role", "ADMIN"));
+						.header("X-Authenticated-Role", "ADMIN")
+						.header(Filter.GATEWAY_SECRET_HEADER, "spoofed-secret"));
 		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
 
 		filter(new StubJwtUtil((Claims) null))
@@ -78,6 +175,36 @@ class FilterTest {
 		assertNull(exchange.getResponse().getStatusCode());
 		assertNull(forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-User-Id"));
 		assertNull(forwarded.get().getRequest().getHeaders().getFirst("X-Authenticated-Role"));
+		assertNull(forwarded.get().getRequest().getHeaders().getFirst(Filter.GATEWAY_SECRET_HEADER));
+	}
+
+	@Test
+	void replacesSpoofedGatewaySecretWithConfiguredSecretForAuthenticatedRequests() {
+		Claims claims = Jwts.claims()
+				.subject("user-123")
+				.add("role", "TRAVELER")
+				.build();
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.get("/api/recommendations")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+						.header(Filter.GATEWAY_SECRET_HEADER, "spoofed-secret"));
+		AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
+		Filter filter = new Filter(
+				new StubJwtUtil(claims),
+				new AuthorizationPolicy(),
+				new RolePrivilegeMapper(),
+				null,
+				null,
+				"",
+				"configured-secret");
+
+		filter.filter(exchange, sanitized -> {
+			forwarded.set(sanitized);
+			return Mono.empty();
+		}).block();
+
+		assertEquals("configured-secret",
+				forwarded.get().getRequest().getHeaders().getFirst(Filter.GATEWAY_SECRET_HEADER));
 	}
 
 	@Test

@@ -17,5 +17,6 @@ eureka:
     enabled: false
 
 app:
+  internal-token: test-internal-token
   jwt:
     secret: test-secret-test-secret-test-secret-123456

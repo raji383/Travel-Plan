@@ -20,7 +20,8 @@ export class AuthService {
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(
       `${this.apiUrl}/login`,
-      credentials
+      credentials,
+      { withCredentials: true }
     ).pipe(
       tap(response => {
 
@@ -39,8 +40,27 @@ export class AuthService {
     return this.http.post<RegisterResponse>(`${this.apiUrl}/register`, request);
   }
 
+  refresh(): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(
+      `${this.apiUrl}/refresh`,
+      {},
+      { withCredentials: true }
+    ).pipe(tap(response => {
+      if (response.token) {
+        localStorage.setItem('jwtToken', response.token);
+      }
+    }));
+  }
+
   logout(): void {
-    localStorage.removeItem('jwtToken');
+    this.http.post(`${this.apiUrl}/logout`, {}, { withCredentials: true })
+      .subscribe({ complete: () => localStorage.removeItem('jwtToken'), error: () => localStorage.removeItem('jwtToken') });
+  }
+
+  logoutAll(): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/logout-all`, {}, { withCredentials: true }).pipe(
+      tap(() => localStorage.removeItem('jwtToken'))
+    );
   }
 
   getToken(): string | null {

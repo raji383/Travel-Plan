@@ -51,6 +51,8 @@ if not values.get("KAFKA_SASL_PASSWORD", "").strip():
     additions.append(("KAFKA_SASL_PASSWORD", derived_secret("travel-plan:kafka-sasl-password")))
 if not values.get("INTERNAL_GATEWAY_SECRET", "").strip():
     additions.append(("INTERNAL_GATEWAY_SECRET", derived_secret("travel-plan:internal-gateway-secret")))
+if not values.get("REDIS_PASSWORD", "").strip():
+    additions.append(("REDIS_PASSWORD", derived_secret("travel-plan:redis-password")))
 
 fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w", encoding="utf-8") as target_file:

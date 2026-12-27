@@ -19,14 +19,18 @@
       <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
       Travels
     </a>
-    <a routerLink="feedback" routerLinkActive="active" role="tab">
+    @if (isAdmin()) { <a routerLink="feedback" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
       Feedback
-    </a>
-    <a routerLink="popular-destinations" routerLinkActive="active" role="tab">
+    </a> }
+    @if (isManager()) { <a routerLink="manager-feedback" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
+      Feedback
+    </a> }
+    @if (isAdmin()) { <a routerLink="popular-destinations" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">location_city</span>
       Popular destinations
-    </a>
+    </a> }
     @if (isAdmin()) { <a routerLink="payment" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">payments</span>
       Payments

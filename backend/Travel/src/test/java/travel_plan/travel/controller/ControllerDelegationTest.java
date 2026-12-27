@@ -33,7 +33,6 @@ import travel_plan.travel.dto.request.UpdateDestinationRequest;
 import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTransportationRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
-import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.model.enums.TransportType;
 import travel_plan.travel.model.enums.TravelStatus;
@@ -82,16 +81,12 @@ class ControllerDelegationTest {
                 travelId, "Trip", null, date(1), date(2), 2, BigDecimal.TEN,
                 BigDecimal.ZERO, BigDecimal.TEN, "MAD", TravelStatus.DRAFT, null, null);
         when(travelService.create(any(CreateTravelRequest.class), eq("admin"))).thenReturn(created);
-        List<PopularDestinationResponse> popularDestinations = List.of(
-                new PopularDestinationResponse("Rabat", 3));
-        when(travelService.getPopularDestinations()).thenReturn(popularDestinations);
         when(travelService.getTravelIdsByManager("manager-1")).thenReturn(List.of(travelId));
 
         assertThat(travelController.getTravels(null, null, null, null, null,
                 null, null, "date", 0, 10).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
         assertThat(travelController.getTravelById(travelId).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(travelController.getPopularDestinations().getBody()).isEqualTo(popularDestinations);
         assertThat(travelController.getManagerTravelIds("manager-1").getBody())
                 .containsExactly(travelId);
         var createResponse = travelController.create(
@@ -111,7 +106,6 @@ class ControllerDelegationTest {
                 new UpdateTravelRequest("Trip", null, date(1), date(2), BigDecimal.TEN), "admin");
         verify(travelService).changeStatus(travelId, "admin", TravelStatus.PUBLISHED);
         verify(travelService).deleteTravel(travelId);
-        verify(travelService).getPopularDestinations();
         verify(travelService).getTravelIdsByManager("manager-1");
     }
 

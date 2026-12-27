@@ -11,7 +11,6 @@ import travel_plan.travel.dto.request.UpdateDiscountRequest;
 import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.DiscountResponse;
 import travel_plan.travel.dto.response.PageResponse;
-import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
@@ -68,11 +67,6 @@ public class TravelController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(travelService.getTravels(q, status, startDate, endDate, transportType, minPrice, maxPrice, sort, page, size));
-    }
-
-    @GetMapping("/destinations/popular")
-    public ResponseEntity<List<PopularDestinationResponse>> getPopularDestinations() {
-        return ResponseEntity.ok(travelService.getPopularDestinations());
     }
 
     @GetMapping("/internal/summaries")

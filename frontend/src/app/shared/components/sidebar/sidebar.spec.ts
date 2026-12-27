@@ -39,7 +39,7 @@ describe('Sidebar', () => {
     expect(component.collapsed()).toBe(true);
   });
 
-  it('shows the admin dashboard link only to admins', async () => {
+  it('shows the shared dashboard link to admins', async () => {
     authService.getMe.mockReturnValue(of({
       id: 'admin-1',
       username: 'Admin',
@@ -57,10 +57,9 @@ describe('Sidebar', () => {
       (adminFixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
     ).map((link) => link.getAttribute('href'));
     expect(links).toContain('/dashboard');
-    expect(links).not.toContain('/manager');
   });
 
-  it('shows the manager dashboard link only to travel managers', async () => {
+  it('shows the shared dashboard link to travel managers', async () => {
     authService.getMe.mockReturnValue(of({
       id: 'manager-1',
       username: 'Manager',
@@ -77,7 +76,6 @@ describe('Sidebar', () => {
     const links = Array.from(
       (managerFixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
     ).map((link) => link.getAttribute('href'));
-    expect(links).toContain('/manager');
-    expect(links).not.toContain('/dashboard');
+    expect(links).toContain('/dashboard');
   });
 });

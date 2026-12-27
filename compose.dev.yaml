@@ -151,11 +151,16 @@ services:
       API_GATEWAY_PORT: 8080
       EUREKA_URL: http://eureka:8761/eureka
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       CORS_ALLOWED_ORIGINS: "http://localhost:4200,http://localhost:${FRONTEND_HOST_PORT:-4201}"
       SERVER_SSL_ENABLED: "false"
     depends_on:
       eureka:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - ./backend/api-gateway:/app
@@ -206,6 +211,8 @@ services:
         condition: service_healthy
       eureka:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SERVER_PORT: 8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
@@ -215,6 +222,8 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     volumes:
       - ./backend/users:/app
@@ -241,8 +250,6 @@ services:
         condition: service_healthy
       eureka:
         condition: service_healthy
-      neo4j:
-        condition: service_started
       elasticsearch:
         condition: service_healthy
       kafka:
@@ -259,9 +266,6 @@ services:
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
-      NEO4J_URI: bolt://neo4j:7687
-      NEO4J_USERNAME: ${NEO4J_USERNAME:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
       SPRING_ELASTICSEARCH_URIS: ${SPRING_ELASTICSEARCH_URIS:-http://elasticsearch:9200}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       RECOMMENDATION_TRAVEL_TOPIC: travel-events
@@ -335,7 +339,7 @@ services:
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
       PAYMENTS_MAX_PAYOUT_ATTEMPTS: ${PAYMENTS_MAX_PAYOUT_ATTEMPTS:-10}
       PAYPAL_CHECKOUT_URL: https://www.sandbox.paypal.com/checkoutnow
-      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:4201}
     volumes:
       - ./backend/Payment:/app
       - maven_repository:/root/.m2
@@ -349,6 +353,7 @@ services:
       timeout: 5s
       retries: 6
       start_period: 40s
+  
 
   feedback:
     image: maven:3.9-eclipse-temurin-17
@@ -385,6 +390,41 @@ services:
       timeout: 5s
       retries: 6
       start_period: 40s
+
+
+  redis:
+    image: redis:8.12-alpine
+    container_name: travel-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - travel_plan
+
+  
 
   recommendation:
     image: maven:3.9-eclipse-temurin-17
@@ -487,6 +527,7 @@ services:
       - travel_plan
 
 volumes:
+  redis-data:
   frontend_node_modules:
   maven_repository:
   postgres_data:

@@ -30,7 +30,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import travel_plan.travel.client.RecommendationServiceClient;
 import travel_plan.travel.client.SearchIndexingClient;
 import travel_plan.travel.client.SearchServiceClient;
 import travel_plan.travel.dto.request.CreateTravelRequest;
@@ -39,7 +38,6 @@ import travel_plan.travel.dto.request.UpdateTravelRequest;
 import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.dto.response.PageResponse;
-import travel_plan.travel.dto.response.PopularDestinationResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
 import travel_plan.travel.dto.response.TravelSuggestionDto;
@@ -72,9 +70,6 @@ class TravelServiceTest {
 
     @Mock
     private DestinationRepository destinationRepository;
-
-    @Mock
-    private RecommendationServiceClient recommendationServiceClient;
 
     @Mock
     private TravelEventOutboxService travelEventOutboxService;
@@ -191,15 +186,6 @@ class TravelServiceTest {
                 .extracting("status")
                 .isEqualTo(HttpStatus.NOT_FOUND);
         verifyNoInteractions(mediaRepository);
-    }
-
-    @Test
-    void getPopularDestinationsDelegatesToRecommendationClient() {
-        List<PopularDestinationResponse> popularDestinations = List.of(
-                new PopularDestinationResponse("Rabat", 4));
-        when(recommendationServiceClient.getPopularDestinations()).thenReturn(popularDestinations);
-
-        assertThat(travelService.getPopularDestinations()).isEqualTo(popularDestinations);
     }
 
         @Test

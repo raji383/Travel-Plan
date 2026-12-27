@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { PopularDestination } from '../../models/travel';
-import { TravelService } from '../../../core/services/travel-service';
+import { PopularDestination } from '../../models/recommendation';
+import { RecommendationService } from '../../../core/services/recommendation-service';
 
 @Component({
   selector: 'app-popular-destinations',
@@ -12,7 +12,7 @@ export class PopularDestinations implements OnInit {
   readonly isLoading = signal(true);
   readonly loadError = signal(false);
 
-  private readonly travelService = inject(TravelService);
+  private readonly recommendationService = inject(RecommendationService);
 
   ngOnInit(): void {
     this.fetchDestinations();
@@ -22,7 +22,7 @@ export class PopularDestinations implements OnInit {
     this.isLoading.set(true);
     this.loadError.set(false);
 
-    this.travelService.getPopularDestinations().subscribe({
+    this.recommendationService.getPopularDestinations().subscribe({
       next: (destinations) => {
         this.destinations.set(destinations);
         this.isLoading.set(false);
