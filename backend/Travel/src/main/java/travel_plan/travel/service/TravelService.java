@@ -106,9 +106,7 @@ public class TravelService {
 
         // TRAVELER sees only published travels
         if ("TRAVELER".equals(currentRole)) {
-            if (status == null) {
-                status = TravelStatus.PUBLISHED;
-            }
+            status = TravelStatus.PUBLISHED;
         }
 
         return searchServiceClient.searchTravels(q, status, startDate, endDate,

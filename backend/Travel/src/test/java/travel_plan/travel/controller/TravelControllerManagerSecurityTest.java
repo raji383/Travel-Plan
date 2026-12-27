@@ -70,7 +70,7 @@ class TravelControllerManagerSecurityTest {
         SecurityContextHolder.clearContext();
         mockMvc = MockMvcBuilders.standaloneSetup(new TravelController(travelService))
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .addFilters(new GatewayHeaderAuthFilter())
+                .addFilters(new GatewayHeaderAuthFilter("gateway-test"))
                 .build();
     }
 
@@ -88,7 +88,8 @@ class TravelControllerManagerSecurityTest {
 
         mockMvc.perform(get(ENDPOINT, "manager-1")
                         .header("X-Authenticated-User-Id", "manager-1")
-                        .header("X-Authenticated-Role", "TRAVEL_MANAGER"))
+                        .header("X-Authenticated-Role", "TRAVEL_MANAGER")
+                        .header("X-Internal-Gateway-Secret", "gateway-test"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0]").value(firstId.toString()))
                 .andExpect(jsonPath("$[1]").value(secondId.toString()));
@@ -98,7 +99,8 @@ class TravelControllerManagerSecurityTest {
     void managerCannotRetrieveAnotherManagersTravelIds() throws Exception {
         mockMvc.perform(get(ENDPOINT, "manager-2")
                         .header("X-Authenticated-User-Id", "manager-1")
-                        .header("X-Authenticated-Role", "TRAVEL_MANAGER"))
+                        .header("X-Authenticated-Role", "TRAVEL_MANAGER")
+                        .header("X-Internal-Gateway-Secret", "gateway-test"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(travelRepository);
@@ -108,7 +110,8 @@ class TravelControllerManagerSecurityTest {
     void travelerCannotRetrieveManagerTravelIds() throws Exception {
         mockMvc.perform(get(ENDPOINT, "traveler-1")
                         .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER"))
+                        .header("X-Authenticated-Role", "TRAVELER")
+                        .header("X-Internal-Gateway-Secret", "gateway-test"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(travelRepository);
@@ -118,7 +121,8 @@ class TravelControllerManagerSecurityTest {
     void adminCannotRetrieveManagerTravelIds() throws Exception {
         mockMvc.perform(get(ENDPOINT, "admin-1")
                         .header("X-Authenticated-User-Id", "admin-1")
-                        .header("X-Authenticated-Role", "ADMIN"))
+                        .header("X-Authenticated-Role", "ADMIN")
+                        .header("X-Internal-Gateway-Secret", "gateway-test"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(travelRepository);

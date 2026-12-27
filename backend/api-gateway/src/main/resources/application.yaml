@@ -81,11 +81,6 @@ spring:
               predicates:
                 - Path=/api/search/**
 
-            - id: search-indexing
-              uri: lb://search-service
-              predicates:
-                - Path=/api/index/**
-
 server:
   port: ${API_GATEWAY_PORT}
   ssl:
@@ -133,5 +128,3 @@ logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-},%X{spanId:-}]"
 
-
-  

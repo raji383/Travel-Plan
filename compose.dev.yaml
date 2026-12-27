@@ -225,6 +225,7 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     volumes:
       - ./backend/users:/app
       - maven_repository:/root/.m2
@@ -266,6 +267,7 @@ services:
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       SPRING_ELASTICSEARCH_URIS: ${SPRING_ELASTICSEARCH_URIS:-http://elasticsearch:9200}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       RECOMMENDATION_TRAVEL_TOPIC: travel-events
@@ -299,6 +301,7 @@ services:
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     volumes:
       - ./backend/search-service:/app
       - maven_repository:/root/.m2
@@ -334,6 +337,7 @@ services:
       PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID}
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       PAYMENTS_ENVIRONMENT: SANDBOX
       PAYMENTS_COMMISSION_RATE: ${PAYMENTS_COMMISSION_RATE:-0}
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
@@ -377,6 +381,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       FEEDBACK_KAFKA_TOPIC: feedback-events
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     volumes:
       - ./backend/Feedback:/app
       - maven_repository:/root/.m2

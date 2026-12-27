@@ -505,24 +505,17 @@ class TravelServiceTest {
     void getTravelsForTravelerDefaultsToPublishedStatus() {
         authenticate("traveler-1", "TRAVELER");
         var publishedPage = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
-        var draftPage = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
         when(searchServiceClient.searchTravels(
                 eq(null), eq(TravelStatus.PUBLISHED),
                 eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
                 .thenReturn(publishedPage);
-        when(searchServiceClient.searchTravels(
-                eq(null), eq(TravelStatus.DRAFT),
-                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
-                .thenReturn(draftPage);
 
         assertThat(travelService.getTravels(null, null, null, null, null, 0, 10))
                 .isSameAs(publishedPage);
         assertThat(travelService.getTravels(null, TravelStatus.DRAFT, null, null, null, 0, 10))
-                .isSameAs(draftPage);
-        verify(searchServiceClient).searchTravels(
+                .isSameAs(publishedPage);
+        verify(searchServiceClient, org.mockito.Mockito.times(2)).searchTravels(
                 null, TravelStatus.PUBLISHED, null, null, null, null, null, "date", 0, 10);
-        verify(searchServiceClient).searchTravels(
-                null, TravelStatus.DRAFT, null, null, null, null, null, "date", 0, 10);
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClient;
 
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
@@ -14,8 +15,11 @@ import travel_plan.feedback.client.dto.TravelSnapshot;
 public class TravelServiceClient {
 
     private final RestClient restClient;
+    private final String gatewaySecret;
 
-    public TravelServiceClient(RestClient.Builder builder) {
+    public TravelServiceClient(RestClient.Builder builder,
+            @Value("${internal.gateway.secret:${INTERNAL_GATEWAY_SECRET:}}") String gatewaySecret) {
+        this.gatewaySecret = gatewaySecret;
         this.restClient = builder
                 .baseUrl("http://travel")
                 .build();
@@ -30,6 +34,7 @@ public class TravelServiceClient {
                 .uri("/api/subscriptions/{id}", subscriptionId)
                 .header("X-Authenticated-User-Id", userId)
                 .header("X-Authenticated-Role", role)
+                .header("X-Internal-Gateway-Secret", gatewaySecret)
                 .retrieve()
                 .body(SubscriptionSnapshot.class);
     }
@@ -39,6 +44,7 @@ public class TravelServiceClient {
                 .uri("/api/travels/{id}", travelId)
                 .header("X-Authenticated-User-Id", userId)
                 .header("X-Authenticated-Role", role)
+                .header("X-Internal-Gateway-Secret", gatewaySecret)
                 .retrieve()
                 .body(TravelSnapshot.class);
     }
@@ -48,6 +54,7 @@ public class TravelServiceClient {
                 .uri("/api/travels/internal/managers/{managerId}/travels", managerId)
                 .header("X-Authenticated-User-Id", userId)
                 .header("X-Authenticated-Role", role)
+                .header("X-Internal-Gateway-Secret", gatewaySecret)
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<UUID>>() {});
 

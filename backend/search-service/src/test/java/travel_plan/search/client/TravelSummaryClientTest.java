@@ -35,7 +35,7 @@ class TravelSummaryClientTest {
         var builder = mock(RestClient.Builder.class);
         when(builder.baseUrl("http://travel")).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
-        var client = new TravelSummaryClient(builder);
+        var client = new TravelSummaryClient(builder, "internal-test");
 
         assertThat(client.getTravelSummariesByIds(null)).isEmpty();
         assertThat(client.getTravelSummariesByIds(List.of())).isEmpty();
@@ -57,15 +57,16 @@ class TravelSummaryClientTest {
         when(builder.baseUrl("http://travel")).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
         when(restClient.get()).thenReturn(requestHeadersUriSpec);
-        when(requestHeadersUriSpec.uri("/api/travels/internal/summaries?ids={ids}",
+        when(requestHeadersUriSpec.uri("/internal/travels/summaries?ids={ids}",
                 firstId + "," + secondId)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Internal-Token", "internal-test")).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(any(ParameterizedTypeReference.class))).thenReturn(expected);
 
-        var client = new TravelSummaryClient(builder);
+        var client = new TravelSummaryClient(builder, "internal-test");
 
         assertThat(client.getTravelSummariesByIds(List.of(firstId, secondId))).isEqualTo(expected);
-        verify(requestHeadersUriSpec).uri("/api/travels/internal/summaries?ids={ids}",
+        verify(requestHeadersUriSpec).uri("/internal/travels/summaries?ids={ids}",
                 firstId + "," + secondId);
     }
 }

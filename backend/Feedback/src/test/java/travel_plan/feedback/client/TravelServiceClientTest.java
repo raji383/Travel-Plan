@@ -44,10 +44,11 @@ class TravelServiceClientTest {
         when(requestHeadersUriSpec.uri("/api/subscriptions/{id}", subscriptionId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-User-Id", userId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Internal-Gateway-Secret", "gateway-test")).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(SubscriptionSnapshot.class)).thenReturn(expected);
 
-        var client = new TravelServiceClient(builder);
+        var client = new TravelServiceClient(builder, "gateway-test");
         var result = client.getSubscription(subscriptionId, userId, role);
 
         assertThat(result).isEqualTo(expected);
@@ -69,10 +70,11 @@ class TravelServiceClientTest {
         when(requestHeadersUriSpec.uri("/api/travels/{id}", travelId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-User-Id", userId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Internal-Gateway-Secret", "gateway-test")).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(TravelSnapshot.class)).thenReturn(expected);
 
-        var client = new TravelServiceClient(builder);
+        var client = new TravelServiceClient(builder, "gateway-test");
         var result = client.getTravel(travelId, userId, role);
 
         assertThat(result).isEqualTo(expected);
@@ -94,11 +96,12 @@ class TravelServiceClientTest {
                 .thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-User-Id", userId)).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.header("X-Authenticated-Role", role)).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.header("X-Internal-Gateway-Secret", "gateway-test")).thenReturn(requestHeadersSpec);
         when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
         when(responseSpec.body(ArgumentMatchers.<ParameterizedTypeReference<List<UUID>>>any()))
                 .thenReturn(expected);
 
-        var client = new TravelServiceClient(builder);
+        var client = new TravelServiceClient(builder, "gateway-test");
         var result = client.getManagerTravelIds(managerId, userId, role);
 
         assertThat(result).isEqualTo(expected);

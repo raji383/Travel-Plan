@@ -6,11 +6,11 @@ Reviewed branch: `rtoken` (26 Dec 2026). This comes from reading the code. Nothi
 
 ## P0: security holes
 
-- [ ] **Any logged-in user can write or delete search documents.** `/api/index/**` is routed by the gateway but is not in `AuthorizationPolicy`, and `search-service` only requires a valid JWT. Fix: remove the gateway route and protect `IndexController` with the internal token.
-- [ ] **Travelers can list drafts.** `TravelService.getTravels` forces `PUBLISHED` only when `status` is null, so `?status=DRAFT` works. Always overwrite it for travelers.
-- [ ] **Suggestions leak unpublished travels.** `ElasticsearchService.suggest` has no status filter.
-- [ ] **`/api/travels/internal/summaries?ids=` is public to any traveler** and has no status or ownership check. Move it under `/internal/**`.
-- [ ] **Identity headers are trusted blindly** by Travel, Users, Payment and Feedback. Only Recommendation checks `X-Internal-Gateway-Secret`. Check it everywhere (service-to-service calls must send it too).
+- [x] **Any logged-in user can write or delete search documents.** Removed the `/api/index/**` gateway route and protected `IndexController` with the internal token.
+- [x] **Travelers can list drafts.** `TravelService.getTravels` now always forces `PUBLISHED` for travelers.
+- [x] **Suggestions leak unpublished travels.** `ElasticsearchService.suggest` now filters to `PUBLISHED` documents.
+- [x] **`/api/travels/internal/summaries?ids=` is public to any traveler** and has no status or ownership check. Moved it to `/internal/travels/summaries`, protected by the internal token.
+- [x] **Identity headers are trusted blindly** by Travel, Users, Payment and Feedback. They now validate `X-Internal-Gateway-Secret`; service-to-service calls that forward identity send the secret too.
 - [ ] **Eureka is published on 8761 with no auth** in `compose.prod.yaml`. Remove the port.
 
 ## P1: functional bugs
