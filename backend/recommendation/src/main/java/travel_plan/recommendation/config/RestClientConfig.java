@@ -24,6 +24,7 @@ public class RestClientConfig {
                 copyHeader(incoming, request.getHeaders(), HttpHeaders.AUTHORIZATION);
                 copyHeader(incoming, request.getHeaders(), "X-Authenticated-User-Id");
                 copyHeader(incoming, request.getHeaders(), "X-Authenticated-Role");
+                copyHeader(incoming, request.getHeaders(), "X-Internal-Gateway-Secret");
             }
             return execution.execute(request, body);
         });

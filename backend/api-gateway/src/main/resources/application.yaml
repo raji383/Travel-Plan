@@ -76,10 +76,10 @@ spring:
               predicates:
                 - Path=/api/recommendations/**
 
-            - id: search-service
-              uri: lb://search-service
-              predicates:
-                - Path=/api/search/**
+            # - id: search-service
+            #   uri: lb://search-service
+            #   predicates:
+            #     - Path=/api/search/**
 
 server:
   port: ${API_GATEWAY_PORT}
