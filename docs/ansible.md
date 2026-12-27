@@ -37,8 +37,10 @@ docker exec -u jenkins jenkins ssh-keygen -t ed25519 \
 docker exec -u jenkins jenkins cat /var/jenkins_home/.ssh/id_ed25519.pub
 ```
 
-Append that public key to `/home/azraji/.ssh/authorized_keys` on the VM and
-record the host key:
+Append that public key to `/home/azraji/.ssh/authorized_keys` on the VM. The
+deployment script refreshes the loopback host key in Jenkins's `known_hosts`
+before running Ansible, so no separate `ssh-keyscan` step is required. To record
+it manually instead:
 
 ```sh
 docker exec -u jenkins jenkins ssh-keyscan -p 22 127.0.0.1 \
