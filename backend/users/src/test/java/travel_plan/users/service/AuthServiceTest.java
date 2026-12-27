@@ -17,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import travel_plan.users.dto.request.LoginRequest;
@@ -88,65 +89,52 @@ class AuthServiceTest {
 
     // ---------- register ----------
 
-    // @Test
-    // void register_savesNormalizedUserWithHashedPasswordAndUserRole() {
-    //     when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
-    //     when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
-    //     when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    @Test
+    void register_savesNormalizedUserWithHashedPasswordAndTravelerRole() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-    //     UserResponse response = authService.register(
-    //             registerRequest("  reda ", "  Reda@Test.COM ", PASSWORD, PASSWORD));
+        UserResponse response = authService.register(
+                registerRequest("  reda ", "  Reda@Test.COM ", PASSWORD, PASSWORD));
 
-    //     assertThat(response.username()).isEqualTo("reda");
-    //     assertThat(response.email()).isEqualTo("reda@test.com");
-    //     assertThat(response.role()).isEqualTo("USER");
-    //     assertThat(response.lastName()).isEqualTo("User");
-    //     assertThat(response.phone()).isEqualTo("555-0100");
+        assertThat(response.username()).isEqualTo("reda");
+        assertThat(response.email()).isEqualTo("reda@test.com");
+        assertThat(response.role()).isEqualTo("TRAVELER");
+        assertThat(response.enabled()).isTrue();
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
+        assertThat(saved.getValue().getLastName()).isEqualTo("User");
+        assertThat(saved.getValue().getPhone()).isEqualTo("555-0100");
+    }
 
-    //     ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
-    //     verify(userRepository).save(saved.capture());
-    //     assertThat(saved.getValue().getFirstName()).isEqualTo("reda");
-    //     assertThat(saved.getValue().getLastName()).isEqualTo("User");
-    //     assertThat(saved.getValue().getEmail()).isEqualTo("reda@test.com");
-    //     assertThat(saved.getValue().getPassword()).isEqualTo("hashed");
-    //     assertThat(saved.getValue().getPhone()).isEqualTo("555-0100");
-    //     assertThat(saved.getValue().getRole()).isEqualTo(Role.USER);
-    //     assertThat(saved.getValue().isEnabled()).isTrue();
-    //     assertThat(response.enabled()).isTrue();
-    // }
+    @Test
+    void register_rejectsWhenPasswordsDoNotMatch() {
+        assertThatThrownBy(() -> authService.register(
+                registerRequest("reda", "reda@test.com", PASSWORD, "Different1!")))
+                .satisfies(error -> assertApiError(error, HttpStatus.BAD_REQUEST, "Passwords do not match"));
+        verifyNoInteractions(userRepository);
+    }
 
-    // @Test
-    // void register_rejectsWhenPasswordsDoNotMatch() {
-    //     RegisterRequest request = registerRequest("reda", "reda@test.com", PASSWORD, "Different1!");
+    @Test
+    void register_rejectsWhenEmailIsTaken() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(true);
+        assertThatThrownBy(() -> authService.register(
+                registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD)))
+                .satisfies(error -> assertApiError(error, HttpStatus.CONFLICT, "Email is already registered"));
+        verify(userRepository, org.mockito.Mockito.never()).save(any(User.class));
+    }
 
-    //     assertThatThrownBy(() -> authService.register(request))
-    //             .satisfies(error -> assertApiError(error, HttpStatus.BAD_REQUEST, "Passwords do not match"));
-
-    //     verify(userRepository, never()).save(any(User.class));
-    // }
-
-    // @Test
-    // void register_rejectsWhenEmailIsTaken() {
-    //     when(userRepository.existsByEmail("reda@test.com")).thenReturn(true);
-    //     RegisterRequest request = registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD);
-
-    //     assertThatThrownBy(() -> authService.register(request))
-    //             .satisfies(error -> assertApiError(error, HttpStatus.CONFLICT, "Email is already registered"));
-
-    //     verify(userRepository, never()).save(any(User.class));
-    // }
-
-    // @Test
-    // void register_turnsConcurrentDuplicateIntoConflict() {
-    //     when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
-    //     when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
-    //     when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
-    //     RegisterRequest request = registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD);
-
-    //     assertThatThrownBy(() -> authService.register(request))
-    //             .satisfies(error -> assertApiError(
-    //                     error, HttpStatus.CONFLICT, "Email is already registered"));
-    // }
+    @Test
+    void register_mapsConcurrentDuplicateToConflict() {
+        when(userRepository.existsByEmail("reda@test.com")).thenReturn(false);
+        when(passwordEncoder.encode(PASSWORD)).thenReturn("hashed");
+        when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate"));
+        assertThatThrownBy(() -> authService.register(
+                registerRequest("reda", "reda@test.com", PASSWORD, PASSWORD)))
+                .satisfies(error -> assertApiError(error, HttpStatus.CONFLICT, "Email is already registered"));
+    }
 
     @Test
     void register_createsTravelerAccountsByDefault() {
@@ -227,6 +215,86 @@ class AuthServiceTest {
                         error, HttpStatus.UNAUTHORIZED, "Invalid email or password"));
 
         verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void login_createsSessionBeforeReturningAccessToken() {
+        User user = storedUser();
+        user.setTokenVersion(0);
+        when(userRepository.findByEmail("reda@test.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(PASSWORD, "hashed")).thenReturn(true);
+        when(authStateService.createSession(user.getId(), "TRAVELER", 0)).thenReturn("refresh-token");
+        when(jwtService.generateToken(user)).thenReturn("jwt-token");
+
+        AuthService.AuthTokens tokens = authService.login(loginRequest("reda@test.com", PASSWORD));
+
+        assertThat(tokens.loginResponse().token()).isEqualTo("jwt-token");
+        assertThat(tokens.rawRefreshToken()).isEqualTo("refresh-token");
+        verify(authStateService).createSession(user.getId(), "TRAVELER", 0);
+    }
+
+    @Test
+    void refresh_returnsRotatedTokensAndSyncsTheUserState() {
+        UUID id = UUID.randomUUID();
+        User user = storedUser();
+        user.setId(id);
+        user.setTokenVersion(0);
+        when(authStateService.rotate("old-token"))
+                .thenReturn(new AuthStateService.RotatedToken(id, "family", "new-token"));
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("new-jwt");
+
+        AuthService.AuthTokens result = authService.refresh("old-token");
+
+        assertThat(result.loginResponse().token()).isEqualTo("new-jwt");
+        assertThat(result.rawRefreshToken()).isEqualTo("new-token");
+        verify(authStateService).syncActiveUser(id, "TRAVELER", 0);
+    }
+
+    @Test
+    void refresh_revokesSessionsWhenUserWasDeletedOrDisabled() {
+        UUID id = UUID.randomUUID();
+        when(authStateService.rotate("token"))
+                .thenReturn(new AuthStateService.RotatedToken(id, "family", "next"));
+        when(userRepository.findById(id)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> authService.refresh("token"))
+                .satisfies(error -> assertApiError(error, HttpStatus.UNAUTHORIZED, "User not found"));
+        verify(authStateService).revokeAllSessions(id);
+
+        User disabled = storedUser();
+        disabled.setId(id);
+        disabled.setEnabled(false);
+        when(userRepository.findById(id)).thenReturn(Optional.of(disabled));
+        assertThatThrownBy(() -> authService.refresh("token"))
+                .satisfies(error -> assertApiError(error, HttpStatus.UNAUTHORIZED, "Account is disabled"));
+        verify(authStateService, org.mockito.Mockito.times(2)).revokeAllSessions(id);
+        verifyNoInteractions(jwtService);
+    }
+
+    @Test
+    void logoutDelegatesTokenRevocation() {
+        authService.logout("refresh-token");
+        verify(authStateService).revokeByRawToken("refresh-token");
+    }
+
+    @Test
+    void logoutAllIncrementsTokenVersionAndRevokesAfterCommit() {
+        UUID id = UUID.randomUUID();
+        User user = storedUser();
+        user.setId(id);
+        user.setTokenVersion(4);
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(authStateService).afterCommit(any(Runnable.class));
+
+        authService.logoutAll(id);
+
+        assertThat(user.getTokenVersion()).isEqualTo(5);
+        verify(authStateService).revokeAllSessions(id);
+        verify(authStateService).syncActiveUser(id, "TRAVELER", 5);
     }
 
     @Test
