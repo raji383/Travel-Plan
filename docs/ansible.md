@@ -14,36 +14,20 @@ Direct playbook runs build the `:prod` application images from this checkout.
 Jenkins disables that build step and deploys already-built, verified release
 images.
 
-Compose and its bind-mounted runtime files are staged on the SSH target under
-`/home/azraji/travel-plan-runtime`. This keeps container mounts valid after
-Jenkins cleans the checkout and lets the host Docker daemon resolve bind-mount
-paths. The directory contains the production `.env` and frontend certificates;
-keep it restricted and do not remove it while the stack is deployed.
+Compose and its bind-mounted runtime files are staged locally under
+`${HOME}/travel-plan-runtime` for the user running Ansible (for example,
+`/var/lib/jenkins/travel-plan-runtime` for Jenkins). This keeps container mounts
+valid after Jenkins cleans the checkout. The directory contains the production
+`.env` and frontend certificates; keep it restricted and do not remove it while
+the stack is deployed.
 
 ## Inventory and variables
 
-`inventory/hosts.ini` connects over SSH to the local VM host as `azraji`
-(`127.0.0.1:22`). From the Jenkins container, SSH uses the persistent key at
-`/var/jenkins_home/.ssh/id_ed25519`; its public key must be in the target
-user's `~/.ssh/authorized_keys`. Global variables live in
-`inventory/group_vars/all.yml`. Secrets remain in the project `.env` file and
-are never added to playbook variables or task output.
-
-To prepare SSH access from Jenkins, run inside the Jenkins container:
-
-```sh
-docker exec -u jenkins jenkins ssh-keygen -t ed25519 \
-  -N '' -f /var/jenkins_home/.ssh/id_ed25519
-docker exec -u jenkins jenkins cat /var/jenkins_home/.ssh/id_ed25519.pub
-```
-
-Append that public key to `/home/azraji/.ssh/authorized_keys` on the VM and
-record the host key:
-
-```sh
-docker exec -u jenkins jenkins ssh-keyscan -p 22 127.0.0.1 \
-  > /var/jenkins_home/.ssh/known_hosts
-```
+`inventory/hosts.ini` runs Ansible locally with
+`ansible_connection=local` and `/usr/bin/python3`; no SSH key or agent is
+required. Global variables live in `inventory/group_vars/all.yml`. Secrets
+remain in the project `.env` file and are never added to playbook variables or
+task output.
 
 ## Common commands
 

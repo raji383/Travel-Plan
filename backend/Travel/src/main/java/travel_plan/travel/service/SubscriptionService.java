@@ -1,6 +1,5 @@
 package travel_plan.travel.service;
 
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;

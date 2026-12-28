@@ -18,6 +18,7 @@ import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
 import { MyStats } from './features/my-stats/my-stats';
 import { ManagerPublicPage } from './features/manager-public-page/manager-public-page';
+import { Recommendations } from './features/recommendations/recommendations';
 
 export const routes: Routes = [
   // Public routes
@@ -53,6 +54,11 @@ export const routes: Routes = [
       {
         path: 'managers/:id',
         component: ManagerPublicPage,
+            },
+            {
+        path: 'recommendations',
+        component: Recommendations,
+        canActivate: [roleGuard(['TRAVELER'])],
       },
       {
         path: 'checkout/return',

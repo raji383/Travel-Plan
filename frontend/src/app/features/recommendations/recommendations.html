@@ -1,0 +1,202 @@
+<section class="recommendations-page" aria-labelledby="recommendations-heading">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">YOUR NEXT JOURNEY</span>
+      <h1 id="recommendations-heading">Recommended for you</h1>
+      <p>Travel ideas selected from your trips and feedback.</p>
+    </div>
+    <button
+      class="refresh-button"
+      type="button"
+      (click)="refreshCurrentTab()"
+      [disabled]="recommendationsLoading() || historyLoading()"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+      Refresh
+    </button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Recommendations sections">
+    <button
+      type="button"
+      role="tab"
+      id="recommended-tab"
+      aria-controls="recommended-panel"
+      [attr.aria-selected]="activeTab() === 'recommended'"
+      [class.active]="activeTab() === 'recommended'"
+      (click)="showTab('recommended')"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+      For you
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="history-tab"
+      aria-controls="history-panel"
+      [attr.aria-selected]="activeTab() === 'history'"
+      [class.active]="activeTab() === 'history'"
+      (click)="showTab('history')"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">history</span>
+      Travel history
+    </button>
+  </nav>
+
+  @if (activeTab() === 'recommended') {
+    <div id="recommended-panel" role="tabpanel" aria-labelledby="recommended-tab">
+      @if (recommendationsLoading()) {
+        <p class="status-message" role="status">Finding journeys that match your interests…</p>
+      } @else if (recommendationsError()) {
+        <div class="status-message error-state" role="alert">
+          <span>{{ recommendationsError() }}</span>
+          <button type="button" (click)="loadRecommendations()">Try again</button>
+        </div>
+      } @else if (recommendations().length === 0) {
+        <section class="empty-state">
+          <span class="material-symbols-outlined" aria-hidden="true">explore</span>
+          <h2>More journeys are on the way</h2>
+          <p>There are no published travel suggestions available right now. Browse all travels and check back soon.</p>
+          <a class="primary-link" routerLink="/home">Explore travels</a>
+        </section>
+      } @else {
+        <div class="results-summary">
+          <span>{{ recommendations().length }} suggestions</span>
+          <span>Selected using your travel activity and feedback</span>
+        </div>
+
+        <div class="recommendation-grid">
+          @for (recommendation of recommendations(); track recommendation.travelId) {
+            <article class="recommendation-card">
+              <div class="card-topline">
+                <span class="match-label">
+                  <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+                  Picked for you
+                </span>
+                <span class="duration-label">
+                  {{ recommendation.durationDays }} {{ recommendation.durationDays === 1 ? 'day' : 'days' }}
+                </span>
+              </div>
+
+              <h2>{{ recommendation.title }}</h2>
+              <p class="destination-line">
+                <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+                {{ destinationLabel(recommendation) }}
+              </p>
+
+              <div class="travel-dates">
+                <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                <time [attr.datetime]="recommendation.startDate">{{ recommendation.startDate | date: 'mediumDate' }}</time>
+                <span aria-hidden="true">–</span>
+                <time [attr.datetime]="recommendation.endDate">{{ recommendation.endDate | date: 'mediumDate' }}</time>
+              </div>
+
+              <div class="price-line">
+                <span>Price</span>
+                <strong>{{ recommendation.finalPrice | currency: recommendation.currency : 'symbol' : '1.0-2' }}</strong>
+              </div>
+
+              @if (recommendation.activities.length > 0) {
+                <section class="card-section" aria-label="Included activities">
+                  <h3>Activities</h3>
+                  <div class="tag-list">
+                    @for (activity of recommendation.activities; track $index) {
+                      <span class="tag">{{ activity }}</span>
+                    }
+                  </div>
+                </section>
+              }
+
+              @if (recommendation.transportTypes.length > 0) {
+                <section class="card-section" aria-label="Transport types">
+                  <h3>Transport</h3>
+                  <div class="tag-list">
+                    @for (transport of recommendation.transportTypes; track $index) {
+                      <span class="tag muted-tag">{{ transport }}</span>
+                    }
+                  </div>
+                </section>
+              }
+
+              @if (recommendation.reasons.length > 0) {
+                <section class="reasons-section" aria-label="Why this is recommended">
+                  <h3>Why this matches you</h3>
+                  <ul>
+                    @for (reason of recommendation.reasons; track $index) {
+                      <li>{{ reason }}</li>
+                    }
+                  </ul>
+                </section>
+              }
+
+              <a class="card-link" [routerLink]="['/travels', recommendation.travelId]">
+                View travel details
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              </a>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div id="history-panel" role="tabpanel" aria-labelledby="history-tab">
+      @if (historyLoading()) {
+        <p class="status-message" role="status">Loading your travel history…</p>
+      } @else if (historyError()) {
+        <div class="status-message error-state" role="alert">
+          <span>{{ historyError() }}</span>
+          <button type="button" (click)="loadHistory()">Try again</button>
+        </div>
+      } @else if (history().length === 0) {
+        <section class="empty-state">
+          <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
+          <h2>Your travel history is empty</h2>
+          <p>When you book a journey, its details and feedback will appear here.</p>
+          <a class="primary-link" routerLink="/home">Find a travel</a>
+        </section>
+      } @else {
+        <div class="history-list">
+          @for (entry of history(); track entry.subscriptionId) {
+            <article class="history-card">
+              <div class="history-heading">
+                <div>
+                  <h2>{{ entry.title }}</h2>
+                  <p>
+                    <time [attr.datetime]="entry.startDate">{{ entry.startDate | date: 'mediumDate' }}</time>
+                    <span aria-hidden="true">–</span>
+                    <time [attr.datetime]="entry.endDate">{{ entry.endDate | date: 'mediumDate' }}</time>
+                  </p>
+                </div>
+                <span class="status-pill">{{ statusLabel(entry.subscriptionStatus) }}</span>
+              </div>
+
+              @if (entry.confirmedAt) {
+                <p class="history-meta">Confirmed {{ entry.confirmedAt | date: 'mediumDate' }}</p>
+              } @else if (entry.cancelledAt) {
+                <p class="history-meta">Cancelled {{ entry.cancelledAt | date: 'mediumDate' }}</p>
+              }
+
+              @if (entry.rating !== null) {
+                <div class="rating-line" [attr.aria-label]="entry.rating + ' out of 5 stars'">
+                  @for (star of ratingStars; track star) {
+                    <span [class.filled-star]="star <= entry.rating">★</span>
+                  }
+                  <span class="rating-value">{{ entry.rating }}/5</span>
+                </div>
+              }
+
+              @if (entry.comment) {
+                <p class="history-comment">“{{ entry.comment }}”</p>
+              }
+
+              <a class="card-link" [routerLink]="['/travels', entry.travelId]">
+                View travel details
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              </a>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>
