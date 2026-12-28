@@ -189,7 +189,7 @@
 - name: Require exact production instance counts
   ansible.builtin.assert:
     that:
-      - item.stdout_lines | length == item.item.expected
+      - item.stdout_lines | length == item.item.expected | int
     fail_msg: >-
       {{ item.item.name }} requires {{ item.item.expected }} running
       container(s), but found {{ item.stdout_lines | length }}.
