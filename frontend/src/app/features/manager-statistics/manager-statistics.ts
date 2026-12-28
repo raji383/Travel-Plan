@@ -14,11 +14,18 @@ interface CurrencyAmount { currency: string; amount: number; }
 interface TravelPerformance {
   travel: TravelResponse;
   subscriptions: TravelSubscription[];
-  active: number;
+  subscriberCount: number;
+  confirmed: number;
   capacity: number | null;
+  availableSeats: number | null;
   revenue: CurrencyAmount[];
+  feedbackCount: number;
+  averageRating: number | null;
+  cancellationRate: number;
 }
 interface MonthPoint { label: string; revenue: number; earnings: number; }
+type PerformanceFilter = 'all' | 'published' | 'upcoming' | 'completed' | 'needs-attention';
+type PerformanceSort = 'revenue-desc' | 'revenue-asc' | 'confirmed-desc' | 'rating-desc' | 'rating-asc' | 'cancellation-desc' | 'cancellation-asc' | 'title';
 
 @Component({
   selector: 'app-manager-statistics',
@@ -39,6 +46,9 @@ export class ManagerStatistics {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly selectedCurrency = signal('MAD');
+  protected readonly travelQuery = signal('');
+  protected readonly performanceFilter = signal<PerformanceFilter>('all');
+  protected readonly performanceSort = signal<PerformanceSort>('revenue-desc');
 
   protected readonly currencies = computed(() => {
     const values = new Set<string>();
@@ -109,6 +119,32 @@ export class ManagerStatistics {
     .filter((item) => this.travelRevenue(item) > 0)
     .sort((a, b) => this.travelRevenue(b) - this.travelRevenue(a)));
   protected readonly performanceMax = computed(() => Math.max(1, ...this.performanceInCurrency().map((item) => this.travelRevenue(item))));
+  protected readonly visiblePerformance = computed(() => {
+    const query = this.travelQuery().trim().toLocaleLowerCase();
+    const today = new Date().toISOString().slice(0, 10);
+    const filter = this.performanceFilter();
+    const result = this.performance().filter((item) => {
+      if (query && !item.travel.title.toLocaleLowerCase().includes(query)) return false;
+      if (filter === 'published' && item.travel.status !== 'PUBLISHED') return false;
+      if (filter === 'upcoming' && item.travel.endDate < today) return false;
+      if (filter === 'completed' && item.travel.endDate >= today) return false;
+      if (filter === 'needs-attention' && item.feedbackCount > 0 && item.averageRating !== null && item.averageRating >= 3 && item.cancellationRate < 25) return false;
+      return true;
+    });
+    const sort = this.performanceSort();
+    return result.sort((a, b) => {
+      switch (sort) {
+        case 'revenue-desc': return this.travelRevenue(b) - this.travelRevenue(a) || a.travel.title.localeCompare(b.travel.title);
+        case 'revenue-asc': return this.travelRevenue(a) - this.travelRevenue(b) || a.travel.title.localeCompare(b.travel.title);
+        case 'confirmed-desc': return b.confirmed - a.confirmed || a.travel.title.localeCompare(b.travel.title);
+        case 'rating-desc': return (b.averageRating ?? -1) - (a.averageRating ?? -1) || a.travel.title.localeCompare(b.travel.title);
+        case 'rating-asc': return (a.averageRating ?? 6) - (b.averageRating ?? 6) || a.travel.title.localeCompare(b.travel.title);
+        case 'cancellation-desc': return b.cancellationRate - a.cancellationRate || a.travel.title.localeCompare(b.travel.title);
+        case 'cancellation-asc': return a.cancellationRate - b.cancellationRate || a.travel.title.localeCompare(b.travel.title);
+        case 'title': return a.travel.title.localeCompare(b.travel.title);
+      }
+    });
+  });
 
   constructor() { this.load(); }
 
@@ -131,17 +167,27 @@ export class ManagerStatistics {
           this.loading.set(false);
           return;
         }
+        const feedbackByTravel = new Map<string, Feedback[]>();
+        for (const item of feedback) feedbackByTravel.set(item.travelId, [...(feedbackByTravel.get(item.travelId) ?? []), item]);
         forkJoin(travels.map((travel) => forkJoin({
           subscriptions: this.subscriptionService.listForTravel(travel.id).pipe(catchError(() => of([] as TravelSubscription[]))),
           availability: this.subscriptionService.availability(travel.id).pipe(catchError(() => of(null))),
-        }).pipe(map(({ subscriptions, availability }) => ({
-          travel,
-          subscriptions,
-          active: subscriptions.filter((item) => item.status === 'CONFIRMED').length,
-          capacity: availability?.capacity ?? null,
-          revenue: this.sumByCurrency(earnings.earnings.filter((item) => item.travelId === travel.id && item.status !== 'REVERSED')
-            .map((item) => ({ currency: item.currency, amount: Number(item.grossAmount) }))),
-        }))))).subscribe((items) => {
+        }).pipe(map(({ subscriptions, availability }) => {
+          const reviews = feedbackByTravel.get(travel.id) ?? [];
+          return {
+            travel,
+            subscriptions,
+            subscriberCount: new Set(subscriptions.map((item) => item.travelerId)).size,
+            confirmed: subscriptions.filter((item) => item.status === 'CONFIRMED').length,
+            capacity: availability?.capacity ?? null,
+            availableSeats: availability?.available ?? null,
+            revenue: this.sumByCurrency(earnings.earnings.filter((item) => item.travelId === travel.id && item.status !== 'REVERSED')
+              .map((item) => ({ currency: item.currency, amount: Number(item.grossAmount) }))),
+            feedbackCount: reviews.length,
+            averageRating: reviews.length ? reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length : null,
+            cancellationRate: subscriptions.length ? subscriptions.filter((item) => item.status === 'CANCELLED').length / subscriptions.length * 100 : 0,
+          };
+        })))).subscribe((items) => {
           this.performance.set(items);
           this.loading.set(false);
         });
@@ -176,8 +222,9 @@ export class ManagerStatistics {
   }
 
   protected occupancy(item: TravelPerformance): number {
-    if (!item.capacity || item.capacity <= 0) return 0;
-    return Math.min(100, Math.round(item.active / item.capacity * 100));
+    const totalCapacity = item.capacity ?? 0;
+    if (totalCapacity <= 0) return 0;
+    return Math.min(100, Math.round(item.confirmed / totalCapacity * 100));
   }
 
   protected ratingCount(rating: number): number {

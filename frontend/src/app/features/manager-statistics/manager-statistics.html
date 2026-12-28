@@ -58,7 +58,28 @@
         <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>Top travels by revenue</h2><p>Revenue is shown in {{ selectedCurrency() }}.</p></div></header>
         @if (!performance().length) { <p class="empty-note">Your travel performance will appear here once you create travels.</p> }
         @else if (!performanceInCurrency().length) { <p class="empty-note">No captured revenue in {{ selectedCurrency() }} yet.</p> }
-        @else { <div class="travel-performance">@for (item of performanceInCurrency().slice(0, 5); track item.travel.id) { <div class="performance-row"><div class="performance-label"><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a><span>{{ item.active }} active travelers @if (item.capacity !== null) { · {{ occupancy(item) }}% capacity }</span></div><strong>{{ formatMoney(travelRevenue(item), selectedCurrency()) }}</strong><div class="performance-track"><i [style.width.%]="performanceMax() ? travelRevenue(item) / performanceMax() * 100 : 0"></i></div></div> }</div> }
+        @else { <div class="travel-performance">@for (item of performanceInCurrency().slice(0, 5); track item.travel.id) { <div class="performance-row"><div class="performance-label"><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a><span>{{ item.confirmed }} confirmed travelers @if (item.capacity !== null) { · {{ occupancy(item) }}% capacity }</span></div><strong>{{ formatMoney(travelRevenue(item), selectedCurrency()) }}</strong><div class="performance-track"><i [style.width.%]="performanceMax() ? travelRevenue(item) / performanceMax() * 100 : 0"></i></div></div> }</div> }
+      </article>
+
+      <article class="panel travel-breakdown-panel">
+        <header class="panel-head"><div><p class="eyebrow">ALL TRAVELS</p><h2>Travel performance</h2><p>Compare subscriptions, seats, feedback, revenue and cancellations for every travel you organize.</p></div></header>
+        <div class="performance-controls">
+          <label>Search travels <input type="search" [value]="travelQuery()" (input)="travelQuery.set($any($event.target).value)" placeholder="Search by title" /></label>
+          <label>Filter <select [value]="performanceFilter()" (change)="performanceFilter.set($any($event.target).value)">
+            <option value="all">All travels</option><option value="published">Published</option><option value="upcoming">Upcoming</option><option value="completed">Completed</option><option value="needs-attention">Needs attention</option>
+          </select></label>
+          <label>Sort by <select [value]="performanceSort()" (change)="performanceSort.set($any($event.target).value)">
+            <option value="revenue-desc">Revenue: highest first</option><option value="revenue-asc">Revenue: lowest first</option><option value="confirmed-desc">Confirmed participants</option><option value="rating-desc">Rating: highest first</option><option value="rating-asc">Rating: lowest first</option><option value="cancellation-desc">Cancellation rate: highest first</option><option value="cancellation-asc">Cancellation rate: lowest first</option><option value="title">Travel name</option>
+          </select></label>
+        </div>
+        @if (!visiblePerformance().length) { <p class="empty-note">No travels match these filters.</p> }
+        @else { <div class="table-wrap"><table class="performance-table"><thead><tr><th>Travel</th><th>Subscribers</th><th>Confirmed</th><th>Seats available</th><th>Average rating</th><th>Feedback</th><th>Revenue</th><th>Cancellation rate</th></tr></thead>
+          <tbody>@for (item of visiblePerformance(); track item.travel.id) { <tr>
+            <td><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a></td>
+            <td>{{ item.subscriberCount }}</td><td>{{ item.confirmed }}</td><td>{{ item.availableSeats ?? '—' }}</td>
+            <td>{{ item.averageRating === null ? '—' : (item.averageRating | number:'1.1-1') + ' / 5' }}</td><td>{{ item.feedbackCount }}</td>
+            <td>{{ formatMoney(travelRevenue(item), selectedCurrency()) }}</td><td>{{ item.cancellationRate | number:'1.0-1' }}%</td>
+          </tr> }</tbody></table></div> }
       </article>
 
       <article class="panel rating-panel">
