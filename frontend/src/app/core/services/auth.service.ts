@@ -54,7 +54,10 @@ export class AuthService {
 
   logout(): void {
     this.http.post(`${this.apiUrl}/logout`, {}, { withCredentials: true })
-      .subscribe({ complete: () => localStorage.removeItem('jwtToken'), error: () => localStorage.removeItem('jwtToken') });
+      .subscribe({ error: () => undefined });
+    // Subscribe first so the interceptor can attach the current access token to
+    // the server logout request, then clear it before the navbar navigates.
+    localStorage.removeItem('jwtToken');
   }
 
   logoutAll(): Observable<void> {

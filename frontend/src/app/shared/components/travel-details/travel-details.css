@@ -709,6 +709,50 @@ ul, ol {
   display: block;
   font-weight: 400;
 }
+.manager-link-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #dce6fb;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #f4f7ff, #ffffff 78%);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.manager-link-card:hover {
+  transform: translateY(-1px);
+  border-color: #9fb9f5;
+  box-shadow: 0 10px 22px -18px rgba(37, 99, 235, .65);
+}
+.manager-link-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.manager-link-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.manager-link-copy { display: grid; gap: 4px; min-width: 0; }
+.manager-link-copy strong { font-size: 14px; }
+.manager-link-copy small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.manager-link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary-ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
 /* ------------------------------ ticket ------------------------------ */
 .ticket {
@@ -1460,6 +1504,9 @@ ul, ol {
   .record dl {
     grid-template-columns: 1fr;
   }
+  .manager-link-card { grid-template-columns: 38px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .manager-link-icon { width: 38px; height: 38px; }
+  .manager-link-action { grid-column: 2; }
   .pass {
     grid-template-columns: 1fr;
     gap: 14px;

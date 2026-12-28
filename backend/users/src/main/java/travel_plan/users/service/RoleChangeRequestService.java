@@ -59,14 +59,22 @@ public class RoleChangeRequestService {
                 .orElseThrow(() -> ApiException.notFound("Role change request not found"));
         if (request.getStatus() != RoleChangeRequest.Status.PENDING)
             throw ApiException.conflict("This request has already been reviewed");
-        User user = findUser(request.getTravelerId());
+        User user = users.findById(request.getTravelerId()).orElse(null);
+        if (user == null) {
+            if (approve) {
+                throw ApiException.conflict("Cannot approve a request for a deleted traveler");
+            }
+            request.setStatus(RoleChangeRequest.Status.REJECTED);
+            request.setReviewedAt(Instant.now());
+            return response(requests.save(request));
+        }
         if (approve) {
             user.setRole(Role.TRAVEL_MANAGER);
             user.setTokenVersion(user.getTokenVersion() + 1);
+            users.save(user);
         }
         request.setStatus(approve ? RoleChangeRequest.Status.APPROVED : RoleChangeRequest.Status.REJECTED);
         request.setReviewedAt(Instant.now());
-        users.save(user);
         if (approve) {
             UUID userId = user.getId();
             String role = user.getRole().name();
@@ -77,8 +85,8 @@ public class RoleChangeRequestService {
     }
 
     private RoleChangeRequestResponse response(RoleChangeRequest request) {
-        User user = findUser(request.getTravelerId());
-        return RoleChangeRequestResponse.from(request, UserResponse.from(user));
+        User user = users.findById(request.getTravelerId()).orElse(null);
+        return RoleChangeRequestResponse.from(request, user == null ? null : UserResponse.from(user));
     }
 
     private User findUser(UUID id) {

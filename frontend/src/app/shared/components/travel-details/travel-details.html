@@ -448,24 +448,25 @@
         <section class="card record">
           <h2 class="section-title">
             <span class="ico"><app-icon name="user" [size]="18" /></span>
-            Record
+            Record information
           </h2>
           <dl>
             <div>
               <dt>Created</dt>
               <dd class="sub">{{ t.createdAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
-            @if (t.createdBy && t.status !== 'DRAFT') {
-              <div>
-                <dt>Travel manager</dt>
-                <dd><a [routerLink]="['/managers', t.createdBy]">View manager page</a></dd>
-              </div>
-            }
             <div>
               <dt>Last updated</dt>
               <dd class="sub">{{ t.updatedAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
           </dl>
+          @if (t.createdBy && t.status !== 'DRAFT') {
+            <a class="manager-link-card" [routerLink]="['/managers', t.createdBy]">
+              <span class="manager-link-icon"><app-icon name="user" [size]="20" /></span>
+              <span class="manager-link-copy"><strong>Meet the travel manager</strong><small>See their travel experience and traveler reviews.</small></span>
+              <span class="manager-link-action">View profile <app-icon name="arrow-right" [size]="16" /></span>
+            </a>
+          }
         </section>
       </div>
 

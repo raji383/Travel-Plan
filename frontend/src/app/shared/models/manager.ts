@@ -1,7 +1,7 @@
 export interface PublicManagerProfile {
   id: string;
   firstName: string;
-  lastName: string;
+  lastName: string | null;
 }
 
 export interface ManagerStats {

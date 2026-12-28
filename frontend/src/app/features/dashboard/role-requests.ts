@@ -13,13 +13,20 @@ import { AdminService, RoleChangeRequest } from '../../core/services/admin.servi
       @else {
         @for (request of requests(); track request.id) {
           <article class="request-card">
-            <div><h3>{{ request.firstName }} {{ request.lastName }}</h3><p>{{ request.email }}</p>
+            <div>
+              @if (request.travelerExists === false) {
+                <h3>Deleted traveler</h3><p>Account {{ request.travelerId }} no longer exists.</p>
+              } @else {
+                <h3>{{ request.firstName }} {{ request.lastName }}</h3><p>{{ request.email }}</p>
+              }
               <small>Submitted {{ request.createdAt | date:'medium' }} · {{ request.status }}</small>
             </div>
             @if (request.status === 'PENDING') {
               <div class="actions">
-                <button type="button" (click)="review(request, true)">Approve</button>
-                <button type="button" class="reject" (click)="review(request, false)">Reject</button>
+                @if (request.travelerExists !== false) {
+                  <button type="button" (click)="review(request, true)">Approve</button>
+                }
+                <button type="button" class="reject" (click)="review(request, false)">{{ request.travelerExists === false ? 'Close request' : 'Reject' }}</button>
               </div>
             }
           </article>
@@ -48,7 +55,7 @@ export class RoleRequests {
 
   review(request: RoleChangeRequest, approve: boolean): void {
     this.admin.reviewRoleChangeRequest(request.id, approve).subscribe({
-      next: () => { this.message.set(approve ? 'Request approved.' : 'Request rejected.'); this.load(); },
+      next: () => { this.message.set(approve ? 'Request approved.' : request.travelerExists === false ? 'Deleted traveler request closed.' : 'Request rejected.'); this.load(); },
       error: () => this.message.set('Could not update this request.'),
     });
   }
