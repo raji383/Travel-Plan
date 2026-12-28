@@ -85,11 +85,31 @@
     label: "{{ item.image }}:prod"
   when: deployment_build_images | bool
 
+- name: Write replica count Compose override file
+  ansible.builtin.copy:
+    dest: "{{ deployment_root }}/docker-compose.replica-override.yml"
+    content: |
+      services:
+        users:
+          deploy:
+            replicas: {{ replica_count | default(1) }}
+        travel:
+          deploy:
+            replicas: {{ replica_count | default(1) }}
+        payment:
+          deploy:
+            replicas: {{ replica_count | default(1) }}
+        api-gateway:
+          deploy:
+            replicas: {{ replica_count | default(1) }}
+    mode: "0644"
+
 - name: Deploy Travel Plan production stack
   community.docker.docker_compose_v2:
     project_src: "{{ deployment_root }}"
     files:
       - compose.prod.yaml
+      - docker-compose.replica-override.yml
     state: present
     build: never
     remove_orphans: true
@@ -141,6 +161,8 @@
       - compose
       - -f
       - compose.prod.yaml
+      - -f
+      - docker-compose.replica-override.yml
       - ps
       - --status
       - running
@@ -152,10 +174,10 @@
     - { name: postgres, expected: 1 }
     - { name: neo4j, expected: 1 }
     - { name: eureka, expected: 1 }
-    - { name: users, expected: 2 }
-    - { name: travel, expected: 2 }
-    - { name: payment, expected: 2 }
-    - { name: api-gateway, expected: 2 }
+    - { name: users, expected: {{ replica_count | default(1) }} }
+    - { name: travel, expected: {{ replica_count | default(1) }} }
+    - { name: payment, expected: {{ replica_count | default(1) }} }
+    - { name: api-gateway, expected: {{ replica_count | default(1) }} }
     - { name: frontend, expected: 1 }
   register: running_service_counts
   changed_when: false

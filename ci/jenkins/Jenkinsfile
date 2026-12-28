@@ -18,6 +18,11 @@ pipeline {
             choices: ['DEPLOY', 'ROLLBACK'],
             description: 'Choose deployment operation'
         )
+        choice(
+            name: 'REPLICA_COUNT',
+            choices: ['1', '2'],
+            description: 'Replicas for users/travel/payment/api-gateway (1 recommended on 10GB VM)'
+        )
     }
 
     options {
@@ -222,9 +227,9 @@ pipeline {
                         sh 'ci/jenkins/scripts/prepare-production-env.sh "$PROD_ENV_FILE"'
 
                         try {
-                            echo "Deploying release: ${imageTag}"
+                            echo "Deploying release: ${imageTag} (replicas: ${REPLICA_COUNT})"
                             sh "ci/jenkins/scripts/tag-images.sh '${imageTag}' prod ${deployServices.join(' ')}"
-                            sh 'ci/jenkins/scripts/deploy-ansible.sh'
+                            sh "REPLICA_COUNT='${REPLICA_COUNT}' ci/jenkins/scripts/deploy-ansible.sh"
                             sh "ci/jenkins/scripts/record-release.sh deploy '${releaseDir}' '${imageTag}'"
                             echo "Production release recorded: ${imageTag}"
                         } catch (Exception deployError) {
