@@ -51,6 +51,7 @@ public enum Privilege {
     // Manager dashboard
     MANAGER_DASHBOARD_READ,
     MANAGER_TRAVELERS_READ,
+    MANAGER_PUBLIC_PAGE_READ,
 
     // Recommendations
     RECOMMENDATION_READ

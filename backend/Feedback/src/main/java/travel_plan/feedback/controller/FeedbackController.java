@@ -7,8 +7,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import travel_plan.feedback.dto.request.CreateFeedbackRequest;
 import travel_plan.feedback.dto.response.FeedbackResponse;
+import travel_plan.feedback.dto.response.ManagerRatingsResponse;
 import travel_plan.feedback.service.FeedbackService;
 
 import java.util.List;
@@ -20,6 +23,14 @@ import java.util.UUID;
 public class FeedbackController {
 
     private final FeedbackService feedbackService;
+
+    @GetMapping("/managers/{managerId}/ratings")
+    public ResponseEntity<ManagerRatingsResponse> getManagerRatings(
+            @PathVariable UUID managerId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+        return ResponseEntity.ok(feedbackService.getPublicManagerRatings(managerId, page, size));
+    }
 
     @PostMapping("/travels/{travelId}")
     public ResponseEntity<FeedbackResponse> create(

@@ -51,6 +51,11 @@ spring:
               predicates:
                 - Path=/api/travels/**
 
+            - id: travel-manager-stats
+              uri: lb://travel
+              predicates:
+                - Path=/api/managers/**
+
             - id: travel-subscriptions
               uri: lb://travel
               predicates:

@@ -29,6 +29,7 @@ describe('TravelFeedback', () => {
     finalPrice: 1000,
     currency: 'MAD',
     status: TravelStatus.PUBLISHED,
+    createdBy: 'manager-1',
     images: [],
     destinations: [],
     transportations: [],

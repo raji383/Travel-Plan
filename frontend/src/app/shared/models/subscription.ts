@@ -4,6 +4,11 @@ export type SubscriptionStatus =
   | 'CANCELLED'
   | 'EXPIRED';
 
+export interface TravelerStats {
+  pastTrips: number;
+  cancellations: number;
+}
+
 export interface TravelSubscription {
   id: string;
   travelId: string;

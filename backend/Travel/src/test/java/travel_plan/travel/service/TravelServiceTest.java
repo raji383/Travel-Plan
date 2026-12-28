@@ -40,6 +40,7 @@ import travel_plan.travel.dto.response.MediaResponse;
 import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.ManagerStatsResponse;
 import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
@@ -89,6 +90,24 @@ class TravelServiceTest {
     @Mock
     private SearchIndexingClient searchIndexingClient;
 
+    @Test
+    void managerStatsUsePublishedAndCompletedAggregatesAndConfirmedTravelers() {
+        when(travelRepository.countByCreatedByAndStatus("manager-1", TravelStatus.PUBLISHED)).thenReturn(3L);
+        when(travelRepository.countCompletedByManager(eq("manager-1"), eq(TravelStatus.DRAFT),
+                eq(TravelStatus.CANCELLED), any(LocalDate.class))).thenReturn(2L);
+        when(subscriptionService.countDistinctTravelersServed(eq("manager-1"), any(LocalDate.class))).thenReturn(7L);
+
+        ManagerStatsResponse result = new TravelService(
+                travelRepository, mock(TravelMapper.class), mediaRepository, destinationRepository,
+                travelEventOutboxService, travelIndexDocumentMapper, searchServiceClient,
+                searchIndexingClient, subscriptionService, userServiceClient).getManagerStats("manager-1");
+
+        assertThat(result).isEqualTo(new ManagerStatsResponse(3, 2, 7));
+        verify(travelRepository).countByCreatedByAndStatus("manager-1", TravelStatus.PUBLISHED);
+        verify(travelRepository).countCompletedByManager(eq("manager-1"), eq(TravelStatus.DRAFT),
+                eq(TravelStatus.CANCELLED), any(LocalDate.class));
+    }
+
     @Spy
     private TravelMapper travelMapper = new TravelMapper();
 
@@ -109,16 +128,14 @@ class TravelServiceTest {
     }
 
     @Test
-    void getTravelIdsByManagerReturnsOnlyManagerTravels() {
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                "manager-1", null, List.of(new SimpleGrantedAuthority("ROLE_TRAVEL_MANAGER"))));
+    void internalManagerTravelIdsReturnsOwnedTravelIds() {
         UUID firstId = UUID.randomUUID();
         UUID secondId = UUID.randomUUID();
         Travel first = travel(firstId, "First");
         Travel second = travel(secondId, "Second");
         when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(first, second));
 
-        List<UUID> result = travelService.getTravelIdsByManager("manager-1");
+        List<UUID> result = travelService.getTravelIdsForInternal("manager-1");
 
         assertThat(result).containsExactly(firstId, secondId);
         verify(travelRepository).findByCreatedBy("manager-1");
@@ -643,6 +660,8 @@ class TravelServiceTest {
         other.setCreatedBy("manager-2");
         when(travelRepository.findById(travelId)).thenReturn(Optional.of(other));
         assertForbidden(() -> travelService.cancelTravel(travelId.toString(), "manager-1"));
+        assertForbidden(() -> travelService.update(travelId.toString(),
+                new UpdateTravelRequest("Changed title", null, null, null, null), "manager-1"));
 
         authenticate("traveler-1", "TRAVELER");
         assertForbidden(() -> travelService.cancelTravel(travelId.toString(), "traveler-1"));

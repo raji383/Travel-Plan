@@ -34,6 +34,7 @@ export class Sidebar {
     readonly menuItems: readonly MenuItem[] = [
       { label: 'Home', route: '/home', icon: 'home' },
       { label: 'Profile', route: '/profile', icon: 'person' },
+      { label: 'My stats', route: '/my-stats', icon: 'query_stats' },
       { label: 'Dashboard', route: '/dashboard', icon: 'dashboard', roles: ['ADMIN', 'TRAVEL_MANAGER'] },
     ];
 

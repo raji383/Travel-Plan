@@ -22,6 +22,12 @@ public class AuthorizationPolicy {
     private final PathPattern usersCollection = PathPatternParser.defaultInstance.parse("/api/users");
 
     private final PathPattern userResource = PathPatternParser.defaultInstance.parse("/api/users/{id}");
+    private final PathPattern publicManagerProfile = PathPatternParser.defaultInstance
+            .parse("/api/users/{id}/public-profile");
+    private final PathPattern publicManagerStats = PathPatternParser.defaultInstance
+            .parse("/api/managers/{id}/stats");
+    private final PathPattern publicManagerRatings = PathPatternParser.defaultInstance
+            .parse("/api/feedback/managers/{id}/ratings");
 
     private final PathPattern roleChangeRequests = PathPatternParser.defaultInstance
             .parse("/api/users/role-requests");
@@ -41,6 +47,8 @@ public class AuthorizationPolicy {
     private final PathPattern paymentsSubpath = PathPatternParser.defaultInstance.parse("/api/payments/{*segments}");
     private final PathPattern subscriptionsCollection = PathPatternParser.defaultInstance.parse("/api/subscriptions");
     private final PathPattern subscriptionMine = PathPatternParser.defaultInstance.parse("/api/subscriptions/me");
+    private final PathPattern subscriptionMineStats = PathPatternParser.defaultInstance
+            .parse("/api/subscriptions/me/stats");
     private final PathPattern subscriptionResource = PathPatternParser.defaultInstance.parse("/api/subscriptions/{id}");
     private final PathPattern subscriptionCancel = PathPatternParser.defaultInstance
             .parse("/api/subscriptions/{id}/cancel");
@@ -48,8 +56,6 @@ public class AuthorizationPolicy {
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
     private final PathPattern travelSubscriptions = PathPatternParser.defaultInstance
             .parse("/api/travels/{travelId}/subscriptions");
-    private final PathPattern managerTravelIds = PathPatternParser.defaultInstance
-            .parse("/api/travels/internal/managers/{managerId}/travels");
 
     private final PathPattern feedbackTravel =
             PathPatternParser.defaultInstance.parse("/api/feedback/travels/{travelId}");
@@ -77,6 +83,8 @@ public class AuthorizationPolicy {
                 || path.startsWith("/api/subscriptions/")
                 || path.equals("/api/travels")
                 || path.startsWith("/api/travels/")
+                || path.equals("/api/managers")
+                || path.startsWith("/api/managers/")
                 || path.equals("/api/feedback")
                 || path.startsWith("/api/feedback/")
                 || path.equals("/api/recommendations")
@@ -93,12 +101,15 @@ public class AuthorizationPolicy {
         boolean feedbackMineMatch = feedbackMine.matches(pathContainer);
         boolean feedbackManagerMatch = feedbackManager.matches(pathContainer);
         boolean feedbackAdminMatch = feedbackAdmin.matches(pathContainer);
+        boolean publicManagerRatingsMatch = publicManagerRatings.matches(pathContainer);
         boolean feedbackResourceMatch = feedbackResource.matches(pathContainer);
         boolean recommendationsMatch = recommendationsCollection.matches(pathContainer)
                 || recommendationsSubpath.matches(pathContainer);
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
+        boolean publicManagerProfileMatch = publicManagerProfile.matches(pathContainer);
+        boolean publicManagerStatsMatch = publicManagerStats.matches(pathContainer);
         boolean roleChangeRequestsMatch = roleChangeRequests.matches(pathContainer);
         boolean roleChangeRequestApproveMatch = roleChangeRequestApprove.matches(pathContainer);
         boolean roleChangeRequestRejectMatch = roleChangeRequestReject.matches(pathContainer);
@@ -109,11 +120,11 @@ public class AuthorizationPolicy {
         boolean paymentsSubpathMatch = paymentsSubpath.matches(pathContainer);
         boolean subscriptionsCollectionMatch = subscriptionsCollection.matches(pathContainer);
         boolean subscriptionMineMatch = subscriptionMine.matches(pathContainer);
+        boolean subscriptionMineStatsMatch = subscriptionMineStats.matches(pathContainer);
         boolean subscriptionResourceMatch = subscriptionResource.matches(pathContainer);
         boolean subscriptionCancelMatch = subscriptionCancel.matches(pathContainer);
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
-        boolean managerTravelIdsMatch = managerTravelIds.matches(pathContainer);
         boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
 
         if (managerPaypalEmail.matches(pathContainer)
@@ -130,6 +141,11 @@ public class AuthorizationPolicy {
         // Feedback authorization
         if (method == HttpMethod.POST && feedbackTravelMatch) {
             return Optional.of(Privilege.FEEDBACK_CREATE);
+        }
+
+        if (method == HttpMethod.GET
+                && publicManagerRatingsMatch) {
+            return Optional.of(Privilege.MANAGER_PUBLIC_PAGE_READ);
         }
 
         if (method == HttpMethod.GET
@@ -167,6 +183,10 @@ public class AuthorizationPolicy {
 
         if (method == HttpMethod.GET && (collection || resource)) {
             return Optional.of(Privilege.USER_READ_ALL);
+        }
+
+        if (method == HttpMethod.GET && (publicManagerProfileMatch || publicManagerStatsMatch)) {
+            return Optional.of(Privilege.MANAGER_PUBLIC_PAGE_READ);
         }
 
         if (method == HttpMethod.POST && collection) {
@@ -209,7 +229,8 @@ public class AuthorizationPolicy {
             }
         }
 
-        if (subscriptionsCollectionMatch || subscriptionMineMatch || subscriptionResourceMatch) {
+        if (subscriptionsCollectionMatch || subscriptionMineMatch || subscriptionMineStatsMatch
+                || subscriptionResourceMatch) {
             if (method == HttpMethod.GET) {
                 return Optional.of(Privilege.SUBSCRIPTION_READ);
             }
@@ -225,10 +246,6 @@ public class AuthorizationPolicy {
 
         if (travelSubscriptionsMatch && method == HttpMethod.GET) {
             return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
-        }
-
-        if (managerTravelIdsMatch && method == HttpMethod.GET) {
-            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
         }
 
         if (travelsCollectionMatch || travelsSubpathMatch) {

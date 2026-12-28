@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import travel_plan.payment.dto.request.CreatePaymentRequest;
 import travel_plan.payment.dto.request.ProviderOption;
 import travel_plan.payment.dto.response.PaymentResponse;
+import travel_plan.payment.dto.response.PaymentStatsResponse;
 import travel_plan.payment.exception.ApiException;
 import travel_plan.payment.service.PaymentService;
 
@@ -39,6 +40,12 @@ public class PaymentController {
     public List<PaymentResponse> mine(
             @RequestHeader(name = "X-Authenticated-User-Id", required = false) String userId) {
         return service.listMine(requireUserId(userId));
+    }
+
+    @GetMapping("/me/stats")
+    public PaymentStatsResponse myStats(
+            @RequestHeader(name = "X-Authenticated-User-Id", required = false) String userId) {
+        return service.statsMine(requireUserId(userId));
     }
 
     @PostMapping

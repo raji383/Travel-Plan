@@ -18,10 +18,12 @@ import travel_plan.travel.dto.events.SubscriptionExpiredEvent;
 import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.SubscriptionPaymentInfo;
 import travel_plan.travel.dto.response.SubscriptionResponse;
+import travel_plan.travel.dto.response.TravelerStatsResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.SubscriptionStatus;
+import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.repository.SubscriptionRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.model.OutboxEvent;
@@ -42,11 +44,25 @@ public class SubscriptionService {
     private final SubscriptionPaymentReleaseOutboxService paymentReleaseOutboxService;
     private final Clock clock;
 
+    @Transactional(readOnly = true)
+    public long countDistinctTravelersServed(String managerId, LocalDate today) {
+        return subscriptionRepository.countDistinctTravelersServed(
+                managerId, TravelStatus.DRAFT, TravelStatus.CANCELLED, today, SubscriptionStatus.CONFIRMED);
+    }
+
     @Transactional
     public SubscriptionResponse subscribe(UUID travelId, String travelerId) {
+        return subscribe(travelId, travelerId, false);
+    }
+
+    @Transactional
+    public SubscriptionResponse subscribe(UUID travelId, String travelerId, boolean travelManager) {
         // row lock: two travelers cannot take the last seat at the same time
         Travel travel = travelRepository.findByIdForUpdate(travelId)
                 .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        if (travelManager && travelerId.equals(travel.getCreatedBy())) {
+            throw ApiException.forbidden("You cannot subscribe to your own travel");
+        }
         Instant now = clock.instant();
 
         travel.assertSubscribable(LocalDate.now(clock));
@@ -103,6 +119,15 @@ public class SubscriptionService {
     public List<SubscriptionResponse> listMine(String travelerId) {
         return subscriptionRepository.findByTravelerIdOrderByCreatedAtDesc(travelerId)
                 .stream().map(SubscriptionResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TravelerStatsResponse statsMine(String travelerId) {
+        return new TravelerStatsResponse(
+                subscriptionRepository.countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                        travelerId, SubscriptionStatus.CONFIRMED, LocalDate.now(clock), TravelStatus.CANCELLED),
+                subscriptionRepository.countByTravelerIdAndStatusAndCancelledBy(
+                        travelerId, SubscriptionStatus.CANCELLED, travelerId));
     }
 
     @Transactional(readOnly = true)

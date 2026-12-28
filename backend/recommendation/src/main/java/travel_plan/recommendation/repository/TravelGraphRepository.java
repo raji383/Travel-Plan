@@ -20,7 +20,6 @@ import org.springframework.stereotype.Repository;
 import lombok.RequiredArgsConstructor;
 import travel_plan.recommendation.dto.TravelAttributes;
 import travel_plan.recommendation.dto.events.TravelUpsertedEvent;
-import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 
 @Repository
 @RequiredArgsConstructor
@@ -214,13 +213,6 @@ public class TravelGraphRepository {
             MATCH (tr:Traveler {id: $travelerId})-[r:RATED]->(t:Travel {id: $travelId})
             WHERE r.feedbackId = $feedbackId
             DELETE r
-            """;
-
-    private static final String POPULAR_DESTINATIONS = """
-            MATCH (:Travel)-[:VISITS]->(c:City)
-            RETURN c.name AS name, count(*) AS total
-            ORDER BY total DESC
-            LIMIT 5
             """;
 
     private static final String FIND_CANDIDATES = """
@@ -664,17 +656,6 @@ public class TravelGraphRepository {
                 return null;
             });
         }
-    }
-
-    public List<PopularDestinationResponse> findPopularDestinations() {
-        try (var session = driver.session()) {
-            return session.run(POPULAR_DESTINATIONS)
-                    .list(TravelGraphRepository::toPopularDestination);
-        }
-    }
-
-    private static PopularDestinationResponse toPopularDestination(Record record) {
-        return new PopularDestinationResponse(record.get("name").asString(), record.get("total").asLong());
     }
 
     public List<TravelAttributes> findCandidates(LocalDate today, int limit) {

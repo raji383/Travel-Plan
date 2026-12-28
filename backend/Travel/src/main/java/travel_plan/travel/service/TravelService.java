@@ -23,6 +23,7 @@ import travel_plan.travel.dto.response.PageResponse;
 import travel_plan.travel.dto.response.TravelDetailResponse;
 import travel_plan.travel.dto.response.TravelResponse;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.dto.response.ManagerStatsResponse;
 import travel_plan.travel.dto.response.TravelSuggestionDto;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
@@ -129,19 +130,23 @@ public class TravelService {
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> getTravelIdsByManager(String managerId) {
-        String currentUserId = getCurrentUserId();
-        String currentRole = getCurrentRole();
-        if (!"TRAVEL_MANAGER".equals(currentRole)) {
-            throw ApiException.forbidden("Only travel managers can access manager travels");
-        }
-        if (!currentUserId.equals(managerId)) {
-            throw ApiException.forbidden("You can only access your own travels");
-        }
-        return travelRepository.findByCreatedBy(managerId)
-                .stream()
-                .map(Travel::getId)
-                .toList();
+    public List<UUID> getTravelIdsForInternal(String managerId) {
+        return travelRepository.findByCreatedBy(managerId).stream().map(Travel::getId).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasPublishedTravels(String managerId) {
+        return travelRepository.existsByCreatedByAndStatus(managerId, TravelStatus.PUBLISHED);
+    }
+
+    @Transactional(readOnly = true)
+    public ManagerStatsResponse getManagerStats(String managerId) {
+        LocalDate today = LocalDate.now();
+        return new ManagerStatsResponse(
+                travelRepository.countByCreatedByAndStatus(managerId, TravelStatus.PUBLISHED),
+                travelRepository.countCompletedByManager(managerId, TravelStatus.DRAFT,
+                        TravelStatus.CANCELLED, today),
+                subscriptionService.countDistinctTravelersServed(managerId, today));
     }
 
     @Transactional(readOnly = true)

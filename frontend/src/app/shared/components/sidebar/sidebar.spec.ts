@@ -78,4 +78,21 @@ describe('Sidebar', () => {
     ).map((link) => link.getAttribute('href'));
     expect(links).toContain('/dashboard');
   });
+
+  it.each(['TRAVELER', 'TRAVEL_MANAGER', 'ADMIN'] as const)(
+    'shows My stats to %s users', async (role) => {
+      authService.getMe.mockReturnValue(of({
+        id: 'user-1', username: 'User', email: 'user@example.com', role,
+        lastName: null, phone: null, enabled: true,
+      }));
+      const roleFixture = TestBed.createComponent(Sidebar);
+      roleFixture.detectChanges();
+      await roleFixture.whenStable();
+
+      const links = Array.from(
+        (roleFixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'),
+      ).map((link) => link.getAttribute('href'));
+      expect(links).toContain('/my-stats');
+    },
+  );
 });

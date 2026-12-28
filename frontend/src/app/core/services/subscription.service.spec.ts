@@ -27,6 +27,13 @@ describe('SubscriptionService', () => {
     request.flush([]);
   });
 
+  it('loads completed trip and cancellation totals for the profile', () => {
+    service.statsMine().subscribe();
+    const request = http.expectOne(`${apiUrl}/subscriptions/me/stats`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ pastTrips: 2, cancellations: 1 });
+  });
+
   it('creates a subscription and checks availability through the travel API', () => {
     service.subscribeToTravel('travel 1').subscribe();
     const create = http.expectOne(`${apiUrl}/travels/travel%201/subscriptions`);

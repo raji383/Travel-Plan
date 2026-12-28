@@ -14,7 +14,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import travel_plan.recommendation.dto.response.RecommendationResponse;
-import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 import travel_plan.recommendation.dto.response.TravelHistoryResponse;
 import travel_plan.recommendation.service.RecommendationService;
 import travel_plan.recommendation.service.TravelGraphService;
@@ -33,11 +32,6 @@ public class RecommendationController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(50) int limit,
             Authentication authentication) {
         return ResponseEntity.ok(recommendationService.getRecommendations(limit));
-    }
-
-    @GetMapping("/destinations/popular")
-    public ResponseEntity<List<PopularDestinationResponse>> getPopularDestinations() {
-        return ResponseEntity.ok(travelGraphService.getPopularDestinations());
     }
 
     @GetMapping("/history")

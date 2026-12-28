@@ -24,6 +24,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -32,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 import travel_plan.feedback.client.TravelServiceClient;
 import travel_plan.feedback.client.dto.SubscriptionSnapshot;
 import travel_plan.feedback.client.dto.TravelSnapshot;
+import travel_plan.feedback.client.dto.ManagerTravelSummary;
 import travel_plan.feedback.dto.request.CreateFeedbackRequest;
 import travel_plan.feedback.model.Feedback;
 import travel_plan.feedback.repository.FeedbackRepository;
@@ -55,6 +58,24 @@ class FeedbackServiceTest {
     void setUp() {
         authentication = new UsernamePasswordAuthenticationToken(USER_ID, "",
                 List.of(new SimpleGrantedAuthority("ROLE_TRAVELER")));
+    }
+
+    @Test
+    void publicManagerRatingsReturnsEmptyAverageWhenManagerHasNoRatings() {
+        UUID managerId = UUID.randomUUID();
+        UUID managedTravelId = UUID.randomUUID();
+        when(travelServiceClient.getManagerTravelIds(managerId.toString())).thenReturn(List.of(managedTravelId));
+        when(feedbackRepository.getRatingAggregate(List.of(managedTravelId))).thenReturn(new Object[] { null, 0L });
+        when(feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(eq(List.of(managedTravelId)),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
+        when(travelServiceClient.getTravelSummaries(List.of(managedTravelId)))
+                .thenReturn(List.of(new ManagerTravelSummary(managedTravelId, "Atlas trip")));
+
+        var result = service.getPublicManagerRatings(managerId, 0, 10);
+
+        assertThat(result.average()).isNull();
+        assertThat(result.count()).isZero();
+        assertThat(result.ratings()).isEmpty();
     }
 
     @Test
@@ -232,7 +253,7 @@ class FeedbackServiceTest {
     void getManagerFeedbackReturnsOnlyFeedbackForOwnedTravels() {
         var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
         var feedback = feedback(TRAVEL_ID, "manager-review");
-        when(travelServiceClient.getManagerTravelIds("manager-1", "manager-1", "TRAVEL_MANAGER"))
+        when(travelServiceClient.getManagerTravelIds("manager-1"))
                 .thenReturn(List.of(TRAVEL_ID));
         when(feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(List.of(TRAVEL_ID)))
                 .thenReturn(List.of(feedback));
@@ -247,7 +268,7 @@ class FeedbackServiceTest {
     @Test
     void getManagerFeedbackReturnsEmptyWhenManagerOwnsNoTravels() {
         var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
-        when(travelServiceClient.getManagerTravelIds("manager-1", "manager-1", "TRAVEL_MANAGER"))
+        when(travelServiceClient.getManagerTravelIds("manager-1"))
                 .thenReturn(List.of());
 
         var result = service.getManagerFeedback(managerAuth);
@@ -260,7 +281,7 @@ class FeedbackServiceTest {
     void getManagerFeedbackRejectsAdminAndTraveler() {
         assertForbidden(() -> service.getManagerFeedback(authFor("admin-1", "ROLE_ADMIN")));
         assertForbidden(() -> service.getManagerFeedback(authFor("traveler-1", "ROLE_TRAVELER")));
-        verify(travelServiceClient, never()).getManagerTravelIds(any(), any(), any());
+        verify(travelServiceClient, never()).getManagerTravelIds(any());
     }
 
     @Test

@@ -48,6 +48,7 @@ describe('TravelDetails', () => {
     finalPrice: 800,
     currency: 'MAD',
     status: TravelStatus.PUBLISHED,
+    createdBy: 'manager-1',
     images: [{ id: 'image-1', publicId: 'cover', url: '/cover.jpg' }],
     destinations: [{
       id: 'destination-1',

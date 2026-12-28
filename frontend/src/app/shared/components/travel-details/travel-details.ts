@@ -25,6 +25,7 @@ import { SubscriptionService } from '../../../core/services/subscription.service
 import { CheckoutPaymentService } from '../../../core/services/checkout-payment.service';
 import { CheckoutRedirectService } from '../../../core/services/checkout-redirect.service';
 import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
+import { RouterLink } from '@angular/router';
 import { TravelSubscription } from '../../models/subscription';
 
 type LoadError = 'none' | 'notfound' | 'failed';
@@ -70,7 +71,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, TravelFeedback],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, TravelFeedback, RouterLink],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',

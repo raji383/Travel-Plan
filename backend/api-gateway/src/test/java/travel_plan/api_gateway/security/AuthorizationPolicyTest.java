@@ -31,10 +31,10 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/feedback"));
         assertTrue(policy.isProtectedAdministrationPath("/api/feedback/admin"));
         assertTrue(policy.isProtectedAdministrationPath("/api/feedback/manager"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/managers/123/stats"));
         assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertTrue(policy.isProtectedAdministrationPath("/api/recommendations"));
         assertTrue(policy.isProtectedAdministrationPath("/api/recommendations/history"));
-        assertTrue(policy.isProtectedAdministrationPath("/api/recommendations/destinations/popular"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
@@ -75,6 +75,18 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.USER_DELETE),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/users/123"));
+    }
+
+    @Test
+    void mapsPublicManagerPageEndpointsForDedicatedPrivilege() {
+        assertEquals(Optional.of(Privilege.MANAGER_PUBLIC_PAGE_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/users/123/public-profile"));
+        assertEquals(Optional.of(Privilege.MANAGER_PUBLIC_PAGE_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/managers/123/stats"));
+        assertEquals(Optional.of(Privilege.MANAGER_PUBLIC_PAGE_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/managers/123/ratings"));
+        assertEquals(Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.GET, "/internal/travels/managers/123/travel-ids"));
     }
 
     @Test
@@ -121,6 +133,9 @@ class AuthorizationPolicyTest {
                 Optional.of(Privilege.PAYMENT_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/payments/123"));
         assertEquals(
+                Optional.of(Privilege.PAYMENT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/payments/me/stats"));
+        assertEquals(
                 Optional.of(Privilege.PAYMENT_CREATE),
                 policy.requiredPrivilege(HttpMethod.POST, "/api/payments/123/confirm"));
         assertEquals(
@@ -133,6 +148,9 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.SUBSCRIPTION_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/subscriptions/me"));
+        assertEquals(
+                Optional.of(Privilege.SUBSCRIPTION_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/subscriptions/me/stats"));
         assertEquals(
                 Optional.of(Privilege.SUBSCRIPTION_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/subscriptions/sub-123"));
@@ -170,18 +188,6 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.TRAVEL_DELETE),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/travels/123"));
-    }
-
-    @Test
-    void mapsManagerTravelIdsToManagerDashboardReadBeforeGenericTravelRule() {
-        assertEquals(
-                Optional.of(Privilege.MANAGER_DASHBOARD_READ),
-                policy.requiredPrivilege(
-                        HttpMethod.GET, "/api/travels/internal/managers/manager-1/travels"));
-        assertEquals(
-                Optional.of(Privilege.TRAVEL_READ),
-                policy.requiredPrivilege(
-                        HttpMethod.GET, "/api/travels/internal/managers/manager-1/other"));
     }
 
     @Test
@@ -250,10 +256,6 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.RECOMMENDATION_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/recommendations/history"));
-        assertEquals(
-                Optional.of(Privilege.RECOMMENDATION_READ),
-                policy.requiredPrivilege(
-                        HttpMethod.GET, "/api/recommendations/destinations/popular"));
         assertEquals(
                 Optional.empty(),
                 policy.requiredPrivilege(HttpMethod.POST, "/api/recommendations"));

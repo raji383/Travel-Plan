@@ -19,6 +19,21 @@ class RolePrivilegeMapperTest {
     }
 
     @Test
+    void allTravelerRolesCanReadTheirOwnTravelAndPaymentStats() {
+        for (String role : new String[] { "TRAVELER", "TRAVEL_MANAGER", "ADMIN" }) {
+            assertTrue(mapper.hasPrivilege(role, Privilege.SUBSCRIPTION_READ));
+            assertTrue(mapper.hasPrivilege(role, Privilege.PAYMENT_READ));
+        }
+    }
+
+    @Test
+    void allThreeRolesCanReadPublicManagerPages() {
+        for (String role : new String[] { "TRAVELER", "TRAVEL_MANAGER", "ADMIN" }) {
+            assertTrue(mapper.hasPrivilege(role, Privilege.MANAGER_PUBLIC_PAGE_READ));
+        }
+    }
+
+    @Test
     void deniesPrivilegesToUsersAndUnknownRoles() {
         assertFalse(mapper.hasPrivilege("USER", Privilege.USER_READ_ALL));
         assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.USER_READ_ALL));
@@ -42,6 +57,8 @@ class RolePrivilegeMapperTest {
         assertFalse(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.PAYMENT_GATEWAY_CREATE));
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.SUBSCRIPTION_READ));
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.SUBSCRIPTION_CREATE));
+        assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.TRAVEL_READ));
+        assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.PAYMENT_READ));
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.MANAGER_TRAVELERS_READ));
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.MANAGER_DASHBOARD_READ));
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.FEEDBACK_READ));

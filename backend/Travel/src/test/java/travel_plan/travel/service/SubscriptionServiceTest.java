@@ -54,6 +54,42 @@ class SubscriptionServiceTest {
 
     private Travel travel;
 
+    @Test
+    void statsMineCountsEndedConfirmedTripsAndOnlyTravelerInitiatedCancellations() {
+        when(subscriptionRepository.countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "traveler-1", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED))
+                .thenReturn(4L);
+        when(subscriptionRepository.countByTravelerIdAndStatusAndCancelledBy(
+                "traveler-1", SubscriptionStatus.CANCELLED, "traveler-1")).thenReturn(2L);
+
+        var stats = service.statsMine("traveler-1");
+
+        assertThat(stats.pastTrips()).isEqualTo(4);
+        assertThat(stats.cancellations()).isEqualTo(2);
+    }
+
+    @Test
+    void statsMineReturnsZeroCountsForAUserWithNoActivity() {
+        var stats = service.statsMine("new-traveler");
+
+        assertThat(stats.pastTrips()).isZero();
+        assertThat(stats.cancellations()).isZero();
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "new-traveler", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED);
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndCancelledBy(
+                "new-traveler", SubscriptionStatus.CANCELLED, "new-traveler");
+    }
+
+    @Test
+    void statsMineScopesBothCountsToTheRequestedTravelerId() {
+        service.statsMine("traveler-1");
+
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "traveler-1", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED);
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndCancelledBy(
+                "traveler-1", SubscriptionStatus.CANCELLED, "traveler-1");
+    }
+
     @BeforeEach
     void setUp() {
         travel = new Travel();
@@ -91,6 +127,51 @@ class SubscriptionServiceTest {
         assertThat(result.amount()).isEqualByComparingTo("100");
         verify(subscriptionRepository).save(any(Subscription.class));
         verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED), any());
+    }
+
+    @Test
+    void managerCanSubscribeToAnotherManagersPublishedTravel() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "manager-2", SubscriptionStatus.PENDING_PAYMENT)).thenReturn(Optional.empty());
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("manager-2"), any())).thenReturn(false);
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now)).thenReturn(0L);
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.subscribe(travel.getId(), "manager-2", true);
+
+        assertThat(result.travelerId()).isEqualTo("manager-2");
+        assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
+        verify(subscriptionRepository).save(any(Subscription.class));
+    }
+
+    @Test
+    void managerCannotReadSubscribersOfAnotherManagersTravel() {
+        when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
+
+        assertThatThrownBy(() -> service.listForTravel(travel.getId(), "manager-2", false))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
+
+        verify(travelRepository).findById(travel.getId());
+        verify(subscriptionRepository, org.mockito.Mockito.never())
+                .findByTravel_IdOrderByCreatedAtDesc(travel.getId());
+    }
+
+    @Test
+    void managerCannotSubscribeToTheirOwnTravel() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+
+        assertThatThrownBy(() -> service.subscribe(travel.getId(), "manager-1", true))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
+
+        verify(travelRepository).findByIdForUpdate(travel.getId());
+        org.mockito.Mockito.verifyNoInteractions(subscriptionRepository);
     }
 
     @Test

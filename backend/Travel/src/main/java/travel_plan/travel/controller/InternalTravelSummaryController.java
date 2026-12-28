@@ -3,6 +3,8 @@ package travel_plan.travel.controller;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.web.bind.annotation.PathVariable;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,5 +24,15 @@ public class InternalTravelSummaryController {
     @GetMapping("/summaries")
     public ResponseEntity<List<TravelSummaryDto>> getTravelSummaries(@RequestParam List<UUID> ids) {
         return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
+    }
+
+    @GetMapping("/managers/{managerId}/travel-ids")
+    public ResponseEntity<List<UUID>> getManagerTravelIds(@PathVariable String managerId) {
+        return ResponseEntity.ok(travelService.getTravelIdsForInternal(managerId));
+    }
+
+    @GetMapping("/managers/{managerId}/eligible")
+    public ResponseEntity<Boolean> managerEligibility(@PathVariable String managerId) {
+        return ResponseEntity.ok(travelService.hasPublishedTravels(managerId));
     }
 }
