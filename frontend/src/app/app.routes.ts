@@ -17,6 +17,7 @@ import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
+import { Recommendations } from './features/recommendations/recommendations';
 
 export const routes: Routes = [
   // Public routes
@@ -44,6 +45,11 @@ export const routes: Routes = [
       {
         path: 'profile',
         component: Profile,
+      },
+      {
+        path: 'recommendations',
+        component: Recommendations,
+        canActivate: [roleGuard(['TRAVELER'])],
       },
       {
         path: 'checkout/return',
