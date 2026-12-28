@@ -173,7 +173,7 @@ public class FeedbackService {
                         return new ManagerRatingsResponse(null, 0, List.of(), page, size, 0);
                 }
 
-                Object[] aggregate = feedbackRepository.getRatingAggregate(travelIds);
+                Object[] aggregate = feedbackRepository.getRatingAggregate(travelIds).get(0);
                 Double average = aggregate[0] == null ? null : ((Number) aggregate[0]).doubleValue();
                 long count = ((Number) aggregate[1]).longValue();
                 var feedbackPage = feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(

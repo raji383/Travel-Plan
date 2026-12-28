@@ -65,7 +65,8 @@ class FeedbackServiceTest {
         UUID managerId = UUID.randomUUID();
         UUID managedTravelId = UUID.randomUUID();
         when(travelServiceClient.getManagerTravelIds(managerId.toString())).thenReturn(List.of(managedTravelId));
-        when(feedbackRepository.getRatingAggregate(List.of(managedTravelId))).thenReturn(new Object[] { null, 0L });
+        when(feedbackRepository.getRatingAggregate(List.of(managedTravelId)))
+                .thenReturn(List.<Object[]>of(new Object[] { null, 0L }));
         when(feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(eq(List.of(managedTravelId)),
                 any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
         when(travelServiceClient.getTravelSummaries(List.of(managedTravelId)))
@@ -76,6 +77,30 @@ class FeedbackServiceTest {
         assertThat(result.average()).isNull();
         assertThat(result.count()).isZero();
         assertThat(result.ratings()).isEmpty();
+    }
+
+    @Test
+    void publicManagerRatingsReturnsAggregateAndAnonymousRatings() {
+        UUID managerId = UUID.randomUUID();
+        UUID managedTravelId = UUID.randomUUID();
+        Feedback feedback = feedback(managedTravelId, "A lovely trip");
+        feedback.setCreatedAt(Instant.parse("2026-01-02T03:04:05Z"));
+        when(travelServiceClient.getManagerTravelIds(managerId.toString())).thenReturn(List.of(managedTravelId));
+        when(feedbackRepository.getRatingAggregate(List.of(managedTravelId)))
+                .thenReturn(List.<Object[]>of(new Object[] { 4.5, 2L }));
+        when(feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(eq(List.of(managedTravelId)),
+                any(Pageable.class))).thenReturn(new PageImpl<>(List.of(feedback)));
+        when(travelServiceClient.getTravelSummaries(List.of(managedTravelId)))
+                .thenReturn(List.of(new ManagerTravelSummary(managedTravelId, "Atlas trip")));
+
+        var result = service.getPublicManagerRatings(managerId, 0, 10);
+
+        assertThat(result.average()).isEqualTo(4.5);
+        assertThat(result.count()).isEqualTo(2);
+        assertThat(result.ratings()).hasSize(1);
+        assertThat(result.ratings().get(0).travelTitle()).isEqualTo("Atlas trip");
+        assertThat(result.ratings().get(0).comment()).isEqualTo("A lovely trip");
+        assertThat(result.ratings().get(0).date()).isEqualTo(Instant.parse("2026-01-02T03:04:05Z"));
     }
 
     @Test
