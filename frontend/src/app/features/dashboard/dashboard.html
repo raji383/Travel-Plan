@@ -7,6 +7,10 @@
   </div>
 
   <div class="section-tabs" role="tablist" aria-label="Dashboard sections">
+    @if (isAdmin()) { <a routerLink="admin-stats" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+      Overview
+    </a> }
     @if (isAdmin()) { <a routerLink="users" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">group</span>
       Users

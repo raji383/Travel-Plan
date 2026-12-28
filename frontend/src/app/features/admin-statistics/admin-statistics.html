@@ -1,0 +1,75 @@
+<main class="admin-page" aria-labelledby="admin-stats-title">
+  <header class="page-head"><div><p class="eyebrow">ADMINISTRATION</p><h1 id="admin-stats-title">Platform overview</h1><p class="intro">Global activity, platform revenue and performance across all travelers and managers.</p></div><button class="refresh-button" type="button" (click)="load()" [disabled]="loading()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button></header>
+
+  @if (loading()) {
+    <section class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span><p>Loading platform statistics…</p></section>
+  } @else if (error()) {
+    <section class="state error" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()">Try again</button></section>
+  } @else {
+    <section class="kpi-grid" aria-label="Platform summary">
+      <article class="kpi"><span>Total users</span><strong>{{ users().length }}</strong><small>{{ travelers() }} travelers · {{ managers() }} managers</small><i class="material-symbols-outlined blue">group</i></article>
+      <article class="kpi"><span>Total travels</span><strong>{{ travels().length }}</strong><small>{{ publishedTravels() }} published</small><i class="material-symbols-outlined violet">luggage</i></article>
+      <article class="kpi"><span>Total subscriptions</span><strong>{{ allSubscriptions().length }}</strong><small>Across all platform travels</small><i class="material-symbols-outlined amber">confirmation_number</i></article>
+      <article class="kpi"><span>Total transactions</span><strong>{{ payments()?.transactions?.length ?? 0 }}</strong><small>Payment attempts and captures</small><i class="material-symbols-outlined green">payments</i></article>
+    </section>
+
+    <section class="summary-strip" aria-label="Platform financial and rating summary">
+      <article><span>Platform revenue</span><strong>{{ amountText(platformRevenue()) }}</strong><small>Commission after refunds</small></article>
+      <article><span>Total refunds</span><strong>{{ amountText(totalRefunds()) }}</strong><small>Refunded transactions</small></article>
+      <article><span>Manager earnings</span><strong>{{ amountText(totalManagerEarnings()) }}</strong><small>After platform commission</small></article>
+      <article><span>Pending payouts</span><strong>{{ amountText(pendingPayouts()) }}</strong><small>Outstanding earnings</small></article>
+      <article><span>Average platform rating</span><strong>{{ feedback().length ? (averageRating() | number:'1.1-1') + ' / 5' : '—' }}</strong><small>{{ feedback().length }} traveler reviews</small></article>
+    </section>
+
+    <section class="dashboard-grid">
+      <article class="panel revenue-panel">
+        <header class="panel-head"><div><p class="eyebrow">PLATFORM REVENUE</p><h2>Monthly commission</h2><p>Commission retained by the platform, in the selected currency.</p></div><label>Currency <select [value]="selectedCurrency()" (change)="selectedCurrency.set($any($event.target).value)">@for (currency of currencies(); track currency) { <option [value]="currency">{{ currency }}</option> }</select></label></header>
+        @if (!payments()?.earnings?.length) { <p class="empty-note">Commission history will appear after successful transactions.</p> }
+        @else { <div class="legend"><span><i class="revenue-dot"></i>Platform commission</span></div><div class="chart" role="img" [attr.aria-label]="'Monthly platform commission in ' + selectedCurrency()">@for (month of monthlyTrend(); track $index) { <div class="chart-col"><div class="bar-area"><i [style.height.%]="month.platformRevenue / maxMonthlyRevenue() * 100" [title]="money(month.platformRevenue, selectedCurrency())"></i></div><span>{{ month.label }}</span></div> }</div> }
+      </article>
+
+      <article class="panel growth-panel">
+        <header class="panel-head"><div><p class="eyebrow">PLATFORM GROWTH</p><h2>Travel and subscription growth</h2><p>Travel starts and subscription activity over the last 12 months.</p></div></header>
+        @if (!allSubscriptions().length && !travels().length) { <p class="empty-note">Travel and subscription activity will appear here.</p> }
+        @else { <div class="legend"><span><i class="revenue-dot"></i>Travel starts</span><span><i class="subscription-dot"></i>Subscriptions</span></div><div class="growth-chart" role="img" aria-label="Travel starts and subscriptions per month for the last 12 months">@for (month of monthlyTrend(); track $index) { <div class="chart-col"><div class="bar-area"><i class="travel-bar" [style.height.%]="month.travels / maxMonthlySubscriptions() * 100" [title]="month.travels + ' travel starts'"></i><i class="subscription-bar" [style.height.%]="month.subscriptions / maxMonthlySubscriptions() * 100" [title]="month.subscriptions + ' subscriptions'"></i></div><span>{{ month.label }}</span></div> }</div> }
+        <div class="rating-summary"><span>Average platform rating</span><strong>★ {{ feedback().length ? (averageRating() | number:'1.1-1') : '—' }} <small>/ 5</small></strong></div>
+      </article>
+
+      <article class="panel ranking-panel">
+        <header class="panel-head"><div><p class="eyebrow">MANAGER PERFORMANCE</p><h2>Top managers by earnings</h2></div><span class="muted">{{ selectedCurrency() }}</span></header>
+        @if (!managerRanking().length) { <p class="empty-note">Manager earnings will appear here after successful payments.</p> }
+        @else { <ol class="ranking-list">@for (manager of managerRanking().slice(0, 5); track manager.managerId; let i = $index) { <li><span class="rank-number">{{ i + 1 }}</span><div class="rank-detail"><strong>{{ manager.name }}</strong><small>{{ manager.travelCount }} earning travels</small><i><b [style.width.%]="manager.selectedAmount / maximumSelectedManagerEarnings() * 100"></b></i></div><strong class="rank-value">{{ selectedMoney(manager.amounts) }}</strong></li> }</ol> }
+      </article>
+
+      <article class="panel payment-panel">
+        <header class="panel-head"><div><p class="eyebrow">PAYMENTS</p><h2>Transactions and refunds</h2></div></header>
+        @if (!paymentStatuses().length) { <p class="empty-note">Payment activity will appear here.</p> }
+        @else { <div class="status-list">@for (item of paymentStatuses(); track item[0]) { <div><span><i [class]="'status-dot ' + statusClass(item[0])"></i>{{ item[0].replace('_', ' ') }}</span><strong>{{ item[1] }}</strong></div> }</div><div class="refund-total"><span>Total refunded</span><strong>{{ amountText(totalRefunds()) }}</strong></div> }
+      </article>
+
+      <article class="panel travel-rank-panel">
+        <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>Top travels by subscriptions</h2></div><a routerLink="/dashboard/travels">All travels</a></header>
+        @if (!topBySubscriptions().length) { <p class="empty-note">Travel subscription rankings will appear here.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Status</th><th>Subscriptions</th><th>Rating</th></tr></thead><tbody>@for (item of topBySubscriptions(); track item.travel.id) { <tr><td><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a></td><td><span [class]="'status ' + statusClass(item.travel.status)">{{ item.travel.status }}</span></td><td>{{ item.subscriptions.length }}</td><td>{{ item.reviewCount ? (item.average | number:'1.1-1') + ' / 5' : '—' }}</td></tr> }</tbody></table></div> }
+      </article>
+
+      <article class="panel travel-revenue-panel">
+        <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>Top travels by revenue</h2></div><span class="muted">{{ selectedCurrency() }}</span></header>
+        @if (!topByRevenue().length || !hasSelectedTravelRevenue()) { <p class="empty-note">Revenue ranking will appear after travel payments are captured.</p> }
+        @else { <div class="performance-list">@for (item of topByRevenue().slice(0, 5); track item.travel.id) { <div><span><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a><strong>{{ money(item.selectedRevenue, selectedCurrency()) }}</strong></span><i><b [style.width.%]="item.selectedRevenue / maximumSelectedTravelRevenue() * 100"></b></i></div> }</div> }
+      </article>
+
+      <article class="panel history-panel">
+        <header class="panel-head"><div><p class="eyebrow">COMPLETED TRAVELS</p><h2>Historical travels and feedback</h2></div><a routerLink="feedback">All feedback</a></header>
+        @if (!historicalTravels().length) { <p class="empty-note">Completed travels and their feedback will appear here.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Travel dates</th><th>Subscriptions</th><th>Reviews</th><th>Average rating</th></tr></thead><tbody>@for (item of historicalTravels(); track item.travel.id) { <tr><td><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a></td><td>{{ item.travel.startDate | date:'MMM d, y' }} – {{ item.travel.endDate | date:'MMM d, y' }}</td><td>{{ item.subscriptions.length }}</td><td>{{ item.reviewCount }}</td><td>{{ item.reviewCount ? (item.average | number:'1.1-1') + ' / 5' : '—' }}</td></tr> }</tbody></table></div> }
+      </article>
+
+      <article class="panel transactions-panel">
+        <header class="panel-head"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Latest transactions</h2></div></header>
+        @if (!recentTransactions().length) { <p class="empty-note">No transactions yet.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Date</th><th>Status</th><th>Amount</th></tr></thead><tbody>@for (transaction of recentTransactions(); track transaction.id) { <tr><td>{{ travelTitle(transaction.travelId) }}</td><td>{{ transaction.createdAt | date:'MMM d, y' }}</td><td><span [class]="'status ' + statusClass(transaction.status)">{{ transaction.status.replace('_', ' ') }}</span></td><td>{{ money(transaction.amount, transaction.currency) }}</td></tr> }</tbody></table></div> }
+      </article>
+    </section>
+  }
+</main>

@@ -17,6 +17,8 @@ public class AuthorizationPolicy {
             .parse("/api/users/me/paypal-email");
     private final PathPattern paymentsEarnings = PathPatternParser.defaultInstance
             .parse("/api/payments/earnings/{*segments}");
+    private final PathPattern adminPaymentsOverview = PathPatternParser.defaultInstance
+            .parse("/api/payments/admin/overview");
     private final PathPattern paymentsPayouts = PathPatternParser.defaultInstance
             .parse("/api/payments/payouts/{*segments}");
     private final PathPattern usersCollection = PathPatternParser.defaultInstance.parse("/api/users");
@@ -142,6 +144,9 @@ public class AuthorizationPolicy {
         if (paymentsPayouts.matches(pathContainer)
                 && (method == HttpMethod.GET || method == HttpMethod.POST)) {
             return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
+        }
+        if (adminPaymentsOverview.matches(pathContainer) && method == HttpMethod.GET) {
+            return Optional.of(Privilege.PAYMENT_GATEWAY_READ);
         }
         // Feedback authorization
         if (method == HttpMethod.POST && feedbackTravelMatch) {

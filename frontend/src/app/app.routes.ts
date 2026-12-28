@@ -15,6 +15,7 @@ import { RoleRequests } from './features/dashboard/role-requests';
 import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { ManagerStatistics } from './features/manager-statistics/manager-statistics';
+import { AdminStatistics } from './features/admin-statistics/admin-statistics';
 import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
 import { MyStats } from './features/my-stats/my-stats';
@@ -88,6 +89,11 @@ export const routes: Routes = [
         component: Dashboard,
         canActivate: [roleGuard(['ADMIN', 'TRAVEL_MANAGER'])],
         children: [
+          {
+            path: 'admin-stats',
+            component: AdminStatistics,
+            canActivate: [roleGuard(['ADMIN'])],
+          },
           {
             path: 'manager-stats',
             component: ManagerStatistics,
