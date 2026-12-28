@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -79,13 +80,41 @@ class SubscriptionServiceTest {
         when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
         when(subscriptionRepository.findByTravel_IdOrderByCreatedAtDesc(travel.getId())).thenReturn(List.of(subscription));
         when(userServiceClient.getUserSummary(travelerId))
-                .thenReturn(new UserSummaryResponse(travelerId, "Taylor", "taylor@example.test"));
+                .thenReturn(new UserSummaryResponse(travelerId, "Taylor", "taylor@example.test", "Reed"));
 
         var result = service.listForTravel(travel.getId(), "manager-1", false);
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).travelerName()).isEqualTo("Taylor");
         assertThat(result.get(0).travelerEmail()).isEqualTo("taylor@example.test");
+    }
+
+    @Test
+    void travelerProfileRequiresAnExistingSubscriptionOnTheOwnedTravelAndReturnsOnlyOwnedHistory() {
+        UUID travelerId = UUID.randomUUID();
+        Subscription subscription = Subscription.create(travel, travelerId.toString(), now);
+        when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.existsByTravel_IdAndTravelerId(travel.getId(), travelerId.toString())).thenReturn(true);
+        when(userServiceClient.getUserSummary(travelerId))
+                .thenReturn(new UserSummaryResponse(travelerId, "Taylor", "private@example.test", "Reed"));
+        when(subscriptionRepository.findByTravel_CreatedByAndTravelerIdOrderByCreatedAtDesc("manager-1", travelerId.toString()))
+                .thenReturn(List.of(subscription));
+
+        var result = service.travelerProfile(travel.getId(), travelerId.toString(), "manager-1", false);
+
+        assertThat(result.username()).isEqualTo("Taylor");
+        assertThat(result.lastName()).isEqualTo("Reed");
+        assertThat(result.participationHistory()).hasSize(1);
+        assertThat(result.participationHistory().get(0).travelId()).isEqualTo(travel.getId());
+    }
+
+    @Test
+    void travelerProfileRejectsAnotherManagersTravelBeforeFetchingProfileData() {
+        when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
+
+        assertThatThrownBy(() -> service.travelerProfile(travel.getId(), "traveler-1", "manager-2", false))
+                .isInstanceOf(ApiException.class);
+        verifyNoInteractions(userServiceClient);
     }
 
     @Test

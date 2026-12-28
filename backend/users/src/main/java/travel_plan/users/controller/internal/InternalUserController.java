@@ -41,7 +41,7 @@ public class InternalUserController {
             @RequestHeader(name = "X-Internal-Token", required = false) String token) {
         requireInternalToken(token);
         var user = usersService.getUser(id);
-        return new InternalUserSummaryResponse(user.id(), user.username(), user.email());
+        return new InternalUserSummaryResponse(user.id(), user.username(), user.email(), user.lastName());
     }
 
     private void requireInternalToken(String token) {

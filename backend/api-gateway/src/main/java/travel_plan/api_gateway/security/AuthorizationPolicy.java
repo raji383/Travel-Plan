@@ -60,6 +60,8 @@ public class AuthorizationPolicy {
     private final PathPattern travelsSubpath = PathPatternParser.defaultInstance.parse("/api/travels/{*segments}");
     private final PathPattern travelSubscriptions = PathPatternParser.defaultInstance
             .parse("/api/travels/{travelId}/subscriptions");
+    private final PathPattern travelSubscriberProfile = PathPatternParser.defaultInstance
+            .parse("/api/travels/{travelId}/subscribers/{travelerId}/profile");
 
     private final PathPattern feedbackTravel =
             PathPatternParser.defaultInstance.parse("/api/feedback/travels/{travelId}");
@@ -67,6 +69,8 @@ public class AuthorizationPolicy {
             PathPatternParser.defaultInstance.parse("/api/feedback/me");
     private final PathPattern feedbackManager =
             PathPatternParser.defaultInstance.parse("/api/feedback/manager");
+    private final PathPattern feedbackManagerTraveler =
+            PathPatternParser.defaultInstance.parse("/api/feedback/manager/travelers/{travelerId}");
     private final PathPattern feedbackAdmin =
             PathPatternParser.defaultInstance.parse("/api/feedback/admin");
     private final PathPattern feedbackResource =
@@ -104,6 +108,7 @@ public class AuthorizationPolicy {
         boolean feedbackTravelMatch = feedbackTravel.matches(pathContainer);
         boolean feedbackMineMatch = feedbackMine.matches(pathContainer);
         boolean feedbackManagerMatch = feedbackManager.matches(pathContainer);
+        boolean feedbackManagerTravelerMatch = feedbackManagerTraveler.matches(pathContainer);
         boolean feedbackAdminMatch = feedbackAdmin.matches(pathContainer);
         boolean publicManagerRatingsMatch = publicManagerRatings.matches(pathContainer);
         boolean feedbackResourceMatch = feedbackResource.matches(pathContainer);
@@ -164,6 +169,10 @@ public class AuthorizationPolicy {
                     || feedbackManagerMatch
                     || feedbackAdminMatch)) {
             return Optional.of(Privilege.FEEDBACK_READ);
+        }
+
+        if (method == HttpMethod.GET && feedbackManagerTravelerMatch) {
+            return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
         }
 
         if (method == HttpMethod.DELETE && feedbackResourceMatch) {
@@ -254,7 +263,7 @@ public class AuthorizationPolicy {
             return Optional.of(Privilege.SUBSCRIPTION_CREATE);
         }
 
-        if (travelSubscriptionsMatch && method == HttpMethod.GET) {
+        if ((travelSubscriptionsMatch || travelSubscriberProfile.matches(pathContainer)) && method == HttpMethod.GET) {
             return Optional.of(Privilege.MANAGER_TRAVELERS_READ);
         }
 

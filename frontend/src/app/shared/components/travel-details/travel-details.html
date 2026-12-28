@@ -448,7 +448,7 @@
             @if (!subscribersLoading() && !subscribersError() && subscribers().length === 0) { <p>No subscribers yet.</p> }
             @if (subscribers().length > 0) {
               <div class="subscriber-table-wrap"><table class="subscriber-table">
-                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th><th>Action</th></tr></thead>
+                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th><th>Profile</th><th>Action</th></tr></thead>
                 <tbody>@for (subscription of subscribers(); track subscription.id) {
                   <tr>
                     <td>{{ subscription.travelerName || subscription.travelerId }}</td>
@@ -456,6 +456,7 @@
                     <td>{{ subscription.createdAt | date: 'mediumDate' }}</td>
                     <td>{{ subscription.status.replace('_', ' ') }}</td>
                     <td>{{ subscription.status === 'CONFIRMED' ? 'Paid' : subscription.status === 'PENDING_PAYMENT' ? 'Pending' : '—' }}</td>
+                    <td><button type="button" class="subscriber-profile" (click)="openTravelerProfile(subscription)">View profile</button></td>
                     <td>@if (['PENDING_PAYMENT', 'CONFIRMED'].includes(subscription.status) && canCancelSubscriber()) {
                       <button type="button" class="subscriber-cancel" (click)="cancelSubscriber(subscription)" [disabled]="cancellingSubscriptionId() === subscription.id">
                         {{ cancellingSubscriptionId() === subscription.id ? 'Cancelling…' : 'Unsubscribe' }}
@@ -464,6 +465,33 @@
                   </tr>
                 }</tbody>
               </table></div>
+            }
+          </section>
+        }
+
+        @if (travelerProfile(); as panel) {
+          <section class="traveler-profile-panel card" aria-labelledby="traveler-profile-heading" aria-live="polite">
+            <header class="subscriber-heading">
+              <div><p class="eyebrow">TRAVELER PROFILE</p><h2 id="traveler-profile-heading">{{ panel.profile?.username || panel.subscription.travelerName || 'Traveler' }} {{ panel.profile?.lastName || '' }}</h2></div>
+              <button type="button" class="subscriber-refresh" (click)="closeTravelerProfile()">Close</button>
+            </header>
+            @if (travelerProfileLoading()) { <p role="status">Loading profile…</p> }
+            @if (travelerProfileError()) { <p class="subscriber-error" role="alert">{{ travelerProfileError() }}</p> }
+            @if (panel.profile; as profile) {
+              <section class="profile-history" aria-labelledby="profile-history-heading">
+                <h3 id="profile-history-heading">Participation with you</h3>
+                @if (profile.participationHistory.length) {
+                  <ul>@for (item of profile.participationHistory; track item.travelId) {
+                    <li><strong>{{ item.travelTitle }}</strong><span>{{ item.startDate | date: 'mediumDate' }} – {{ item.endDate | date: 'mediumDate' }}</span><span>{{ item.status.replace('_', ' ') }}</span></li>
+                  }</ul>
+                } @else { <p>No other participation history for your travels.</p> }
+              </section>
+              <section class="profile-feedback" aria-labelledby="profile-feedback-heading">
+                <h3 id="profile-feedback-heading">Feedback from this traveler</h3>
+                @if (panel.feedback.length) {
+                  <ul>@for (item of panel.feedback; track item.id) { <li><strong>{{ item.rating }} / 5</strong><p>{{ item.comment }}</p><time>{{ item.createdAt | date: 'mediumDate' }}</time></li> }</ul>
+                } @else { <p>No feedback submitted for your travels.</p> }
+              </section>
             }
           </section>
         }

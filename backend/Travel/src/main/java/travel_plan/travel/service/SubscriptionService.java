@@ -18,6 +18,8 @@ import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.SubscriptionPaymentInfo;
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.dto.response.TravelerStatsResponse;
+import travel_plan.travel.dto.response.TravelerProfileResponse;
+import travel_plan.travel.dto.response.TravelerParticipationResponse;
 import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.model.Subscription;
 import travel_plan.travel.model.Travel;
@@ -179,6 +181,26 @@ public class SubscriptionService {
                     UserSummaryResponse traveler = getTravelerSummary(subscription.getTravelerId());
                     return traveler == null ? response : response.withTraveler(traveler.username(), traveler.email());
                 }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TravelerProfileResponse travelerProfile(UUID travelId, String travelerId, String userId, boolean admin) {
+        Travel travel = travelRepository.findById(travelId)
+                .orElseThrow(() -> ApiException.notFound("Travel not found"));
+        if (!admin && !userId.equals(travel.getCreatedBy())) {
+            throw ApiException.forbidden("Not your travel");
+        }
+        if (!subscriptionRepository.existsByTravel_IdAndTravelerId(travelId, travelerId)) {
+            throw ApiException.notFound("Traveler subscription not found");
+        }
+        UserSummaryResponse profile = getTravelerSummary(travelerId);
+        if (profile == null) {
+            throw ApiException.notFound("Traveler profile not found");
+        }
+        List<TravelerParticipationResponse> history = subscriptionRepository
+                .findByTravel_CreatedByAndTravelerIdOrderByCreatedAtDesc(travel.getCreatedBy(), travelerId)
+                .stream().map(TravelerParticipationResponse::from).toList();
+        return new TravelerProfileResponse(profile.username(), profile.lastName(), history);
     }
 
     private UserSummaryResponse getTravelerSummary(String travelerId) {

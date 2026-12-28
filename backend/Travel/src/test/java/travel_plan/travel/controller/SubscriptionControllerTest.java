@@ -19,6 +19,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.dto.response.TravelerStatsResponse;
+import travel_plan.travel.dto.response.TravelerProfileResponse;
 import travel_plan.travel.model.enums.SubscriptionStatus;
 import travel_plan.travel.service.SubscriptionService;
 
@@ -91,6 +92,19 @@ class SubscriptionControllerTest {
         assertThat(controller.subscribe(travelId, auth)).isSameAs(response);
 
         verify(service).subscribe(travelId, "manager-1", true);
+    }
+
+    @Test
+    void managerTravelerProfileDelegatesWithManagerIdentityAndNonAdminScope() {
+        UUID travelId = UUID.randomUUID();
+        var auth = new UsernamePasswordAuthenticationToken(
+                "manager-1", null, List.of(new SimpleGrantedAuthority("ROLE_TRAVEL_MANAGER")));
+        var response = new TravelerProfileResponse("Taylor", "Reed", List.of());
+        when(service.travelerProfile(travelId, "traveler-1", "manager-1", false)).thenReturn(response);
+
+        assertThat(controller.travelerProfile(travelId, "traveler-1", auth)).isSameAs(response);
+
+        verify(service).travelerProfile(travelId, "traveler-1", "manager-1", false);
     }
 
     private SubscriptionResponse response(UUID subscriptionId, UUID travelId) {

@@ -7,7 +7,7 @@ import { CreateDestinationRequest, DestinationResponse } from '../../models/dest
 import { AccommodationResponse, CreateAccommodationRequest } from '../../models/accommodation';
 import { ActivityResponse, CreateActivityRequest } from '../../models/activity';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, forkJoin, Observable, of, switchMap, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TravelService } from '../../../core/services/travel-service';
@@ -27,6 +27,15 @@ import { CheckoutRedirectService } from '../../../core/services/checkout-redirec
 import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
 import { RouterLink } from '@angular/router';
 import { TravelSubscription } from '../../models/subscription';
+import { ManagerTravelerProfile } from '../../models/subscription';
+import { FeedbackService } from '../../../core/services/feedback.service';
+import { Feedback } from '../../models/feedback';
+
+interface TravelerProfilePanel {
+  subscription: TravelSubscription;
+  profile: ManagerTravelerProfile | null;
+  feedback: Feedback[];
+}
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
@@ -90,6 +99,7 @@ export class TravelDetails {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly feedbackService = inject(FeedbackService);
   private readonly checkoutPaymentService = inject(CheckoutPaymentService);
   private readonly checkoutRedirect = inject(CheckoutRedirectService);
 
@@ -120,6 +130,9 @@ export class TravelDetails {
   protected readonly subscribersLoading = signal(false);
   protected readonly subscribersError = signal('');
   protected readonly cancellingSubscriptionId = signal<string | null>(null);
+  protected readonly travelerProfile = signal<TravelerProfilePanel | null>(null);
+  protected readonly travelerProfileLoading = signal(false);
+  protected readonly travelerProfileError = signal('');
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -314,6 +327,30 @@ export class TravelDetails {
         this.cancellingSubscriptionId.set(null);
       },
     });
+  }
+
+  protected openTravelerProfile(subscription: TravelSubscription): void {
+    this.travelerProfile.set({ subscription, profile: null, feedback: [] });
+    this.travelerProfileLoading.set(true);
+    this.travelerProfileError.set('');
+    forkJoin({
+      profile: this.subscriptionService.getManagerTravelerProfile(subscription.travelId, subscription.travelerId),
+      feedback: this.feedbackService.getManagerTravelerFeedback(subscription.travelerId).pipe(catchError(() => of([] as Feedback[]))),
+    }).subscribe({
+      next: ({ profile, feedback }) => {
+        this.travelerProfile.set({ subscription, profile, feedback });
+        this.travelerProfileLoading.set(false);
+      },
+      error: () => {
+        this.travelerProfileError.set('We could not load this traveler profile.');
+        this.travelerProfileLoading.set(false);
+      },
+    });
+  }
+
+  protected closeTravelerProfile(): void {
+    this.travelerProfile.set(null);
+    this.travelerProfileError.set('');
   }
 
   private loadExistingSubscription(travelId: string): void {

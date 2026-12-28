@@ -1545,5 +1545,14 @@ ul, ol {
 .subscriber-table th { color: #64748b; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
 .subscriber-refresh, .subscriber-cancel { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .7rem; background: white; cursor: pointer; }
 .subscriber-cancel { color: #b91c1c; border-color: #fecaca; }
+.subscriber-profile { border: 0; padding: .35rem .5rem; border-radius: .4rem; color: #1d4ed8; background: #eff6ff; cursor: pointer; }
 .subscriber-refresh:disabled, .subscriber-cancel:disabled { opacity: .55; cursor: wait; }
 .subscriber-error { color: #b91c1c; }
+.traveler-profile-panel { margin-top: 1rem; }
+.profile-history, .profile-feedback { margin-top: 1.25rem; }
+.profile-history h3, .profile-feedback h3 { margin-bottom: .65rem; }
+.profile-history ul, .profile-feedback ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.profile-history li, .profile-feedback li { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 1rem; padding: .7rem; border: 1px solid #e2e8f0; border-radius: .6rem; }
+.profile-history li span, .profile-feedback time { color: #64748b; font-size: .9rem; }
+.profile-feedback li { display: block; }
+.profile-feedback p { margin: .35rem 0; }

@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { TravelerStats, TravelAvailability, TravelSubscription } from '../../shared/models/subscription';
+import { ManagerTravelerProfile, TravelerStats, TravelAvailability, TravelSubscription } from '../../shared/models/subscription';
 
 @Injectable({ providedIn: 'root' })
 export class SubscriptionService {
@@ -20,6 +20,12 @@ export class SubscriptionService {
 
   listForTravel(travelId: string): Observable<TravelSubscription[]> {
     return this.http.get<TravelSubscription[]>(`${this.apiUrl}/travels/${encodeURIComponent(travelId)}/subscriptions`);
+  }
+
+  getManagerTravelerProfile(travelId: string, travelerId: string): Observable<ManagerTravelerProfile> {
+    return this.http.get<ManagerTravelerProfile>(
+      `${this.apiUrl}/travels/${encodeURIComponent(travelId)}/subscribers/${encodeURIComponent(travelerId)}/profile`,
+    );
   }
 
   subscribeToTravel(travelId: string): Observable<TravelSubscription> {

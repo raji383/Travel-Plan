@@ -167,6 +167,16 @@ public class FeedbackService {
                                 .toList();
         }
 
+        public List<FeedbackResponse> getManagerTravelerFeedback(String travelerId, Authentication authentication) {
+                requireRole(authentication, "TRAVEL_MANAGER");
+                List<UUID> travelIds = travelServiceClient.getManagerTravelIds(authentication.getName());
+                if (travelIds.isEmpty()) {
+                        return List.of();
+                }
+                return feedbackRepository.findAllByTravelIdInAndTravelerIdOrderByCreatedAtDesc(travelIds, travelerId)
+                                .stream().map(FeedbackResponse::from).toList();
+        }
+
         public ManagerRatingsResponse getPublicManagerRatings(UUID managerId, int page, int size) {
                 List<UUID> travelIds = travelServiceClient.getManagerTravelIds(managerId.toString());
                 if (travelIds.isEmpty()) {

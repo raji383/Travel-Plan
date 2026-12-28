@@ -31,3 +31,18 @@ export interface TravelAvailability {
   taken: number;
   available: number;
 }
+
+export interface TravelerParticipation {
+  travelId: string;
+  travelTitle: string;
+  startDate: string;
+  endDate: string;
+  status: SubscriptionStatus;
+  subscribedAt: string;
+}
+
+export interface ManagerTravelerProfile {
+  username: string;
+  lastName: string | null;
+  participationHistory: TravelerParticipation[];
+}
