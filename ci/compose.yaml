@@ -30,6 +30,9 @@ services:
     environment:
       SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
       SONAR_WEB_HOST: 127.0.0.1
+      SONAR_SEARCH_JAVAOPTS: "-Xms512m -Xmx512m"
+      SONAR_WEB_JAVAOPTS: "-Xms256m -Xmx256m"
+      SONAR_CE_JAVAOPTS: "-Xms256m -Xmx256m"
     extra_hosts:
       - "jenkins:127.0.0.1"
     ulimits:

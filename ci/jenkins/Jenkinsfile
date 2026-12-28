@@ -71,17 +71,19 @@ pipeline {
         stage('Start SonarQube') {
             steps {
                 sh '''
+            SONAR_URL="${SONAR_HOST_URL:-http://127.0.0.1:9000}"
             docker start sonarqube || true
-            # بدّل الرابط بـ SONAR_HOST_URL لي مستعمل عندك ف Jenkins
-            SONAR_URL="${SONAR_HOST_URL:-http://sonarqube:9000}"
             for i in $(seq 1 36); do
                 if curl -fsS "${SONAR_URL}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
                     echo "SonarQube is UP"
                     exit 0
                 fi
+                echo "Waiting for SonarQube to become healthy... ($i/36)"
                 sleep 5
             done
-            echo "SonarQube timeout"
+            echo "ERROR: SonarQube did not become healthy within 3 minutes."
+            echo "=== docker logs sonarqube (tail 100) ==="
+            docker logs sonarqube --tail 100 2>&1 || true
             exit 1
         '''
             }
@@ -116,16 +118,6 @@ pipeline {
                         }
                     }
                 }
-            }
-        }
-        stage('Stop SonarQube Before Deploy') {
-            steps {
-                sh '''
-            echo "Stopping SonarQube to free RAM for Ansible deploy..."
-            docker stop sonarqube || true
-            sleep 3
-            free -h
-        '''
             }
         }
         // Build release images only from main; development branches run CI without release images.
@@ -178,6 +170,20 @@ pipeline {
         }
         //CD
         // Production deployment is allowed only from the protected main branch.
+        stage('Stop SonarQube Before Deploy') {
+            when {
+                expression { params.ACTION == 'DEPLOY' }
+            }
+            steps {
+                sh '''
+            echo "Stopping SonarQube to free RAM for Ansible deploy..."
+            docker stop sonarqube || true
+            sleep 3
+            echo "=== free -h after stopping SonarQube ==="
+            free -h
+        '''
+            }
+        }
         stage('Production Deploy') {
             when {
                 allOf {
