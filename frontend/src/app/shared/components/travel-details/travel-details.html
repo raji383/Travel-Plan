@@ -437,6 +437,38 @@
         </section>
 
         <!-- Feedback -->
+        @if (canEdit()) {
+          <section class="card subscriber-card" aria-labelledby="subscriber-heading">
+            <header class="subscriber-heading">
+              <div><h2 id="subscriber-heading" class="section-title">Subscribers</h2><p>Manage subscriptions for this travel.</p></div>
+              <button type="button" class="subscriber-refresh" (click)="loadSubscribers(t.id)" [disabled]="subscribersLoading()">Refresh</button>
+            </header>
+            @if (subscribersLoading()) { <p role="status">Loading subscribers…</p> }
+            @if (subscribersError()) { <p class="subscriber-error" role="alert">{{ subscribersError() }}</p> }
+            @if (!subscribersLoading() && !subscribersError() && subscribers().length === 0) { <p>No subscribers yet.</p> }
+            @if (subscribers().length > 0) {
+              <div class="subscriber-table-wrap"><table class="subscriber-table">
+                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th><th>Action</th></tr></thead>
+                <tbody>@for (subscription of subscribers(); track subscription.id) {
+                  <tr>
+                    <td>{{ subscription.travelerName || subscription.travelerId }}</td>
+                    <td>{{ subscription.travelerEmail || '—' }}</td>
+                    <td>{{ subscription.createdAt | date: 'mediumDate' }}</td>
+                    <td>{{ subscription.status.replace('_', ' ') }}</td>
+                    <td>{{ subscription.status === 'CONFIRMED' ? 'Paid' : subscription.status === 'PENDING_PAYMENT' ? 'Pending' : '—' }}</td>
+                    <td>@if (['PENDING_PAYMENT', 'CONFIRMED'].includes(subscription.status) && canCancelSubscriber()) {
+                      <button type="button" class="subscriber-cancel" (click)="cancelSubscriber(subscription)" [disabled]="cancellingSubscriptionId() === subscription.id">
+                        {{ cancellingSubscriptionId() === subscription.id ? 'Cancelling…' : 'Unsubscribe' }}
+                      </button>
+                    } @else { <span>—</span> }</td>
+                  </tr>
+                }</tbody>
+              </table></div>
+            }
+          </section>
+        }
+
+        <!-- Feedback -->
         <app-travel-feedback
           [travel]="t"
           [canEdit]="canEdit()"

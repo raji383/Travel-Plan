@@ -25,6 +25,8 @@ import travel_plan.travel.model.enums.SubscriptionStatus;
 import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.repository.SubscriptionRepository;
 import travel_plan.travel.repository.TravelRepository;
+import travel_plan.travel.service.client.UserServiceFeignClient;
+import travel_plan.travel.service.client.UserSummaryResponse;
 import travel_plan.travel.model.OutboxEvent;
 
 @Service
@@ -41,6 +43,7 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final TravelEventOutboxService travelEventOutboxService;
     private final SubscriptionPaymentReleaseOutboxService paymentReleaseOutboxService;
+    private final UserServiceFeignClient userServiceClient;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -171,7 +174,19 @@ public class SubscriptionService {
             throw ApiException.forbidden("Not your travel");
         }
         return subscriptionRepository.findByTravel_IdOrderByCreatedAtDesc(travelId)
-                .stream().map(SubscriptionResponse::from).toList();
+                .stream().map(subscription -> {
+                    SubscriptionResponse response = SubscriptionResponse.from(subscription);
+                    UserSummaryResponse traveler = getTravelerSummary(subscription.getTravelerId());
+                    return traveler == null ? response : response.withTraveler(traveler.username(), traveler.email());
+                }).toList();
+    }
+
+    private UserSummaryResponse getTravelerSummary(String travelerId) {
+        try {
+            return userServiceClient.getUserSummary(UUID.fromString(travelerId));
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)

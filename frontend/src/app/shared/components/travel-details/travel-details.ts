@@ -116,6 +116,10 @@ export class TravelDetails {
   protected readonly subscriptionStatusLoaded = signal(false);
   protected readonly paymentBusy = signal(false);
   protected readonly paymentError = signal('');
+  protected readonly subscribers = signal<TravelSubscription[]>([]);
+  protected readonly subscribersLoading = signal(false);
+  protected readonly subscribersError = signal('');
+  protected readonly cancellingSubscriptionId = signal<string | null>(null);
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -271,10 +275,45 @@ export class TravelDetails {
       .subscribe((res) => {
         this.loading.set(false);
         this.travel.set(res);
+        if (res && this.canEdit()) this.loadSubscribers(res.id);
         if (res && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole())) {
           this.loadExistingSubscription(res.id);
         }
       });
+  }
+
+  protected canCancelSubscriber(): boolean {
+    const travel = this.travel();
+    return !!travel && new Date(`${travel.endDate}T23:59:59`).getTime() >= Date.now();
+  }
+
+  protected loadSubscribers(travelId = this.travel()?.id): void {
+    if (!travelId || !this.canEdit()) return;
+    this.subscribersLoading.set(true);
+    this.subscribersError.set('');
+    this.subscriptionService.listForTravel(travelId).subscribe({
+      next: (items) => { this.subscribers.set(items); this.subscribersLoading.set(false); },
+      error: () => {
+        this.subscribers.set([]);
+        this.subscribersLoading.set(false);
+        this.subscribersError.set('We could not load subscribers for this travel.');
+      },
+    });
+  }
+
+  protected cancelSubscriber(subscription: TravelSubscription): void {
+    if (!this.canCancelSubscriber() || this.cancellingSubscriptionId()) return;
+    this.cancellingSubscriptionId.set(subscription.id);
+    this.subscriptionService.cancel(subscription.id).subscribe({
+      next: (updated) => {
+        this.subscribers.update((items) => items.map((item) => item.id === updated.id ? updated : item));
+        this.cancellingSubscriptionId.set(null);
+      },
+      error: () => {
+        this.subscribersError.set('We could not cancel this subscription. Please try again.');
+        this.cancellingSubscriptionId.set(null);
+      },
+    });
   }
 
   private loadExistingSubscription(travelId: string): void {

@@ -11,4 +11,7 @@ public interface UserServiceFeignClient {
 
     @GetMapping("/internal/users/{id}/paypal-email")
     UserPaypalEmailResponse getPaypalEmail(@PathVariable("id") UUID userId);
+
+    @GetMapping("/internal/users/{id}/summary")
+    UserSummaryResponse getUserSummary(@PathVariable("id") UUID userId);
 }

@@ -33,7 +33,7 @@ describe('TravelDetails', () => {
   const mediaService = { create: vi.fn(), delete: vi.fn() };
   const feedbackService = { getMyFeedback: vi.fn(), getTravelFeedback: vi.fn(), createFeedback: vi.fn() };
   const authService = { getMe: vi.fn() };
-  const subscriptionService = { subscribeToTravel: vi.fn(), listMine: vi.fn() };
+  const subscriptionService = { subscribeToTravel: vi.fn(), listMine: vi.fn(), listForTravel: vi.fn(), cancel: vi.fn() };
   const checkoutPaymentService = { create: vi.fn() };
   const checkoutRedirectService = { go: vi.fn() };
   const travel: TravelDetailResponse = {
@@ -119,6 +119,8 @@ describe('TravelDetails', () => {
       enabled: true,
     }));
     subscriptionService.listMine.mockReset().mockReturnValue(of([]));
+    subscriptionService.listForTravel.mockReset().mockReturnValue(of([]));
+    subscriptionService.cancel.mockReset().mockImplementation((id: string) => of({ id, status: 'CANCELLED' }));
     subscriptionService.subscribeToTravel.mockReset().mockReturnValue(of({
       id: 'submission-1',
       travelId: travel.id,
@@ -165,6 +167,24 @@ describe('TravelDetails', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  it('loads subscribers only in management mode and cancels through the subscription service', () => {
+    component['travel'].set({ ...travel, endDate: '2099-07-05' });
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+    expect(subscriptionService.listForTravel).toHaveBeenCalledWith(travel.id);
+
+    const subscriber = {
+      id: 'sub-1', travelId: 'test-travel-id', travelTitle: 'Atlas Escape', travelerId: 'traveler-1',
+      status: 'CONFIRMED' as const, amount: 800, currency: 'MAD', expiresAt: null,
+      createdAt: '2026-01-01T00:00:00Z', confirmedAt: '2026-01-02T00:00:00Z', cancelledAt: null,
+    };
+    subscriptionService.listForTravel.mockReturnValue(of([subscriber]));
+    fixture.componentInstance['loadSubscribers']('test-travel-id');
+    fixture.detectChanges();
+    fixture.componentInstance['cancelSubscriber'](subscriber);
+    expect(subscriptionService.cancel).toHaveBeenCalledWith('sub-1');
   });
 
   it('should create', () => {

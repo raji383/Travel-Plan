@@ -1536,3 +1536,14 @@ ul, ol {
     animation: none;
   }
 }
+.subscriber-card { overflow: hidden; }
+.subscriber-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.subscriber-heading p { margin: .25rem 0 0; color: #64748b; }
+.subscriber-table-wrap { overflow-x: auto; }
+.subscriber-table { width: 100%; border-collapse: collapse; text-align: left; }
+.subscriber-table th, .subscriber-table td { padding: .75rem .65rem; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.subscriber-table th { color: #64748b; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.subscriber-refresh, .subscriber-cancel { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .7rem; background: white; cursor: pointer; }
+.subscriber-cancel { color: #b91c1c; border-color: #fecaca; }
+.subscriber-refresh:disabled, .subscriber-cancel:disabled { opacity: .55; cursor: wait; }
+.subscriber-error { color: #b91c1c; }
