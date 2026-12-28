@@ -51,6 +51,7 @@ export interface TravelDetailResponse {
   finalPrice: number;
   currency: string;
   status: TravelStatus;
+  createdBy: string;
   images: MediaResponse[];
   destinations: DestinationResponse[];
   transportations: TransportationResponse[];

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.SubscriptionResponse;
+import travel_plan.travel.dto.response.TravelerStatsResponse;
 import travel_plan.travel.service.SubscriptionService;
 
 @RestController
@@ -29,13 +30,19 @@ public class SubscriptionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     @ResponseStatus(HttpStatus.CREATED)
     public SubscriptionResponse subscribe(@PathVariable UUID travelId, Authentication auth) {
-        return service.subscribe(travelId, auth.getName());
+        return service.subscribe(travelId, auth.getName(), isTravelManager(auth));
     }
 
     @GetMapping("/subscriptions/me")
     @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
     public List<SubscriptionResponse> mine(Authentication auth) {
         return service.listMine(auth.getName());
+    }
+
+    @GetMapping("/subscriptions/me/stats")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVELER', 'TRAVEL_MANAGER')")
+    public TravelerStatsResponse myStats(Authentication auth) {
+        return service.statsMine(auth.getName());
     }
 
     @GetMapping("/subscriptions/{id}")
@@ -64,5 +71,10 @@ public class SubscriptionController {
     private boolean isAdmin(Authentication auth) {
         return auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private boolean isTravelManager(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_TRAVEL_MANAGER"));
     }
 }

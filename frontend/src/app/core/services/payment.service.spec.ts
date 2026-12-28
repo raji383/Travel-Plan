@@ -22,7 +22,7 @@ describe('PaymentGatewayService', () => {
   const gateway: PaymentGateway = {
     id: 'gateway-id',
     provider: PaymentProvider.PAYPAL,
-    displayName: 'Stripe',
+    displayName: 'PayPal Gateway',
     environment: PaymentEnvironment.SANDBOX,
     enabled: true,
     createdAt: '2026-01-01T10:00:00',
@@ -65,7 +65,7 @@ describe('PaymentGatewayService', () => {
   it('creates a payment gateway', () => {
     const createRequest: CreatePaymentGatewayRequest = {
       provider: PaymentProvider.PAYPAL,
-      displayName: 'Stripe',
+      displayName: 'PayPal Gateway',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
     };

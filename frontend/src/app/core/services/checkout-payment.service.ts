@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import {
   CheckoutPayment,
   CreateCheckoutPaymentRequest,
+  PaymentStats,
 } from '../../shared/models/payment';
 
 @Injectable({ providedIn: 'root' })
@@ -15,6 +16,10 @@ export class CheckoutPaymentService {
 
   create(request: CreateCheckoutPaymentRequest): Observable<CheckoutPayment> {
     return this.http.post<CheckoutPayment>(this.apiUrl, request);
+  }
+
+  statsMine(): Observable<PaymentStats> {
+    return this.http.get<PaymentStats>(`${this.apiUrl}/me/stats`);
   }
 
   capture(paymentId: string): Observable<CheckoutPayment> {

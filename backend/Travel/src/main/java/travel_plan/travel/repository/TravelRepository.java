@@ -19,6 +19,16 @@ public interface TravelRepository extends JpaRepository<Travel, UUID>, JpaSpecif
 
   boolean existsByCreatedBy(String createdBy);
 
+  boolean existsByCreatedByAndStatus(String createdBy, TravelStatus status);
+
+  long countByCreatedByAndStatus(String createdBy, TravelStatus status);
+
+  @Query("select count(t) from Travel t where t.createdBy = :managerId and t.status <> :draft and t.status <> :cancelled and t.endDate < :today")
+  long countCompletedByManager(@Param("managerId") String managerId,
+      @Param("draft") TravelStatus draft,
+      @Param("cancelled") TravelStatus cancelled,
+      @Param("today") LocalDate today);
+
   List<Travel> findByStatusAndEndDateLessThanEqual(TravelStatus status, LocalDate endDate);
 
   @Query("select t from Travel t where lower(t.title) like lower(concat('%', :q, '%')) order by t.title")

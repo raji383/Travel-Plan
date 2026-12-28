@@ -3,6 +3,7 @@ package travel_plan.payment.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +28,8 @@ import travel_plan.payment.dto.paypal.RefundResult;
 import travel_plan.payment.dto.request.CreatePaymentRequest;
 import travel_plan.payment.dto.request.ProviderOption;
 import travel_plan.payment.dto.response.PaymentResponse;
+import travel_plan.payment.dto.response.PaymentStatsResponse;
+import travel_plan.payment.dto.response.PaymentMethodStat;
 import travel_plan.payment.exception.ApiException;
 import travel_plan.payment.helpers.PaymentProcessor;
 import travel_plan.payment.helpers.PaymentProcessorRegistry;
@@ -81,6 +84,16 @@ public class PaymentService {
     public List<PaymentResponse> listMine(String userId) {
         return paymentRepository.findByTravelerIdOrderByCreatedAtDesc(userId)
                 .stream().map(PaymentResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentStatsResponse statsMine(String userId) {
+        PaymentMethodStat preferred = paymentRepository.findCapturedMethodStats(userId).stream()
+                .max(Comparator.comparingLong(PaymentMethodStat::paymentCount)
+                        .thenComparing(PaymentMethodStat::mostRecentCapture,
+                                Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElse(null);
+        return new PaymentStatsResponse(preferred == null ? null : preferred.method());
     }
 
     public PaymentResponse createPayment(String userId, CreatePaymentRequest req) {

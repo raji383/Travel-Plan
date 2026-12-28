@@ -28,7 +28,7 @@ flowchart LR
 
 ## Neo4j
 
-The Recommendation service owns Neo4j and the popular-destinations endpoint.
+The Recommendation service owns Neo4j for travel recommendations.
 Configure `NEO4J_PASSWORD` in the project `.env`; `NEO4J_USERNAME` defaults to
 `neo4j`. Production Compose waits for Neo4j readiness before starting
 Recommendation and persists its data in `neo4j_data` and logs in `neo4j_logs`.

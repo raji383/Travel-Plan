@@ -51,6 +51,11 @@ spring:
               predicates:
                 - Path=/api/travels/**
 
+            - id: travel-manager-stats
+              uri: lb://travel
+              predicates:
+                - Path=/api/managers/**
+
             - id: travel-subscriptions
               uri: lb://travel
               predicates:
@@ -76,15 +81,10 @@ spring:
               predicates:
                 - Path=/api/recommendations/**
 
-            - id: search-service
-              uri: lb://search-service
-              predicates:
-                - Path=/api/search/**
-
-            - id: search-indexing
-              uri: lb://search-service
-              predicates:
-                - Path=/api/index/**
+            # - id: search-service
+            #   uri: lb://search-service
+            #   predicates:
+            #     - Path=/api/search/**
 
 server:
   port: ${API_GATEWAY_PORT}
@@ -133,5 +133,3 @@ logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-},%X{spanId:-}]"
 
-
-  

@@ -55,13 +55,13 @@ class PaymentGatewayServiceTest {
 
         PaymentGatewayResponse response = service.create(new CreatePaymentGatewayRequest(
                 PaymentProvider.CARD,
-                "Stripe",
+                "PayPal Gateway",
                 PaymentEnvironment.SANDBOX,
                 null));
 
         assertThat(response.id()).isEqualTo(GATEWAY_ID);
         assertThat(response.provider()).isEqualTo(PaymentProvider.CARD);
-        assertThat(response.displayName()).isEqualTo("Stripe");
+        assertThat(response.displayName()).isEqualTo("PayPal Gateway");
         assertThat(response.environment()).isEqualTo(PaymentEnvironment.SANDBOX);
         assertThat(response.enabled()).isFalse();
         assertThat(response.createdAt()).isEqualTo(CREATED_AT);
@@ -115,7 +115,7 @@ class PaymentGatewayServiceTest {
         PaymentGatewayResponse response = service.getById(GATEWAY_ID);
 
         assertThat(response.id()).isEqualTo(GATEWAY_ID);
-        assertThat(response.displayName()).isEqualTo("Stripe");
+        assertThat(response.displayName()).isEqualTo("PayPal Gateway");
     }
 
     @Test
@@ -159,7 +159,7 @@ class PaymentGatewayServiceTest {
         PaymentGateway gateway = new PaymentGateway();
         gateway.setId(GATEWAY_ID);
         gateway.setProvider(PaymentProvider.CARD);
-        gateway.setDisplayName("Stripe");
+        gateway.setDisplayName("PayPal Gateway");
         gateway.setEnvironment(PaymentEnvironment.SANDBOX);
         gateway.setEnabled(false);
         gateway.setCreatedAt(CREATED_AT);

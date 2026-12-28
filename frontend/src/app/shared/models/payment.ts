@@ -30,6 +30,10 @@ export interface CreateCheckoutPaymentRequest {
   provider: PaymentProvider.PAYPAL;
 }
 
+export interface PaymentStats {
+  preferredPaymentMethod: CheckoutPaymentMethod | null;
+}
+
 export interface CheckoutPayment {
   id: string;
   subscriptionId: string;

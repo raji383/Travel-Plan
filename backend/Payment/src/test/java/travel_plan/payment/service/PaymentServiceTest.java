@@ -37,6 +37,7 @@ import travel_plan.payment.dto.paypal.CaptureStatus;
 import travel_plan.payment.dto.paypal.ProviderOrder;
 import travel_plan.payment.dto.paypal.RefundResult;
 import travel_plan.payment.dto.request.CreatePaymentRequest;
+import travel_plan.payment.dto.response.PaymentMethodStat;
 import travel_plan.payment.exception.ApiException;
 import travel_plan.payment.helpers.PaymentProcessor;
 import travel_plan.payment.helpers.PaymentProcessorRegistry;
@@ -68,6 +69,42 @@ class PaymentServiceTest {
 
     private PaymentService service;
     private AtomicReference<Payment> storedPayment;
+
+    @Test
+    void statsMineChoosesTheMostUsedCapturedMethodAndUsesRecencyToBreakTies() {
+        when(paymentRepository.findCapturedMethodStats("traveler-1")).thenReturn(List.of(
+                new PaymentMethodStat(PaymentMethod.CARD, 2, Instant.parse("2026-01-01T09:00:00Z")),
+                new PaymentMethodStat(PaymentMethod.PAYPAL, 2, Instant.parse("2026-01-01T09:30:00Z"))));
+
+        var stats = service.statsMine("traveler-1");
+
+        assertThat(stats.preferredPaymentMethod()).isEqualTo(PaymentMethod.PAYPAL);
+    }
+
+    @Test
+    void statsMineReturnsTheOnlyMethodWithTheHighestCapturedPaymentCount() {
+        when(paymentRepository.findCapturedMethodStats("traveler-1")).thenReturn(List.of(
+                new PaymentMethodStat(PaymentMethod.CARD, 3, Instant.parse("2025-12-30T09:00:00Z")),
+                new PaymentMethodStat(PaymentMethod.PAYPAL, 1, Instant.parse("2026-01-01T09:30:00Z"))));
+
+        assertThat(service.statsMine("traveler-1").preferredPaymentMethod()).isEqualTo(PaymentMethod.CARD);
+    }
+
+    @Test
+    void statsMineReturnsNullWhenTheUserHasNoCapturedPayments() {
+        when(paymentRepository.findCapturedMethodStats("new-traveler")).thenReturn(List.of());
+
+        assertThat(service.statsMine("new-traveler").preferredPaymentMethod()).isNull();
+    }
+
+    @Test
+    void statsMineScopesTheAggregateQueryToTheRequestedUser() {
+        when(paymentRepository.findCapturedMethodStats("traveler-1")).thenReturn(List.of());
+
+        service.statsMine("traveler-1");
+
+        org.mockito.Mockito.verify(paymentRepository).findCapturedMethodStats("traveler-1");
+    }
 
     @BeforeEach
     void setUp() {

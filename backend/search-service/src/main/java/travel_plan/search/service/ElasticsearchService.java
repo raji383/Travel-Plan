@@ -172,6 +172,7 @@ public class ElasticsearchService {
             Query query = Query.of(q -> q.bool(b -> b.should(s -> s.match(m -> m.field("title").query(term).fuzziness("AUTO")))
                     .should(s -> s.match(m -> m.field("destinationCities").query(term).fuzziness("AUTO")))
                     .should(s -> s.match(m -> m.field("destinationCountries").query(term).fuzziness("AUTO")))
+                    .filter(f -> f.term(t -> t.field("status").value(FieldValue.of(TravelStatus.PUBLISHED.name()))))
                     .minimumShouldMatch("1")));
             SearchHits<TravelDocument> hits = elasticsearchOperations.search(
                     NativeQuery.builder().withQuery(query).withMaxResults(100).build(), TravelDocument.class);

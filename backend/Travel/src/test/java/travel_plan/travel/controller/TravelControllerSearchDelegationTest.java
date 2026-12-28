@@ -39,7 +39,7 @@ class TravelControllerSearchDelegationTest {
         List<TravelSummaryDto> summaries = List.of();
         when(travelService.getTravelSummariesByIds(ids)).thenReturn(summaries);
 
-        assertThat(travelController.getTravelSummaries(ids).getBody()).isSameAs(summaries);
+        assertThat(new InternalTravelSummaryController(travelService).getTravelSummaries(ids).getBody()).isSameAs(summaries);
         verify(travelService).getTravelSummariesByIds(ids);
     }
 }

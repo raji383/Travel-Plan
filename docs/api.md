@@ -145,10 +145,6 @@ ratings. Already booked travels are excluded. When a traveler has no history,
 results fall back to popular upcoming published travels. If Travel or Feedback
 is unavailable, recommendations still return using the available signals.
 
-| Method | Route | Roles | Description |
-|---|---|---|---|
-| GET | `/api/recommendations/destinations/popular` | Authenticated traveler | Five most visited destinations from the recommendation graph |
-
 ## Kafka Topics and Event Contracts
 
 The following topics are used for event-driven integration:

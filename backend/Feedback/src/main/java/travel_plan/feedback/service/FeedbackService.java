@@ -3,6 +3,7 @@ package travel_plan.feedback.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,8 @@ import travel_plan.feedback.client.dto.SubscriptionSnapshot;
 import travel_plan.feedback.client.dto.TravelSnapshot;
 import travel_plan.feedback.dto.request.CreateFeedbackRequest;
 import travel_plan.feedback.dto.response.FeedbackResponse;
+import travel_plan.feedback.dto.response.ManagerRatingItem;
+import travel_plan.feedback.dto.response.ManagerRatingsResponse;
 import travel_plan.feedback.model.Feedback;
 import travel_plan.feedback.repository.FeedbackRepository;
 
@@ -151,10 +154,7 @@ public class FeedbackService {
                 String userId = authentication.getName();
                 requireRole(authentication, "TRAVEL_MANAGER");
 
-                List<UUID> travelIds = travelServiceClient.getManagerTravelIds(
-                                userId,
-                                userId,
-                                "TRAVEL_MANAGER");
+                List<UUID> travelIds = travelServiceClient.getManagerTravelIds(userId);
 
                 if (travelIds.isEmpty()) {
                         return List.of();
@@ -165,6 +165,28 @@ public class FeedbackService {
                                 .stream()
                                 .map(FeedbackResponse::from)
                                 .toList();
+        }
+
+        public ManagerRatingsResponse getPublicManagerRatings(UUID managerId, int page, int size) {
+                List<UUID> travelIds = travelServiceClient.getManagerTravelIds(managerId.toString());
+                if (travelIds.isEmpty()) {
+                        return new ManagerRatingsResponse(null, 0, List.of(), page, size, 0);
+                }
+
+                Object[] aggregate = feedbackRepository.getRatingAggregate(travelIds).get(0);
+                Double average = aggregate[0] == null ? null : ((Number) aggregate[0]).doubleValue();
+                long count = ((Number) aggregate[1]).longValue();
+                var feedbackPage = feedbackRepository.findAllByTravelIdInOrderByCreatedAtDesc(
+                        travelIds, PageRequest.of(page, size));
+                var titles = travelServiceClient.getTravelSummaries(travelIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(
+                                summary -> summary.id(), summary -> summary.title()));
+                List<ManagerRatingItem> ratings = feedbackPage.getContent().stream()
+                        .map(feedback -> new ManagerRatingItem(
+                                feedback.getRating(), feedback.getComment(),
+                                titles.getOrDefault(feedback.getTravelId(), "Travel"), feedback.getCreatedAt()))
+                        .toList();
+                return new ManagerRatingsResponse(average, count, ratings, page, size, feedbackPage.getTotalPages());
         }
 
         public List<FeedbackResponse> getAdminFeedback(Authentication authentication) {

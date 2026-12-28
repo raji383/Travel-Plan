@@ -10,13 +10,14 @@ import { Users } from './shared/components/users/users';
 import { Travels } from './shared/components/travels/travels';
 import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
-import { PopularDestinations } from './shared/components/popular-destinations/popular-destinations';
 import { Register } from './features/register/register';
 import { RoleRequests } from './features/dashboard/role-requests';
 import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
+import { MyStats } from './features/my-stats/my-stats';
+import { ManagerPublicPage } from './features/manager-public-page/manager-public-page';
 import { Recommendations } from './features/recommendations/recommendations';
 
 export const routes: Routes = [
@@ -47,6 +48,14 @@ export const routes: Routes = [
         component: Profile,
       },
       {
+        path: 'my-stats',
+        component: MyStats,
+      },
+      {
+        path: 'managers/:id',
+        component: ManagerPublicPage,
+            },
+            {
         path: 'recommendations',
         component: Recommendations,
         canActivate: [roleGuard(['TRAVELER'])],
@@ -109,11 +118,6 @@ export const routes: Routes = [
           {
             path: 'feedback',
             component: AdminFeedback,
-            canActivate: [roleGuard(['ADMIN'])],
-          },
-          {
-            path: 'popular-destinations',
-            component: PopularDestinations,
             canActivate: [roleGuard(['ADMIN'])],
           },
           {

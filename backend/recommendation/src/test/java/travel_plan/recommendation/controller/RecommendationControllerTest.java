@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 import travel_plan.recommendation.dto.response.RecommendationResponse;
 import travel_plan.recommendation.dto.response.TravelHistoryResponse;
 import travel_plan.recommendation.security.GatewayHeaderAuthFilter;
@@ -136,19 +135,4 @@ class RecommendationControllerTest {
                 .andExpect(jsonPath("$[0].rating").value(5));
     }
 
-    @Test
-    void returnsPopularDestinations() throws Exception {
-        when(travelGraphService.getPopularDestinations()).thenReturn(List.of(
-                new PopularDestinationResponse("Rabat", 4),
-                new PopularDestinationResponse("Fez", 2)));
-
-        mockMvc.perform(get("/api/recommendations/destinations/popular")
-                        .header("X-Authenticated-User-Id", "traveler-1")
-                        .header("X-Authenticated-Role", "TRAVELER")
-                        .header("X-Internal-Gateway-Secret", "test-gateway-secret"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$[0].name").value("Rabat"))
-                .andExpect(jsonPath("$[0].total").value(4));
-    }
 }

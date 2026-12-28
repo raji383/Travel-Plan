@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import travel_plan.payment.dto.request.CreatePaymentRequest;
+import travel_plan.payment.dto.response.PaymentStatsResponse;
 import travel_plan.payment.exception.GlobalExceptionHandler;
 import travel_plan.payment.service.PaymentService;
 
@@ -51,6 +52,23 @@ class PaymentControllerTest {
     @Test
     void rejectsPaymentRequestsWithoutAnAuthenticatedUser() throws Exception {
         mockMvc.perform(get("/api/payments"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void returnsStatsForTheAuthenticatedUserOnly() throws Exception {
+        when(service.statsMine("traveler-2")).thenReturn(new PaymentStatsResponse(null));
+
+        mockMvc.perform(get("/api/payments/me/stats")
+                .header("X-Authenticated-User-Id", "traveler-2"))
+                .andExpect(status().isOk());
+
+        verify(service).statsMine("traveler-2");
+    }
+
+    @Test
+    void rejectsStatsRequestsWithoutAnAuthenticatedUser() throws Exception {
+        mockMvc.perform(get("/api/payments/me/stats"))
                 .andExpect(status().isUnauthorized());
     }
 
