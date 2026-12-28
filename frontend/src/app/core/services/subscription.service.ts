@@ -18,6 +18,10 @@ export class SubscriptionService {
     return this.http.get<TravelerStats>(`${this.apiUrl}/subscriptions/me/stats`);
   }
 
+  listForTravel(travelId: string): Observable<TravelSubscription[]> {
+    return this.http.get<TravelSubscription[]>(`${this.apiUrl}/travels/${encodeURIComponent(travelId)}/subscriptions`);
+  }
+
   subscribeToTravel(travelId: string): Observable<TravelSubscription> {
     return this.http.post<TravelSubscription>(
       `${this.apiUrl}/travels/${encodeURIComponent(travelId)}/subscriptions`,

@@ -150,6 +150,13 @@ public class TravelService {
     }
 
     @Transactional(readOnly = true)
+    public List<TravelResponse> getManagerTravels(String managerId) {
+        return travelRepository.findByCreatedBy(managerId).stream()
+                .map(travelMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<TravelSummaryDto> getTravelSummariesByIds(List<UUID> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();

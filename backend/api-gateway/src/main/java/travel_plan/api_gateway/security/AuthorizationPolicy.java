@@ -26,6 +26,8 @@ public class AuthorizationPolicy {
             .parse("/api/users/{id}/public-profile");
     private final PathPattern publicManagerStats = PathPatternParser.defaultInstance
             .parse("/api/managers/{id}/stats");
+    private final PathPattern managerOwnTravels = PathPatternParser.defaultInstance
+            .parse("/api/managers/me/travels");
     private final PathPattern publicManagerRatings = PathPatternParser.defaultInstance
             .parse("/api/feedback/managers/{id}/ratings");
 
@@ -110,6 +112,9 @@ public class AuthorizationPolicy {
         boolean resource = userResource.matches(pathContainer);
         boolean publicManagerProfileMatch = publicManagerProfile.matches(pathContainer);
         boolean publicManagerStatsMatch = publicManagerStats.matches(pathContainer);
+        if (method == HttpMethod.GET && managerOwnTravels.matches(pathContainer)) {
+            return Optional.of(Privilege.MANAGER_DASHBOARD_READ);
+        }
         boolean roleChangeRequestsMatch = roleChangeRequests.matches(pathContainer);
         boolean roleChangeRequestApproveMatch = roleChangeRequestApprove.matches(pathContainer);
         boolean roleChangeRequestRejectMatch = roleChangeRequestReject.matches(pathContainer);

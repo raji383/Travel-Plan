@@ -23,6 +23,10 @@
       <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
       Feedback
     </a> }
+    @if (isManager()) { <a routerLink="manager-stats" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">query_stats</span>
+      Overview
+    </a> }
     @if (isManager()) { <a routerLink="manager-feedback" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
       Feedback

@@ -25,7 +25,7 @@ export class Dashboard {
           !this.route.snapshot.firstChild
         ) {
           void this.router.navigate([
-            user.role === 'TRAVEL_MANAGER' ? '/dashboard/manager-feedback' : '/dashboard/travels',
+            user.role === 'TRAVEL_MANAGER' ? '/dashboard/manager-stats' : '/dashboard/travels',
           ]);
         }
       },
