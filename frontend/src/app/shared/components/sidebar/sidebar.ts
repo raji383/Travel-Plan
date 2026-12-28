@@ -18,8 +18,9 @@ interface MenuItem {
 })
 export class Sidebar {
   readonly collapsed = signal(false);
-  readonly userService = inject(AuthService)
-   user = signal<User | null>(null);
+  readonly userService = inject(AuthService);
+  readonly user = signal<User | null>(null);
+
   constructor() {
     this.userService.getMe().subscribe({
       next: (user: User) => {
@@ -28,14 +29,26 @@ export class Sidebar {
       error: (error) => {
         console.error('Failed to fetch current user:', error);
         this.user.set(null);
-      }
+      },
     });
   }
-    readonly menuItems: readonly MenuItem[] = [
-      { label: 'Home', route: '/home', icon: 'home' },
-      { label: 'Profile', route: '/profile', icon: 'person' },
-      { label: 'Dashboard', route: '/dashboard', icon: 'dashboard', roles: ['ADMIN', 'TRAVEL_MANAGER'] },
-    ];
+
+  readonly menuItems: readonly MenuItem[] = [
+    { label: 'Home', route: '/home', icon: 'home' },
+    { label: 'Profile', route: '/profile', icon: 'person' },
+    {
+      label: 'Recommendations',
+      route: '/recommendations',
+      icon: 'auto_awesome',
+      roles: ['TRAVELER'],
+    },
+    {
+      label: 'Dashboard',
+      route: '/dashboard',
+      icon: 'dashboard',
+      roles: ['ADMIN', 'TRAVEL_MANAGER'],
+    },
+  ];
 
   toggleSidebar(): void {
     this.collapsed.update((collapsed) => !collapsed);

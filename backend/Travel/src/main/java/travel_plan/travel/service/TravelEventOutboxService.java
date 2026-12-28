@@ -19,7 +19,6 @@ import travel_plan.travel.dto.events.TravelDeletedEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent.ActivityData;
 import travel_plan.travel.dto.events.TravelUpsertedEvent.DestinationData;
-import travel_plan.travel.model.Activity;
 import travel_plan.travel.model.Destination;
 import travel_plan.travel.model.OutboxEvent;
 import travel_plan.travel.model.Transportation;
