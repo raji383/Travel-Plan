@@ -146,7 +146,9 @@ public class TravelService {
                 travelRepository.countByCreatedByAndStatus(managerId, TravelStatus.PUBLISHED),
                 travelRepository.countCompletedByManager(managerId, TravelStatus.DRAFT,
                         TravelStatus.CANCELLED, today),
-                subscriptionService.countDistinctTravelersServed(managerId, today));
+                subscriptionService.countDistinctTravelersServed(managerId, today),
+                travelRepository.countByCreatedBy(managerId),
+                travelRepository.countByCreatedByAndStatus(managerId, TravelStatus.CANCELLED));
     }
 
     @Transactional(readOnly = true)

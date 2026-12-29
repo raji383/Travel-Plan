@@ -36,9 +36,9 @@
       </article>
 
       <article class="panel ranking-panel">
-        <header class="panel-head"><div><p class="eyebrow">MANAGER PERFORMANCE</p><h2>Top managers by earnings</h2></div><span class="muted">{{ selectedCurrency() }}</span></header>
-        @if (!managerRanking().length) { <p class="empty-note">Manager earnings will appear here after successful payments.</p> }
-        @else { <ol class="ranking-list">@for (manager of managerRanking().slice(0, 5); track manager.managerId; let i = $index) { <li><span class="rank-number">{{ i + 1 }}</span><div class="rank-detail"><strong>{{ manager.name }}</strong><small>{{ manager.travelCount }} earning travels</small><i><b [style.width.%]="manager.selectedAmount / maximumSelectedManagerEarnings() * 100"></b></i></div><strong class="rank-value">{{ selectedMoney(manager.amounts) }}</strong></li> }</ol> }
+        <header class="panel-head"><div><p class="eyebrow">MANAGER PERFORMANCE</p><h2>Manager ranking</h2><p>Score combines ratings, income and travel performance. Income score uses {{ selectedCurrency() }}.</p></div></header>
+        @if (!managerRanking().length) { <p class="empty-note">No managers are available to rank.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>#</th><th>Manager</th><th>Rating</th><th>Income</th><th>Travels</th><th>Score</th></tr></thead><tbody>@for (manager of managerRanking(); track manager.managerId; let i = $index) { <tr><td>{{ i + 1 }}</td><td>{{ manager.name }}<small class="manager-detail">{{ manager.completedTravels }} completed · {{ manager.travelersServed }} travelers · {{ manager.cancelledTravels }} cancelled</small></td><td>{{ manager.reviewCount ? (manager.averageRating | number:'1.1-1') + ' / 5' : '—' }}<small class="manager-detail">{{ manager.reviewCount }} reviews{{ manager.reviewCount < 3 ? ' · 3 needed for score' : '' }}</small></td><td>{{ amountText(manager.income) }}</td><td>{{ manager.organizedTravels }}</td><td><strong>{{ manager.score | number:'1.1-2' }}</strong></td></tr> }</tbody></table></div> }
       </article>
 
       <article class="panel payment-panel">

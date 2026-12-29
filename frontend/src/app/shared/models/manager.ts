@@ -8,6 +8,8 @@ export interface ManagerStats {
   publishedTravels: number;
   completedTravels: number;
   travelersServed: number;
+  organizedTravels: number;
+  cancelledTravels: number;
 }
 
 export interface ManagerEarningRecord {

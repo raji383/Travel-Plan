@@ -8,15 +8,29 @@ import { AdminService } from '../../core/services/admin.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { TravelService } from '../../core/services/travel-service';
+import { ManagerService } from '../../core/services/manager.service';
 import { AdminEarningSummary, AdminPaymentOverview, AdminTransactionSummary } from '../../shared/models/admin-statistics';
 import { User } from '../../shared/models/admin';
 import { Feedback } from '../../shared/models/feedback';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { AdminTravelRanking, TravelSummaryDto } from '../../shared/models/travel';
+import { ManagerStats } from '../../shared/models/manager';
 
 interface Amount { currency: string; amount: number; }
 interface TravelData { travel: TravelSummaryDto; subscriptions: TravelSubscription[]; }
 interface TrendMonth { label: string; platformRevenue: number; subscriptions: number; travels: number; }
+interface ManagerPerformance {
+  managerId: string;
+  name: string;
+  averageRating: number;
+  reviewCount: number;
+  income: Amount[];
+  organizedTravels: number;
+  completedTravels: number;
+  cancelledTravels: number;
+  travelersServed: number;
+  score: number;
+}
 
 @Component({
   selector: 'app-admin-statistics',
@@ -30,10 +44,12 @@ export class AdminStatistics {
   private readonly feedbackService = inject(FeedbackService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly travelService = inject(TravelService);
+  private readonly managerService = inject(ManagerService);
 
   protected readonly users = signal<User[]>([]);
   protected readonly travels = signal<TravelData[]>([]);
   protected readonly travelRankings = signal<AdminTravelRanking[]>([]);
+  protected readonly managerStats = signal<Record<string, ManagerStats>>({});
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly payments = signal<AdminPaymentOverview | null>(null);
   protected readonly loading = signal(true);
@@ -65,6 +81,7 @@ export class AdminStatistics {
     : 0);
   protected readonly managerRanking = computed(() => {
     const users = new Map(this.users().map((user) => [String(user.id), user]));
+    const incomeByManager = new Map<string, Amount[]>();
     const totals = new Map<string, Amount>();
     for (const earning of this.payments()?.earnings ?? []) {
       if (earning.status === 'REVERSED') continue;
@@ -80,13 +97,50 @@ export class AdminStatistics {
       values.push(amount);
       grouped.set(managerId, values);
     }
-    return [...grouped.entries()].map(([managerId, amounts]) => ({
-      managerId,
-      name: users.get(managerId)?.username ?? `Manager ${managerId.slice(0, 8)}`,
-      amounts,
-      selectedAmount: amounts.find((item) => item.currency === this.selectedCurrency())?.amount ?? 0,
-      travelCount: new Set((this.payments()?.earnings ?? []).filter((item) => item.managerId === managerId && item.status !== 'REVERSED').map((item) => item.travelId)).size,
-    })).sort((a, b) => b.selectedAmount - a.selectedAmount);
+    for (const [managerId, amounts] of grouped) incomeByManager.set(managerId, amounts);
+
+    const managerIds = this.users().filter((user) => user.role === 'TRAVEL_MANAGER').map((user) => String(user.id));
+    const maxIncome = Math.max(0, ...managerIds.map((id) => incomeByManager.get(id)
+      ?.find((item) => item.currency === this.selectedCurrency())?.amount ?? 0));
+    const stats = this.managerStats();
+    const maxCompleted = Math.max(0, ...managerIds.map((id) => stats[id]?.completedTravels ?? 0));
+    const maxTravelers = Math.max(0, ...managerIds.map((id) => stats[id]?.travelersServed ?? 0));
+    const feedbackByManager = new Map<string, Feedback[]>();
+    const managerByTravel = new Map<string, string>();
+    for (const earning of this.payments()?.earnings ?? []) managerByTravel.set(earning.travelId, earning.managerId);
+    for (const item of this.feedback()) {
+      const managerId = managerByTravel.get(item.travelId);
+      if (!managerId) continue;
+      const list = feedbackByManager.get(managerId) ?? [];
+      list.push(item);
+      feedbackByManager.set(managerId, list);
+    }
+
+    return managerIds.map((managerId): ManagerPerformance => {
+      const reviewItems = feedbackByManager.get(managerId) ?? [];
+      const averageRating = this.average(reviewItems);
+      const selectedIncome = incomeByManager.get(managerId)?.find((item) => item.currency === this.selectedCurrency())?.amount ?? 0;
+      const managerStats = stats[managerId];
+      const completedTravelScore = maxCompleted ? (managerStats?.completedTravels ?? 0) / maxCompleted : 0;
+      const travelersServedScore = maxTravelers ? (managerStats?.travelersServed ?? 0) / maxTravelers : 0;
+      const organizedTravels = managerStats?.organizedTravels ?? 0;
+      const cancellationQuality = organizedTravels ? 1 - (managerStats?.cancelledTravels ?? 0) / organizedTravels : 0;
+      const travelScore = completedTravelScore * 0.5 + travelersServedScore * 0.3 + cancellationQuality * 0.2;
+      const ratingScore = reviewItems.length >= 3 ? averageRating / 5 : 0;
+      const incomeScore = maxIncome ? selectedIncome / maxIncome : 0;
+      return {
+        managerId,
+        name: users.get(managerId)?.username ?? `Manager ${managerId.slice(0, 8)}`,
+        averageRating,
+        reviewCount: reviewItems.length,
+        income: incomeByManager.get(managerId) ?? [],
+        organizedTravels,
+        completedTravels: managerStats?.completedTravels ?? 0,
+        cancelledTravels: managerStats?.cancelledTravels ?? 0,
+        travelersServed: managerStats?.travelersServed ?? 0,
+        score: (0.4 * ratingScore + 0.35 * incomeScore + 0.25 * travelScore) * 100,
+      };
+    }).sort((a, b) => b.score - a.score || b.reviewCount - a.reviewCount || a.name.localeCompare(b.name));
   });
   protected readonly travelRanking = computed(() => {
     const feedbackByTravel = new Map<string, Feedback[]>();
@@ -144,7 +198,6 @@ export class AdminStatistics {
   });
   protected readonly maxMonthlyRevenue = computed(() => Math.max(1, ...this.monthlyTrend().map((item) => item.platformRevenue)));
   protected readonly maxMonthlySubscriptions = computed(() => Math.max(1, ...this.monthlyTrend().flatMap((item) => [item.subscriptions, item.travels])));
-  protected readonly maximumSelectedManagerEarnings = computed(() => Math.max(1, ...this.managerRanking().map((item) => item.selectedAmount)));
   protected readonly maximumSelectedTravelRevenue = computed(() => Math.max(1, ...this.topByRevenue().map((item) => item.selectedRevenue)));
   protected readonly hasSelectedTravelRevenue = computed(() => this.topByRevenue().some((item) => item.selectedRevenue > 0));
 
@@ -165,13 +218,34 @@ export class AdminStatistics {
       this.feedback.set(feedback);
       this.payments.set(payments);
       this.selectedCurrency.set(payments.earnings[0]?.currency ?? payments.transactions[0]?.currency ?? 'MAD');
-      if (!travels.length) return of({ travels: [] as TravelSummaryDto[], subscriptions: [] as TravelSubscription[][] });
-      return forkJoin(travels.map((travel) => this.subscriptionService.listForTravel(travel.id).pipe(
-        catchError(() => of([] as TravelSubscription[])),
-      ))).pipe(map((subscriptions) => ({ travels, subscriptions })));
+      const managerIds = users.filter((user) => user.role === 'TRAVEL_MANAGER').map((user) => String(user.id));
+      const subscriptions$ = travels.length
+        ? forkJoin(travels.map((travel) => this.subscriptionService.listForTravel(travel.id).pipe(
+          catchError(() => of([] as TravelSubscription[])),
+        )))
+        : of([] as TravelSubscription[][]);
+      const managerStats$ = managerIds.length
+        ? forkJoin(managerIds.map((managerId) => this.managerService.getStats(managerId).pipe(
+          catchError(() => of({
+            publishedTravels: 0,
+            completedTravels: 0,
+            travelersServed: 0,
+            organizedTravels: 0,
+            cancelledTravels: 0,
+          })),
+        )))
+        : of([] as ManagerStats[]);
+      return forkJoin({ subscriptions: subscriptions$, managerStats: managerStats$ }).pipe(
+        map(({ subscriptions, managerStats }) => ({
+          travels,
+          subscriptions,
+          managerStats: Object.fromEntries(managerIds.map((id, index) => [id, managerStats[index]])),
+        })),
+      );
     })).subscribe({
-      next: ({ travels, subscriptions }) => {
+      next: ({ travels, subscriptions, managerStats }) => {
         this.travels.set(travels.map((travel, index) => ({ travel, subscriptions: subscriptions[index] ?? [] })));
+        this.managerStats.set(managerStats);
         this.loading.set(false);
       },
       error: () => {
@@ -188,11 +262,6 @@ export class AdminStatistics {
 
   protected amountText(amounts: Amount[]): string {
     return amounts.length ? amounts.map((item) => this.money(item.amount, item.currency)).join(' · ') : '—';
-  }
-
-  protected selectedMoney(amounts: Amount[]): string {
-    const selected = amounts.find((item) => item.currency === this.selectedCurrency());
-    return selected ? this.money(selected.amount, selected.currency) : '—';
   }
 
   protected statusClass(status: string): string { return status.toLowerCase(); }
