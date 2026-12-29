@@ -67,6 +67,12 @@ public class FeedbackController {
                 feedbackService.getManagerFeedback(authentication));
     }
 
+    @GetMapping("/manager/travelers/{travelerId}")
+    public ResponseEntity<List<FeedbackResponse>> getManagerTravelerFeedback(
+            @PathVariable String travelerId, Authentication authentication) {
+        return ResponseEntity.ok(feedbackService.getManagerTravelerFeedback(travelerId, authentication));
+    }
+
     @GetMapping("/admin")
     public ResponseEntity<List<FeedbackResponse>> getAdminFeedback(
             Authentication authentication) {

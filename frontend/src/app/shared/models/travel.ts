@@ -86,6 +86,16 @@ export interface TravelSummaryDto {
   mediaUrl: string | null;
 }
 
+export interface AdminTravelRanking {
+  travelId: string;
+  title: string;
+  status: TravelStatus;
+  confirmedSubscribers: number;
+  capacity: number;
+  occupancyRate: number;
+  rankingScore: number;
+}
+
 export interface TravelSuggestionDto {
   id: string;
   title: string;

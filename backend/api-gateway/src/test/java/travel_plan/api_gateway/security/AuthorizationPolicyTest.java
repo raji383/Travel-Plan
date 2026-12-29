@@ -164,6 +164,9 @@ class AuthorizationPolicyTest {
                 Optional.of(Privilege.MANAGER_TRAVELERS_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/travels/travel-123/subscriptions"));
         assertEquals(
+                Optional.of(Privilege.MANAGER_TRAVELERS_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/travels/travel-123/subscribers/traveler-9/profile"));
+        assertEquals(
                 Optional.empty(),
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/subscriptions/sub-123"));
     }
@@ -236,6 +239,9 @@ class AuthorizationPolicyTest {
         assertEquals(
                 Optional.of(Privilege.FEEDBACK_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/manager"));
+        assertEquals(
+                Optional.of(Privilege.MANAGER_TRAVELERS_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/manager/travelers/traveler-9"));
         assertEquals(
                 Optional.of(Privilege.FEEDBACK_READ),
                 policy.requiredPrivilege(HttpMethod.GET, "/api/feedback/admin"));

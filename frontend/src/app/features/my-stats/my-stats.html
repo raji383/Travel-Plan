@@ -1,58 +1,63 @@
 <main class="stats-page" aria-labelledby="stats-title">
   <header class="page-heading">
-    <div>
-      <p class="eyebrow">YOUR ACTIVITY</p>
-      <h1 id="stats-title">My stats</h1>
-      <p class="intro">A personal overview of your trips and payments.</p>
-    </div>
+    <div><p class="eyebrow">YOUR TRAVEL SPACE</p><h1 id="stats-title">My dashboard</h1><p class="intro">Your trips, spending and payment activity in one place.</p></div>
+    <button class="refresh-button" type="button" (click)="load()" [disabled]="loading()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button>
   </header>
 
-  <div class="stats-grid">
-    <section class="stats-card" aria-labelledby="travel-stats-title" [attr.aria-busy]="travelLoading()">
-      <div class="card-heading">
-        <span class="stat-icon material-symbols-outlined" aria-hidden="true">luggage</span>
-        <div><h2 id="travel-stats-title">Travel activity</h2><p>Your completed trips and cancellations</p></div>
-      </div>
-      @if (travelLoading()) {
-        <p class="state-message" role="status">Loading travel stats…</p>
-      } @else if (travelError()) {
-        <div class="error-state" role="alert">
-          <p>{{ travelError() }}</p>
-          <button type="button" (click)="loadTravelStats()">Try again</button>
-        </div>
-      } @else if (travelStats(); as stats) {
-        <div class="metric-grid">
-          <div class="metric"><strong>{{ stats.pastTrips }}</strong><span>Past trips</span></div>
-          <div class="metric"><strong>{{ stats.cancellations }}</strong><span>Cancellations</span></div>
-        </div>
-        @if (stats.pastTrips === 0 && stats.cancellations === 0) {
-          <p class="empty-note">Your travel activity will appear here after your first trip or cancellation.</p>
-        }
-      }
+  @if (loading()) {
+    <div class="state-panel" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span><p>Loading your dashboard…</p></div>
+  } @else if (error()) {
+    <div class="state-panel error-state" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()">Try again</button></div>
+  } @else {
+    <section class="summary-grid" aria-label="Travel and spending summary">
+      <article class="summary-card"><span class="summary-icon blue material-symbols-outlined" aria-hidden="true">luggage</span><div><p>Total travels</p><strong>{{ subscriptions().length }}</strong><small>{{ completedTripsCount() }} completed · {{ upcomingCount() }} upcoming</small></div></article>
+      <article class="summary-card"><span class="summary-icon green material-symbols-outlined" aria-hidden="true">payments</span><div><p>Total spent</p><strong class="money-lines">@for (item of spending(); track item.currency) { <span>{{ money(item.amount, item.currency) }}</span> } @empty { <span>—</span> }</strong><small>Successful payment captures</small></div></article>
+      <article class="summary-card"><span class="summary-icon amber material-symbols-outlined" aria-hidden="true">currency_exchange</span><div><p>Total refunded</p><strong class="money-lines">@for (item of refunds(); track item.currency) { <span>{{ money(item.amount, item.currency) }}</span> } @empty { <span>—</span> }</strong><small>Completed refunds</small></div></article>
+      <article class="summary-card"><span class="summary-icon violet material-symbols-outlined" aria-hidden="true">account_balance_wallet</span><div><p>Net spending</p><strong class="money-lines">@for (item of netSpending(); track item.currency) { <span>{{ money(item.amount, item.currency) }}</span> } @empty { <span>—</span> }</strong><small>Paid minus refunded, by currency</small></div></article>
     </section>
 
-    <section class="stats-card" aria-labelledby="payment-stats-title" [attr.aria-busy]="paymentLoading()">
-      <div class="card-heading">
-        <span class="stat-icon material-symbols-outlined" aria-hidden="true">payments</span>
-        <div><h2 id="payment-stats-title">Payment preference</h2><p>Based on your captured payments</p></div>
+    <section class="report-panel panel" aria-labelledby="report-stats-title">
+      <div class="panel-heading"><div><p class="eyebrow">REPORTS</p><h2 id="report-stats-title">Your submitted reports</h2></div></div>
+      <div class="report-grid">
+        <article><span>Total submitted reports</span><strong>Unavailable</strong></article>
+        <article><span>Pending reports</span><strong>Unavailable</strong></article>
+        <article><span>Resolved reports</span><strong>Unavailable</strong></article>
       </div>
-      @if (paymentLoading()) {
-        <p class="state-message" role="status">Loading payment stats…</p>
-      } @else if (paymentError()) {
-        <div class="error-state" role="alert">
-          <p>{{ paymentError() }}</p>
-          <button type="button" (click)="loadPaymentStats()">Try again</button>
-        </div>
-      } @else if (paymentStats()?.preferredPaymentMethod; as method) {
-        <div class="preferred-method">
-          <span class="method-symbol material-symbols-outlined" aria-hidden="true">
-            {{ method === 'CARD' ? 'credit_card' : 'account_balance_wallet' }}
-          </span>
-          <div><strong>{{ method === 'CARD' ? 'Credit or debit card' : 'PayPal' }}</strong><span>Most used captured method</span></div>
-        </div>
-      } @else {
-        <p class="empty-note payment-empty">No captured payments yet. Your preferred method will show here after your first payment.</p>
-      }
+      <p class="report-note">Report tracking is not available yet, so these counts cannot be loaded.</p>
     </section>
-  </div>
+
+    <section class="dashboard-grid">
+      <article class="panel monthly-panel">
+        <div class="panel-heading"><div><p class="eyebrow">PAYMENTS</p><h2>Monthly spending</h2></div><span class="muted">Last 6 months</span></div>
+        @if (captured().length === 0) { <p class="empty-note">Your monthly spending will appear after a successful payment.</p> }
+        <div class="chart" role="img" aria-label="Successful payment amounts for the last six months, grouped by currency">
+          @for (month of monthlySpend(); track $index) {
+            <div class="chart-month"><div class="bar-area">@for (currency of currencies(); track currency) { @let maxAmount = maxFor(currency); <span class="bar" [class.secondary]="$index % 2 === 1" [style.height.%]="maxAmount ? (month.amounts[currency] ?? 0) / maxAmount * 100 : 0" [title]="money(month.amounts[currency] ?? 0, currency)"></span> }</div><span>{{ month.label }}</span></div>
+          }
+        </div>
+        @if (currencies().length) { <div class="legend">@for (currency of currencies(); track currency; let i = $index) { <span><i [class.secondary]="i % 2 === 1"></i>{{ currency }}</span> }</div> }
+      </article>
+
+      <article class="panel travel-panel">
+        <div class="panel-heading"><div><p class="eyebrow">TRAVEL ACTIVITY</p><h2>Your trips</h2></div></div>
+        <div class="trip-stats"><div><strong>{{ confirmedCount() }}</strong><span>Confirmed</span></div><div><strong>{{ cancelledCount() }}</strong><span>Cancelled</span></div><div><strong>{{ completedTripsCount() }}</strong><span>Completed</span></div><div><strong>{{ upcomingCount() }}</strong><span>Upcoming</span></div></div>
+        <div class="average"><span>Average travel cost</span><strong>@for (item of averageCost(); track item.currency) { <span>{{ money(item.amount, item.currency) }}</span> } @empty { <span>—</span> }</strong></div>
+        <div class="transport"><span>Most used transport</span><strong>{{ transportCounts()[0]?.[0] ?? '—' }}</strong></div>
+        <div class="transport"><span>Preferred payment method</span><strong>{{ preferredPaymentMethod() ?? '—' }}</strong></div>
+      </article>
+
+      <article class="panel history-panel">
+        <div class="panel-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Travel and payment history</h2></div><span class="muted">Latest 6</span></div>
+        @if (recentSubscriptions().length === 0) { <p class="empty-note">No travel activity yet. Your subscriptions will show here.</p> }
+        @else {
+          <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Subscribed</th><th>Travel status</th><th>Payment</th><th>Amount</th></tr></thead><tbody>
+            @for (subscription of recentSubscriptions(); track subscription.id) {
+              @let payment = paymentFor(subscription.id);
+              <tr><td class="travel-name">{{ subscription.travelTitle }}</td><td>{{ subscription.createdAt | date:'MMM d, y' }}</td><td><span class="badge" [class.cancelled]="subscription.status === 'CANCELLED'">{{ subscription.status.replace('_', ' ') }}</span></td><td>@if (payment) { <span class="badge" [class.paid]="payment.status === 'SUCCEEDED'" [class.refunded]="payment.status === 'REFUNDED'">{{ statusLabel(payment.status) }}</span> } @else { <span class="muted">No payment</span> }</td><td>{{ payment ? money(payment.amount, payment.currency) : '—' }}</td></tr>
+            }
+          </tbody></table></div>
+        }
+      </article>
+    </section>
+  }
 </main>

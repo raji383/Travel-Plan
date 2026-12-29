@@ -54,4 +54,11 @@ describe('SubscriptionService', () => {
     expect(request.request.body).toEqual({});
     request.flush({});
   });
+
+  it('loads a traveler profile scoped to the selected owned travel', () => {
+    service.getManagerTravelerProfile('travel-1', 'traveler-9').subscribe();
+    const request = http.expectOne(`${apiUrl}/travels/travel-1/subscribers/traveler-9/profile`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ username: 'Taylor', lastName: 'Reed', participationHistory: [] });
+  });
 });

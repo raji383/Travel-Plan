@@ -107,6 +107,22 @@ class RoleChangeRequestServiceTest {
     }
 
     @Test
+    void getMineReturnsRequestWhenTravelerNoLongerExists() {
+        UUID userId = UUID.randomUUID();
+        RoleChangeRequest existing = request(userId, RoleChangeRequest.Status.PENDING);
+        when(requests.findByTravelerId(userId)).thenReturn(Optional.of(existing));
+        when(users.findById(userId)).thenReturn(Optional.empty());
+
+        var response = service.getMine(userId);
+
+        assertThat(response.travelerId()).isEqualTo(userId);
+        assertThat(response.travelerExists()).isFalse();
+        assertThat(response.firstName()).isNull();
+        assertThat(response.lastName()).isNull();
+        assertThat(response.email()).isNull();
+    }
+
+    @Test
     void getAllMapsRequestsToResponses() {
         UUID userId = UUID.randomUUID();
         when(requests.findAllByOrderByCreatedAtDesc())
@@ -155,6 +171,20 @@ class RoleChangeRequestServiceTest {
     }
 
     @Test
+    void reviewCannotApproveRequestWhenTravelerIsMissing() {
+        UUID userId = UUID.randomUUID();
+        UUID requestId = UUID.randomUUID();
+        when(requests.findById(requestId))
+                .thenReturn(Optional.of(request(userId, RoleChangeRequest.Status.PENDING)));
+        when(users.findById(userId)).thenReturn(Optional.empty());
+
+        assertApiError(() -> service.review(requestId, true), HttpStatus.CONFLICT);
+
+        verify(requests, never()).save(any(RoleChangeRequest.class));
+        verify(users, never()).save(any(User.class));
+    }
+
+    @Test
     void rejectingPendingRequestDoesNotPromoteTraveler() {
         UUID userId = UUID.randomUUID();
         UUID requestId = UUID.randomUUID();
@@ -162,7 +192,6 @@ class RoleChangeRequestServiceTest {
         RoleChangeRequest request = request(userId, RoleChangeRequest.Status.PENDING);
         when(requests.findById(requestId)).thenReturn(Optional.of(request));
         when(users.findById(userId)).thenReturn(Optional.of(user));
-        when(users.save(user)).thenReturn(user);
         when(requests.save(request)).thenReturn(request);
 
         var response = service.review(requestId, false);

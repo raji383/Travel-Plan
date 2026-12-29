@@ -13,6 +13,7 @@ export interface RoleChangeRequest {
     status: 'PENDING' | 'APPROVED' | 'REJECTED';
     createdAt: string;
     reviewedAt: string | null;
+    travelerExists?: boolean;
 }
 
 @Injectable({

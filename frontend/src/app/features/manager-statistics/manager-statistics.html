@@ -1,0 +1,100 @@
+<main class="manager-page" aria-labelledby="manager-title">
+  <header class="page-head">
+    <div><p class="eyebrow">TRAVEL MANAGER</p><h1 id="manager-title">Business overview</h1><p class="intro">Performance and earnings from the travels you manage.</p></div>
+    <div class="head-actions"><button class="btn-secondary" type="button" (click)="load()" [disabled]="loading()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button><a class="btn-primary" routerLink="/dashboard/travels"><span class="material-symbols-outlined" aria-hidden="true">add</span>Manage travels</a></div>
+  </header>
+
+  @if (loading()) {
+    <section class="state" role="status"><span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span><p>Loading your business overview…</p></section>
+  } @else if (error()) {
+    <section class="state error" role="alert"><p>{{ error() }}</p><button class="btn-secondary" type="button" (click)="load()">Try again</button></section>
+  } @else {
+    <section class="kpi-grid" aria-label="Business summary">
+      <article class="kpi"><span class="kpi-label">Manager earnings</span><strong>{{ values(managerEarnings()) }}</strong><small>After platform commission</small><span class="kpi-icon green material-symbols-outlined" aria-hidden="true">account_balance_wallet</span></article>
+      <article class="kpi"><span class="kpi-label">Total travels</span><strong>{{ travels().length }}</strong><small>{{ publishedCount() }} published</small><span class="kpi-icon blue material-symbols-outlined" aria-hidden="true">luggage</span></article>
+      <article class="kpi"><span class="kpi-label">Active travelers</span><strong>{{ activeTravelers() }}</strong><small>{{ subscriptions().length }} total subscriptions</small><span class="kpi-icon violet material-symbols-outlined" aria-hidden="true">groups</span></article>
+      <article class="kpi"><span class="kpi-label">Average rating</span><strong>{{ feedback().length ? (averageRating() | number:'1.1-1') + ' / 5' : '—' }}</strong><small>{{ feedback().length }} traveler reviews</small><span class="kpi-icon amber material-symbols-outlined" aria-hidden="true">star</span></article>
+    </section>
+
+    <section class="finance-strip" aria-label="Revenue and payout summary">
+      <article><span>Total revenue</span><strong>{{ values(totalRevenue()) }}</strong><small>Captured travel payments</small></article>
+      <article><span>Total refunds</span><strong>{{ values(totalRefunds()) }}</strong><small>Reversed payments</small></article>
+      <article><span>Net revenue</span><strong>{{ values(netRevenue()) }}</strong><small>Revenue after refunds</small></article>
+      <article><span>Platform commission</span><strong>{{ values(platformCommission()) }}</strong><small>Retained by the platform</small></article>
+      <article><span>Paid earnings</span><strong>{{ values(paidEarnings()) }}</strong><small>Transferred to you</small></article>
+      <article><span>Pending payouts</span><strong>{{ values(pendingPayouts()) }}</strong><small>Awaiting transfer</small></article>
+    </section>
+
+    <section class="main-grid">
+      <article class="panel earnings-panel">
+        <header class="panel-head"><div><p class="eyebrow">FINANCIAL PERFORMANCE</p><h2>Revenue and manager earnings</h2><p>Monthly captured payments, after refunds. Earnings exclude platform commission.</p></div>
+          <label class="currency-select">Currency <select [value]="selectedCurrency()" (change)="selectedCurrency.set($any($event.target).value)">@for (currency of currencies(); track currency) { <option [value]="currency">{{ currency }}</option> }</select></label>
+        </header>
+        @if (!earningsData()?.earnings?.length) { <p class="empty-note">Earning history will appear after a traveler payment is captured.</p> }
+        @else {
+          <div class="chart-legend"><span><i></i>Revenue</span><span><i class="net"></i>Manager earnings</span></div>
+          <div class="bar-chart" role="img" [attr.aria-label]="'Monthly revenue and manager earnings in ' + selectedCurrency()">
+            @for (month of monthly(); track $index) {
+              <div class="chart-col"><div class="bars"><span class="bar gross" [style.height.%]="month.revenue / chartMax() * 100" [title]="formatMoney(month.revenue, selectedCurrency())"></span><span class="bar net" [style.height.%]="month.earnings / chartMax() * 100" [title]="formatMoney(month.earnings, selectedCurrency())"></span></div><span class="month-label">{{ month.label }}</span></div>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="panel payout-panel">
+        <header class="panel-head"><div><p class="eyebrow">PAYOUTS</p><h2>Earnings status</h2></div></header>
+        <div class="payout-breakdown">
+          <div class="payout-row"><span><i class="dot pending"></i>Pending</span><strong>{{ mapValues(earningsData()?.pending ?? {}) }}</strong></div>
+          <div class="payout-row"><span><i class="dot available"></i>Available</span><strong>{{ mapValues(earningsData()?.available ?? {}) }}</strong></div>
+          <div class="payout-row"><span><i class="dot processing"></i>Processing</span><strong>{{ mapValues(earningsData()?.processing ?? {}) }}</strong></div>
+          <div class="payout-row"><span><i class="dot paid"></i>Paid</span><strong>{{ mapValues(earningsData()?.paid ?? {}) }}</strong></div>
+        </div>
+        <h3 class="subheading">Recent payouts</h3>
+        @if (!recentPayouts().length) { <p class="empty-note compact">No payout records yet.</p> }
+        @else { <ul class="payout-list">@for (payout of recentPayouts(); track payout.id) { <li><span><strong>{{ formatMoney(payout.amount, payout.currency) }}</strong><small>{{ payout.createdAt | date:'MMM d, y' }}</small></span><b class="status" [class]="'status ' + statusClass(payout.status)">{{ payout.status }}</b></li> }</ul> }
+      </article>
+
+      <article class="panel performance-panel">
+        <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>Top travels by revenue</h2><p>Revenue is shown in {{ selectedCurrency() }}.</p></div></header>
+        @if (!performance().length) { <p class="empty-note">Your travel performance will appear here once you create travels.</p> }
+        @else if (!performanceInCurrency().length) { <p class="empty-note">No captured revenue in {{ selectedCurrency() }} yet.</p> }
+        @else { <div class="travel-performance">@for (item of performanceInCurrency().slice(0, 5); track item.travel.id) { <div class="performance-row"><div class="performance-label"><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a><span>{{ item.confirmed }} confirmed travelers @if (item.capacity !== null) { · {{ occupancy(item) }}% capacity }</span></div><strong>{{ formatMoney(travelRevenue(item), selectedCurrency()) }}</strong><div class="performance-track"><i [style.width.%]="performanceMax() ? travelRevenue(item) / performanceMax() * 100 : 0"></i></div></div> }</div> }
+      </article>
+
+      <article class="panel travel-breakdown-panel">
+        <header class="panel-head"><div><p class="eyebrow">ALL TRAVELS</p><h2>Travel performance</h2><p>Compare subscriptions, seats, feedback, revenue and cancellations for every travel you organize.</p></div></header>
+        <div class="performance-controls">
+          <label>Search travels <input type="search" [value]="travelQuery()" (input)="travelQuery.set($any($event.target).value)" placeholder="Search by title" /></label>
+          <label>Filter <select [value]="performanceFilter()" (change)="performanceFilter.set($any($event.target).value)">
+            <option value="all">All travels</option><option value="published">Published</option><option value="upcoming">Upcoming</option><option value="completed">Completed</option><option value="needs-attention">Needs attention</option>
+          </select></label>
+          <label>Sort by <select [value]="performanceSort()" (change)="performanceSort.set($any($event.target).value)">
+            <option value="revenue-desc">Revenue: highest first</option><option value="revenue-asc">Revenue: lowest first</option><option value="confirmed-desc">Confirmed participants</option><option value="rating-desc">Rating: highest first</option><option value="rating-asc">Rating: lowest first</option><option value="cancellation-desc">Cancellation rate: highest first</option><option value="cancellation-asc">Cancellation rate: lowest first</option><option value="title">Travel name</option>
+          </select></label>
+        </div>
+        @if (!visiblePerformance().length) { <p class="empty-note">No travels match these filters.</p> }
+        @else { <div class="table-wrap"><table class="performance-table"><thead><tr><th>Travel</th><th>Subscribers</th><th>Confirmed</th><th>Seats available</th><th>Average rating</th><th>Feedback</th><th>Revenue</th><th>Cancellation rate</th></tr></thead>
+          <tbody>@for (item of visiblePerformance(); track item.travel.id) { <tr>
+            <td><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a></td>
+            <td>{{ item.subscriberCount }}</td><td>{{ item.confirmed }}</td><td>{{ item.availableSeats ?? '—' }}</td>
+            <td>{{ item.averageRating === null ? '—' : (item.averageRating | number:'1.1-1') + ' / 5' }}</td><td>{{ item.feedbackCount }}</td>
+            <td>{{ formatMoney(travelRevenue(item), selectedCurrency()) }}</td><td>{{ item.cancellationRate | number:'1.0-1' }}%</td>
+          </tr> }</tbody></table></div> }
+      </article>
+
+      <article class="panel rating-panel">
+        <header class="panel-head"><div><p class="eyebrow">FEEDBACK OVERVIEW</p><h2>Traveler ratings</h2></div><span class="rating-score">★ {{ feedback().length ? (averageRating() | number:'1.1-1') : '—' }}<small>/ 5</small></span></header>
+        @if (!feedback().length) { <p class="empty-note">Reviews from travelers on your trips will appear here.</p> }
+        @else { <div class="rating-bars">@for (rating of [5, 4, 3, 2, 1]; track rating) { @let count = ratingCount(rating); <div><span>{{ rating }} ★</span><i><b [style.width.%]="count / feedback().length * 100"></b></i><small>{{ count }}</small></div> }</div>
+          <ul class="review-list">@for (item of feedback().slice(0, 3); track item.id) { <li><div><strong>{{ travelTitle(item.travelId) }}</strong><time>{{ item.createdAt | date:'MMM d, y' }}</time></div><span class="review-stars">{{ '★'.repeat(item.rating) }}</span><p>{{ item.comment }}</p></li> }</ul>
+        }
+      </article>
+
+      <article class="panel bookings-panel">
+        <header class="panel-head"><div><p class="eyebrow">SUBSCRIPTIONS</p><h2>Recent bookings</h2></div><span class="cancel-rate">{{ cancellationRate() | number:'1.0-1' }}% cancelled</span></header>
+        @if (!recentSubscriptions().length) { <p class="empty-note">Subscriptions across your travels will appear here.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Date</th><th>Status</th><th>Amount</th></tr></thead><tbody>@for (subscription of recentSubscriptions(); track subscription.id) { <tr><td><a [routerLink]="['/dashboard/travels', subscription.travelId]">{{ subscription.travelTitle }}</a></td><td>{{ subscription.createdAt | date:'MMM d, y' }}</td><td><span class="status" [class]="'status ' + statusClass(subscription.status)">{{ subscription.status.replace('_', ' ') }}</span></td><td>{{ formatMoney(subscription.amount, subscription.currency) }}</td></tr> }</tbody></table></div> }
+      </article>
+    </section>
+  }
+</main>

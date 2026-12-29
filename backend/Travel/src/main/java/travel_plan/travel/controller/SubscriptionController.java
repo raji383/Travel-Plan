@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.response.AvailabilityResponse;
 import travel_plan.travel.dto.response.SubscriptionResponse;
 import travel_plan.travel.dto.response.TravelerStatsResponse;
+import travel_plan.travel.dto.response.TravelerProfileResponse;
 import travel_plan.travel.service.SubscriptionService;
 
 @RestController
@@ -61,6 +62,13 @@ public class SubscriptionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TRAVEL_MANAGER')")
     public List<SubscriptionResponse> forTravel(@PathVariable UUID travelId, Authentication auth) {
         return service.listForTravel(travelId, auth.getName(), isAdmin(auth));
+    }
+
+    @GetMapping("/travels/{travelId}/subscribers/{travelerId}/profile")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TRAVEL_MANAGER')")
+    public TravelerProfileResponse travelerProfile(
+            @PathVariable UUID travelId, @PathVariable String travelerId, Authentication auth) {
+        return service.travelerProfile(travelId, travelerId, auth.getName(), isAdmin(auth));
     }
 
     @GetMapping("/travels/{travelId}/availability")

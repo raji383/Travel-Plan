@@ -437,10 +437,70 @@
         </section>
 
         <!-- Feedback -->
+        @if (canManageSubscribers()) {
+          <section class="card subscriber-card" aria-labelledby="subscriber-heading">
+            <header class="subscriber-heading">
+              <div><h2 id="subscriber-heading" class="section-title">Subscribers</h2><p>Manage subscriptions for this travel.</p></div>
+              <button type="button" class="subscriber-refresh" (click)="loadSubscribers(t.id)" [disabled]="subscribersLoading()">Refresh</button>
+            </header>
+            @if (subscribersLoading()) { <p role="status">Loading subscribers…</p> }
+            @if (subscribersError()) { <p class="subscriber-error" role="alert">{{ subscribersError() }}</p> }
+            @if (!subscribersLoading() && !subscribersError() && subscribers().length === 0) { <p>No subscribers yet.</p> }
+            @if (subscribers().length > 0) {
+              <div class="subscriber-table-wrap"><table class="subscriber-table">
+                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th>@if (canViewSubscriberProfile()) { <th>Profile</th> }<th>Action</th></tr></thead>
+                <tbody>@for (subscription of subscribers(); track subscription.id) {
+                  <tr>
+                    <td>{{ subscription.travelerName || subscription.travelerId }}</td>
+                    <td>{{ subscription.travelerEmail || '—' }}</td>
+                    <td>{{ subscription.createdAt | date: 'mediumDate' }}</td>
+                    <td>{{ subscription.status.replace('_', ' ') }}</td>
+                    <td>{{ subscription.status === 'CONFIRMED' ? 'Paid' : subscription.status === 'PENDING_PAYMENT' ? 'Pending' : '—' }}</td>
+                    @if (canViewSubscriberProfile()) { <td><button type="button" class="subscriber-profile" (click)="openTravelerProfile(subscription)">View profile</button></td> }
+                    <td>@if (['PENDING_PAYMENT', 'CONFIRMED'].includes(subscription.status) && canCancelSubscriber()) {
+                      <button type="button" class="subscriber-cancel" (click)="cancelSubscriber(subscription)" [disabled]="cancellingSubscriptionId() === subscription.id">
+                        {{ cancellingSubscriptionId() === subscription.id ? 'Cancelling…' : 'Unsubscribe' }}
+                      </button>
+                    } @else { <span>—</span> }</td>
+                  </tr>
+                }</tbody>
+              </table></div>
+            }
+          </section>
+        }
+
+        @if (travelerProfile(); as panel) {
+          <section class="traveler-profile-panel card" aria-labelledby="traveler-profile-heading" aria-live="polite">
+            <header class="subscriber-heading">
+              <div><p class="eyebrow">TRAVELER PROFILE</p><h2 id="traveler-profile-heading">{{ panel.profile?.username || panel.subscription.travelerName || 'Traveler' }} {{ panel.profile?.lastName || '' }}</h2></div>
+              <button type="button" class="subscriber-refresh" (click)="closeTravelerProfile()">Close</button>
+            </header>
+            @if (travelerProfileLoading()) { <p role="status">Loading profile…</p> }
+            @if (travelerProfileError()) { <p class="subscriber-error" role="alert">{{ travelerProfileError() }}</p> }
+            @if (panel.profile; as profile) {
+              <section class="profile-history" aria-labelledby="profile-history-heading">
+                <h3 id="profile-history-heading">Participation with you</h3>
+                @if (profile.participationHistory.length) {
+                  <ul>@for (item of profile.participationHistory; track item.travelId) {
+                    <li><strong>{{ item.travelTitle }}</strong><span>{{ item.startDate | date: 'mediumDate' }} – {{ item.endDate | date: 'mediumDate' }}</span><span>{{ item.status.replace('_', ' ') }}</span></li>
+                  }</ul>
+                } @else { <p>No other participation history for your travels.</p> }
+              </section>
+              <section class="profile-feedback" aria-labelledby="profile-feedback-heading">
+                <h3 id="profile-feedback-heading">Feedback from this traveler</h3>
+                @if (panel.feedback.length) {
+                  <ul>@for (item of panel.feedback; track item.id) { <li><strong>{{ item.rating }} / 5</strong><p>{{ item.comment }}</p><time>{{ item.createdAt | date: 'mediumDate' }}</time></li> }</ul>
+                } @else { <p>No feedback submitted for your travels.</p> }
+              </section>
+            }
+          </section>
+        }
+
+        <!-- Feedback -->
         <app-travel-feedback
           [travel]="t"
           [canEdit]="canEdit()"
-          [canViewFeedback]="canViewFeedback()"
+          [canViewFeedback]="canManageSubscribers()"
           [userRole]="userRole()"
         />
 
@@ -448,24 +508,25 @@
         <section class="card record">
           <h2 class="section-title">
             <span class="ico"><app-icon name="user" [size]="18" /></span>
-            Record
+            Record information
           </h2>
           <dl>
             <div>
               <dt>Created</dt>
               <dd class="sub">{{ t.createdAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
-            @if (t.createdBy && t.status !== 'DRAFT') {
-              <div>
-                <dt>Travel manager</dt>
-                <dd><a [routerLink]="['/managers', t.createdBy]">View manager page</a></dd>
-              </div>
-            }
             <div>
               <dt>Last updated</dt>
               <dd class="sub">{{ t.updatedAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
           </dl>
+          @if (t.createdBy && t.status !== 'DRAFT') {
+            <a class="manager-link-card" [routerLink]="['/managers', t.createdBy]">
+              <span class="manager-link-icon"><app-icon name="user" [size]="20" /></span>
+              <span class="manager-link-copy"><strong>Meet the travel manager</strong><small>See their travel experience and traveler reviews.</small></span>
+              <span class="manager-link-action">View profile <app-icon name="arrow-right" [size]="16" /></span>
+            </a>
+          }
         </section>
       </div>
 

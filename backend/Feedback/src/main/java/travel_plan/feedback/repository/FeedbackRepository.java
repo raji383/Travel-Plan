@@ -29,6 +29,8 @@ public interface FeedbackRepository extends JpaRepository<Feedback, UUID> {
 
     List<Feedback> findAllByTravelIdInOrderByCreatedAtDesc(List<UUID> travelIds);
 
+    List<Feedback> findAllByTravelIdInAndTravelerIdOrderByCreatedAtDesc(List<UUID> travelIds, String travelerId);
+
     Page<Feedback> findAllByTravelIdInOrderByCreatedAtDesc(List<UUID> travelIds, Pageable pageable);
 
     @Query("select avg(f.rating), count(f) from Feedback f where f.travelId in :travelIds")

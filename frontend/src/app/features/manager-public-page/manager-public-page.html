@@ -12,26 +12,30 @@
   } @else {
     @if (profile(); as manager) {
       <header class="profile-card">
-        <div class="avatar" aria-hidden="true">{{ manager.firstName.slice(0, 1) }}{{ manager.lastName.slice(0, 1) }}</div>
-        <div><p class="eyebrow">TRAVEL MANAGER</p><h1>{{ fullName() }}</h1></div>
+        <div class="avatar" aria-hidden="true">{{ initials() }}</div>
+        <div class="profile-copy">
+          <span class="role-chip"><span class="material-symbols-outlined" aria-hidden="true">luggage</span>Travel manager</span>
+          <h1>{{ fullName() }}</h1>
+          <p>Explore this manager’s travel experience and feedback from travelers.</p>
+        </div>
       </header>
     }
 
     @if (stats(); as summary) {
       <section class="stats" aria-label="Travel manager statistics">
-        <article><strong>{{ summary.publishedTravels }}</strong><span>Published travels</span></article>
-        <article><strong>{{ summary.completedTravels }}</strong><span>Completed travels</span></article>
-        <article><strong>{{ summary.travelersServed }}</strong><span>Travelers served</span></article>
+        <article><span class="stat-icon blue material-symbols-outlined" aria-hidden="true">travel_explore</span><strong>{{ summary.publishedTravels }}</strong><span>Published travels</span><small>Currently listed experiences</small></article>
+        <article><span class="stat-icon green material-symbols-outlined" aria-hidden="true">task_alt</span><strong>{{ summary.completedTravels }}</strong><span>Completed travels</span><small>Trips that have finished</small></article>
+        <article><span class="stat-icon violet material-symbols-outlined" aria-hidden="true">groups</span><strong>{{ summary.travelersServed }}</strong><span>Travelers served</span><small>Across completed trips</small></article>
       </section>
     }
 
     @if (ratings(); as reviewData) {
-      <section class="ratings">
+      <section class="ratings panel">
         <div class="section-heading"><div><p class="eyebrow">TRAVELER FEEDBACK</p><h2>Ratings and reviews</h2></div>
-          @if (reviewData.average !== null) { <p class="average"><strong>{{ reviewData.average | number: '1.1-1' }}</strong> / 5 · {{ reviewData.count }} reviews</p> }
+          @if (reviewData.average !== null) { <div class="average"><span class="average-stars" aria-hidden="true">★</span><strong>{{ reviewData.average | number: '1.1-1' }}</strong><span>/ 5</span><small>{{ reviewData.count }} {{ reviewData.count === 1 ? 'review' : 'reviews' }}</small></div> }
         </div>
         @if (reviewData.ratings.length === 0) {
-          <div class="empty"><h3>No ratings yet</h3><p>Reviews will appear here after travelers complete their trips.</p></div>
+          <div class="empty"><span class="material-symbols-outlined" aria-hidden="true">reviews</span><h3>No ratings yet</h3><p>Traveler reviews will appear here after trips are completed.</p></div>
         } @else {
           <div class="review-list">
             @for (review of reviewData.ratings; track $index) {
