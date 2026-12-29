@@ -23,6 +23,9 @@ export interface TravelSubscription {
   cancelledAt: string | null;
   travelerName?: string | null;
   travelerEmail?: string | null;
+  travelStartDate?: string | null;
+  travelEndDate?: string | null;
+  travelStatus?: string | null;
 }
 
 export interface TravelAvailability {

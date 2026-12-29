@@ -7,7 +7,7 @@ import { CheckoutPaymentService } from '../../core/services/checkout-payment.ser
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { TravelService } from '../../core/services/travel-service';
 import { CheckoutPayment, CheckoutPaymentStatus } from '../../shared/models/payment';
-import { TravelSubscription } from '../../shared/models/subscription';
+import { TravelerStats, TravelSubscription } from '../../shared/models/subscription';
 import { TravelDetailResponse } from '../../shared/models/travel';
 
 interface MonthSpend { label: string; amounts: Record<string, number>; }
@@ -25,12 +25,23 @@ export class MyStats implements OnInit {
   private readonly travelService = inject(TravelService);
 
   readonly subscriptions = signal<TravelSubscription[]>([]);
+  readonly travelerStats = signal<TravelerStats | null>(null);
   readonly payments = signal<CheckoutPayment[]>([]);
   readonly travelDetails = signal<Record<string, TravelDetailResponse>>({});
   readonly loading = signal(true);
   readonly error = signal('');
 
   readonly captured = computed(() => this.payments().filter((payment) => payment.status === 'SUCCEEDED'));
+  readonly preferredPaymentMethod = computed(() => {
+    const counts = new Map<string, { count: number; mostRecent: number }>();
+    for (const payment of this.captured()) {
+      const value = counts.get(payment.method) ?? { count: 0, mostRecent: 0 };
+      value.count += 1;
+      value.mostRecent = Math.max(value.mostRecent, new Date(payment.completedAt ?? payment.createdAt).getTime());
+      counts.set(payment.method, value);
+    }
+    return [...counts.entries()].sort((a, b) => b[1].count - a[1].count || b[1].mostRecent - a[1].mostRecent)[0]?.[0] ?? null;
+  });
   readonly refunded = computed(() => this.payments().filter((payment) => payment.status === 'REFUNDED'));
   readonly spending = computed(() => this.totals(this.captured()));
   readonly refunds = computed(() => this.totals(this.refunded()));
@@ -39,14 +50,16 @@ export class MyStats implements OnInit {
     return this.spending().map((item) => ({ currency: item.currency, amount: item.amount - (refunds.get(item.currency) ?? 0) }));
   });
   readonly confirmedCount = computed(() => this.subscriptions().filter((item) => item.status === 'CONFIRMED').length);
-  readonly cancelledCount = computed(() => this.subscriptions().filter((item) => item.status === 'CANCELLED').length);
+  readonly cancelledCount = computed(() => this.travelerStats()?.cancellations
+    ?? this.subscriptions().filter((item) => item.status === 'CANCELLED').length);
   readonly completedCount = computed(() => this.subscriptions().filter((item) => {
-    const travel = this.travelDetails()[item.travelId];
-    return item.status === 'CONFIRMED' && !!travel && new Date(`${travel.endDate}T23:59:59`).getTime() < Date.now();
+    const endDate = item.travelEndDate ?? this.travelDetails()[item.travelId]?.endDate;
+    return item.status === 'CONFIRMED' && !!endDate && new Date(`${endDate}T23:59:59`).getTime() < Date.now();
   }).length);
+  readonly completedTripsCount = computed(() => this.travelerStats()?.pastTrips ?? this.completedCount());
   readonly upcomingCount = computed(() => this.subscriptions().filter((item) => {
-    const travel = this.travelDetails()[item.travelId];
-    return item.status === 'CONFIRMED' && !!travel && new Date(`${travel.startDate}T00:00:00`).getTime() >= Date.now();
+    const startDate = item.travelStartDate ?? this.travelDetails()[item.travelId]?.startDate;
+    return item.status === 'CONFIRMED' && !!startDate && new Date(`${startDate}T00:00:00`).getTime() >= Date.now();
   }).length);
   readonly averageCost = computed(() => {
     const byCurrency = new Map<string, { total: number; count: number }>();
@@ -97,17 +110,25 @@ export class MyStats implements OnInit {
     this.error.set('');
     forkJoin({
       subscriptions: this.subscriptionService.listMine(),
+      stats: this.subscriptionService.statsMine().pipe(catchError(() => of(null))),
       payments: this.paymentService.listMine(),
     }).subscribe({
-      next: ({ subscriptions, payments }) => {
+      next: ({ subscriptions, stats, payments }) => {
         this.subscriptions.set(subscriptions);
+        this.travelerStats.set(stats);
         this.payments.set(payments);
         if (subscriptions.length === 0) {
           this.travelDetails.set({});
           this.loading.set(false);
           return;
         }
-        forkJoin(subscriptions.map((item) => this.travelService.getTravelById(item.travelId).pipe(catchError(() => of(null)))))
+        const publiclyAvailable = subscriptions.filter((item) => item.travelStatus === 'PUBLISHED');
+        if (!publiclyAvailable.length) {
+          this.travelDetails.set({});
+          this.loading.set(false);
+          return;
+        }
+        forkJoin(publiclyAvailable.map((item) => this.travelService.getTravelById(item.travelId).pipe(catchError(() => of(null)))))
           .subscribe((details) => {
             const mapped: Record<string, TravelDetailResponse> = {};
             details.forEach((detail) => { if (detail) mapped[detail.id] = detail; });

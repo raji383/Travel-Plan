@@ -22,6 +22,7 @@ h2 { font-size: 1.03rem; letter-spacing: -.015em; }
 .money-lines { display: flex !important; flex-direction: column; gap: 2px; font-size: clamp(.9rem, 1.7vw, 1.2rem) !important; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr); gap: 16px; }
 .panel { padding: 19px; }
+.report-panel { margin: 0 0 16px; }.report-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }.report-grid article { display: grid; gap: 5px; padding: 12px; border-radius: 10px; background: #f7f9fc; }.report-grid span { color: #778398; font-size: .72rem; }.report-grid strong { font-size: 1rem; }.report-note { margin-top: 9px; color: #8792a3; font-size: .68rem; }
 .muted { color: #8792a3; font-size: .75rem; }
 .chart { display: flex; align-items: stretch; gap: 12px; height: 170px; margin-top: 15px; padding: 10px 3px 0; border-bottom: 1px solid #edf0f5; }
 .chart-month { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; color: #78859a; font-size: .7rem; }
@@ -49,4 +50,4 @@ td { padding: 11px 12px; border-top: 1px solid #edf0f5; color: #58657a; }
 .state-panel > .material-symbols-outlined { color: #2563eb; font-size: 26px; }.error-state { color: #a63d38; }.error-state button { border-color: #f3c8c4; color: #a63d38; }
 button:focus-visible { outline: 3px solid #93b4fd; outline-offset: 2px; }
 @media (max-width: 960px) { .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.dashboard-grid { grid-template-columns: minmax(0, 1fr); }.history-panel { grid-column: auto; } }
-@media (max-width: 600px) { .stats-page { padding: 0 0 30px; }.summary-grid { gap: 10px; }.summary-card { gap: 9px; padding: 13px 10px; }.summary-icon { flex-basis: 34px; width: 34px; height: 34px; font-size: 18px; }.summary-card small { font-size: .64rem; }.panel { padding: 15px 12px; }.chart { gap: 5px; }.page-heading { align-items: flex-start; }.refresh-button { min-height: 36px; padding: 0 9px; } }
+@media (max-width: 600px) { .stats-page { padding: 0 0 30px; }.summary-grid { gap: 10px; }.summary-card { gap: 9px; padding: 13px 10px; }.summary-icon { flex-basis: 34px; width: 34px; height: 34px; font-size: 18px; }.summary-card small { font-size: .64rem; }.panel { padding: 15px 12px; }.chart { gap: 5px; }.page-heading { align-items: flex-start; }.refresh-button { min-height: 36px; padding: 0 9px; }.report-grid { grid-template-columns: 1fr; } }
