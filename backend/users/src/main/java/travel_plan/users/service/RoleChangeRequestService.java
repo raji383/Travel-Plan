@@ -64,9 +64,7 @@ public class RoleChangeRequestService {
             if (approve) {
                 throw ApiException.conflict("Cannot approve a request for a deleted traveler");
             }
-            request.setStatus(RoleChangeRequest.Status.REJECTED);
-            request.setReviewedAt(Instant.now());
-            return response(requests.save(request));
+            throw ApiException.notFound("Traveler not found");
         }
         if (approve) {
             user.setRole(Role.TRAVEL_MANAGER);

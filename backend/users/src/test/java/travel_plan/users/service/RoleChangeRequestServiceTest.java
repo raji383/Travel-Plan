@@ -162,7 +162,6 @@ class RoleChangeRequestServiceTest {
         RoleChangeRequest request = request(userId, RoleChangeRequest.Status.PENDING);
         when(requests.findById(requestId)).thenReturn(Optional.of(request));
         when(users.findById(userId)).thenReturn(Optional.of(user));
-        when(users.save(user)).thenReturn(user);
         when(requests.save(request)).thenReturn(request);
 
         var response = service.review(requestId, false);
