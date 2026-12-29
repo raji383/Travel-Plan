@@ -21,6 +21,7 @@ import { CheckoutResult } from './features/payment/checkout-result';
 import { MyStats } from './features/my-stats/my-stats';
 import { ManagerPublicPage } from './features/manager-public-page/manager-public-page';
 import { Recommendations } from './features/recommendations/recommendations';
+import { AdminTravelHistory } from './features/admin-travel-history/admin-travel-history';
 
 export const routes: Routes = [
   // Public routes
@@ -92,6 +93,11 @@ export const routes: Routes = [
           {
             path: 'admin-stats',
             component: AdminStatistics,
+            canActivate: [roleGuard(['ADMIN'])],
+          },
+          {
+            path: 'travel-history',
+            component: AdminTravelHistory,
             canActivate: [roleGuard(['ADMIN'])],
           },
           {

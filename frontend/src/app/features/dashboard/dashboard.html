@@ -15,6 +15,10 @@
       <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
       Overview
     </a> }
+    @if (isAdmin()) { <a routerLink="travel-history" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">history</span>
+      Travel history
+    </a> }
     @if (isAdmin()) { <a routerLink="users" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">group</span>
       Users
