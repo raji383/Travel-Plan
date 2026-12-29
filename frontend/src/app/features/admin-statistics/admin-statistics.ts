@@ -48,7 +48,13 @@ export class AdminStatistics {
   protected readonly travelers = computed(() => this.users().filter((user) => user.role === 'TRAVELER').length);
   protected readonly managers = computed(() => this.users().filter((user) => user.role === 'TRAVEL_MANAGER').length);
   protected readonly allSubscriptions = computed(() => this.travels().flatMap((item) => item.subscriptions));
+  protected readonly confirmedSubscriptions = computed(() => this.allSubscriptions().filter((item) => item.status === 'CONFIRMED').length);
+  protected readonly cancelledSubscriptions = computed(() => this.allSubscriptions().filter((item) => item.status === 'CANCELLED').length);
   protected readonly publishedTravels = computed(() => this.travels().filter((item) => item.travel.status === 'PUBLISHED').length);
+  protected readonly cancelledTravels = computed(() => this.travels().filter((item) => item.travel.status === 'CANCELLED').length);
+  // Earning rows represent captured payments. Excluding reversed rows avoids
+  // counting refunded payments in gross volume, commission, or manager earnings.
+  protected readonly grossPaymentVolume = computed(() => this.earningAmounts((earning) => earning.status !== 'REVERSED' ? earning.grossAmount : 0));
   protected readonly platformRevenue = computed(() => this.earningAmounts((earning) => earning.status !== 'REVERSED' ? earning.commission : 0));
   protected readonly totalRefunds = computed(() => this.transactionAmounts((transaction) => transaction.status === 'REFUNDED' ? transaction.amount : 0));
   protected readonly totalManagerEarnings = computed(() => this.earningAmounts((earning) => earning.status !== 'REVERSED' ? earning.netAmount : 0));

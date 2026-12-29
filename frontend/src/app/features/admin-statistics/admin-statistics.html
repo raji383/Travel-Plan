@@ -8,13 +8,13 @@
   } @else {
     <section class="kpi-grid" aria-label="Platform summary">
       <article class="kpi"><span>Total users</span><strong>{{ users().length }}</strong><small>{{ travelers() }} travelers · {{ managers() }} managers</small><i class="material-symbols-outlined blue">group</i></article>
-      <article class="kpi"><span>Total travels</span><strong>{{ travels().length }}</strong><small>{{ publishedTravels() }} published</small><i class="material-symbols-outlined violet">luggage</i></article>
-      <article class="kpi"><span>Total subscriptions</span><strong>{{ allSubscriptions().length }}</strong><small>Across all platform travels</small><i class="material-symbols-outlined amber">confirmation_number</i></article>
-      <article class="kpi"><span>Total transactions</span><strong>{{ payments()?.transactions?.length ?? 0 }}</strong><small>Payment attempts and captures</small><i class="material-symbols-outlined green">payments</i></article>
+      <article class="kpi"><span>Total travels</span><strong>{{ travels().length }}</strong><small>{{ publishedTravels() }} published · {{ cancelledTravels() }} cancelled</small><i class="material-symbols-outlined violet">luggage</i></article>
+      <article class="kpi"><span>Confirmed subscriptions</span><strong>{{ confirmedSubscriptions() }}</strong><small>{{ cancelledSubscriptions() }} cancelled</small><i class="material-symbols-outlined amber">confirmation_number</i></article>
+      <article class="kpi"><span>Gross payment volume</span><strong>{{ amountText(grossPaymentVolume()) }}</strong><small>Captured payments, excluding reversed earnings</small><i class="material-symbols-outlined green">payments</i></article>
     </section>
 
     <section class="summary-strip" aria-label="Platform financial and rating summary">
-      <article><span>Platform revenue</span><strong>{{ amountText(platformRevenue()) }}</strong><small>Commission after refunds</small></article>
+      <article><span>Platform income</span><strong>{{ amountText(platformRevenue()) }}</strong><small>Commission from non-reversed earnings</small></article>
       <article><span>Total refunds</span><strong>{{ amountText(totalRefunds()) }}</strong><small>Refunded transactions</small></article>
       <article><span>Manager earnings</span><strong>{{ amountText(totalManagerEarnings()) }}</strong><small>After platform commission</small></article>
       <article><span>Pending payouts</span><strong>{{ amountText(pendingPayouts()) }}</strong><small>Outstanding earnings</small></article>
@@ -23,7 +23,7 @@
 
     <section class="dashboard-grid">
       <article class="panel revenue-panel">
-        <header class="panel-head"><div><p class="eyebrow">PLATFORM REVENUE</p><h2>Monthly commission</h2><p>Commission retained by the platform, in the selected currency.</p></div><label>Currency <select [value]="selectedCurrency()" (change)="selectedCurrency.set($any($event.target).value)">@for (currency of currencies(); track currency) { <option [value]="currency">{{ currency }}</option> }</select></label></header>
+        <header class="panel-head"><div><p class="eyebrow">PLATFORM INCOME</p><h2>Monthly income</h2><p>Platform commission from non-reversed earnings, in the selected currency.</p></div><label>Currency <select [value]="selectedCurrency()" (change)="selectedCurrency.set($any($event.target).value)">@for (currency of currencies(); track currency) { <option [value]="currency">{{ currency }}</option> }</select></label></header>
         @if (!payments()?.earnings?.length) { <p class="empty-note">Commission history will appear after successful transactions.</p> }
         @else { <div class="legend"><span><i class="revenue-dot"></i>Platform commission</span></div><div class="chart" role="img" [attr.aria-label]="'Monthly platform commission in ' + selectedCurrency()">@for (month of monthlyTrend(); track $index) { <div class="chart-col"><div class="bar-area"><i [style.height.%]="month.platformRevenue / maxMonthlyRevenue() * 100" [title]="money(month.platformRevenue, selectedCurrency())"></i></div><span>{{ month.label }}</span></div> }</div> }
       </article>
