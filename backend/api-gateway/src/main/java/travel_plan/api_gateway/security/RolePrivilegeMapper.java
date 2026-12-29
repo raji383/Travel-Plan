@@ -23,7 +23,6 @@ public class RolePrivilegeMapper {
                         Privilege.PAYMENT_READ,
                         Privilege.FEEDBACK_CREATE,
                         Privilege.FEEDBACK_READ,
-                        Privilege.REPORT_READ_MANAGER_COUNT,
                         Privilege.RECOMMENDATION_READ);
 
         private static final Set<Privilege> MANAGER_PRIVILEGES = EnumSet.of(
@@ -33,7 +32,8 @@ public class RolePrivilegeMapper {
                         Privilege.MANAGER_DASHBOARD_READ,
                         Privilege.MANAGER_TRAVELERS_READ,
                         Privilege.FEEDBACK_READ,
-                        Privilege.ANALYTICS_READ);
+                        Privilege.ANALYTICS_READ,
+                        Privilege.REPORT_READ_MANAGER_COUNT);
 
         private static final Set<Privilege> PUBLIC_MANAGER_PAGE_PRIVILEGES = EnumSet.of(
                         Privilege.MANAGER_PUBLIC_PAGE_READ);
@@ -55,7 +55,8 @@ public class RolePrivilegeMapper {
 
                         Role.TRAVEL_MANAGER, combine(
                                         TRAVELER_PRIVILEGES,
-                                        combine(MANAGER_PRIVILEGES, PUBLIC_MANAGER_PAGE_PRIVILEGES)));
+                                        combine(TRAVELER_REPORT_PRIVILEGES,
+                                                        combine(MANAGER_PRIVILEGES, PUBLIC_MANAGER_PAGE_PRIVILEGES))));
 
         private static Set<Privilege> combine(
                         Set<Privilege> first,
