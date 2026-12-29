@@ -107,6 +107,22 @@ class RoleChangeRequestServiceTest {
     }
 
     @Test
+    void getMineReturnsRequestWhenTravelerNoLongerExists() {
+        UUID userId = UUID.randomUUID();
+        RoleChangeRequest existing = request(userId, RoleChangeRequest.Status.PENDING);
+        when(requests.findByTravelerId(userId)).thenReturn(Optional.of(existing));
+        when(users.findById(userId)).thenReturn(Optional.empty());
+
+        var response = service.getMine(userId);
+
+        assertThat(response.travelerId()).isEqualTo(userId);
+        assertThat(response.travelerExists()).isFalse();
+        assertThat(response.firstName()).isNull();
+        assertThat(response.lastName()).isNull();
+        assertThat(response.email()).isNull();
+    }
+
+    @Test
     void getAllMapsRequestsToResponses() {
         UUID userId = UUID.randomUUID();
         when(requests.findAllByOrderByCreatedAtDesc())
@@ -152,6 +168,20 @@ class RoleChangeRequestServiceTest {
         assertApiError(() -> service.review(requestId, false), HttpStatus.NOT_FOUND);
 
         verify(requests, never()).save(any(RoleChangeRequest.class));
+    }
+
+    @Test
+    void reviewCannotApproveRequestWhenTravelerIsMissing() {
+        UUID userId = UUID.randomUUID();
+        UUID requestId = UUID.randomUUID();
+        when(requests.findById(requestId))
+                .thenReturn(Optional.of(request(userId, RoleChangeRequest.Status.PENDING)));
+        when(users.findById(userId)).thenReturn(Optional.empty());
+
+        assertApiError(() -> service.review(requestId, true), HttpStatus.CONFLICT);
+
+        verify(requests, never()).save(any(RoleChangeRequest.class));
+        verify(users, never()).save(any(User.class));
     }
 
     @Test

@@ -90,4 +90,20 @@ class InternalUserControllerTest {
                 .andExpect(jsonPath("$.email").value("taylor@example.test"));
         verify(usersService).getUser(USER_ID);
     }
+
+    @Test
+    void rejectsSummaryRequestsWithoutValidConfiguredInternalToken() throws Exception {
+        mockMvc.perform(get("/internal/users/{id}/summary", USER_ID))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/users/{id}/summary", USER_ID)
+                .header("X-Internal-Token", "wrong-token"))
+                .andExpect(status().isUnauthorized());
+
+        ReflectionTestUtils.setField(controller, "internalToken", " ");
+        mockMvc.perform(get("/internal/users/{id}/summary", USER_ID)
+                .header("X-Internal-Token", TOKEN))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(usersService);
+    }
 }
