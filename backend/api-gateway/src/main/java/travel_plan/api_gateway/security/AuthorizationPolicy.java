@@ -71,6 +71,12 @@ public class AuthorizationPolicy {
             PathPatternParser.defaultInstance.parse("/api/recommendations");
     private final PathPattern recommendationsSubpath =
             PathPatternParser.defaultInstance.parse("/api/recommendations/{*segments}");
+    private final PathPattern reportsCollection =
+            PathPatternParser.defaultInstance.parse("/api/reports");
+    private final PathPattern reportsMine =
+            PathPatternParser.defaultInstance.parse("/api/reports/my");
+    private final PathPattern reportStatus =
+            PathPatternParser.defaultInstance.parse("/api/reports/{id}/status");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
@@ -89,6 +95,8 @@ public class AuthorizationPolicy {
                 || path.startsWith("/api/feedback/")
                 || path.equals("/api/recommendations")
                 || path.startsWith("/api/recommendations/")
+                || path.equals("/api/reports")
+                || path.startsWith("/api/reports/")
                 || path.equals("/api/traveler/role-request");
     }
 
@@ -105,6 +113,9 @@ public class AuthorizationPolicy {
         boolean feedbackResourceMatch = feedbackResource.matches(pathContainer);
         boolean recommendationsMatch = recommendationsCollection.matches(pathContainer)
                 || recommendationsSubpath.matches(pathContainer);
+        boolean reportsCollectionMatch = reportsCollection.matches(pathContainer);
+        boolean reportsMineMatch = reportsMine.matches(pathContainer);
+        boolean reportStatusMatch = reportStatus.matches(pathContainer);
 
         boolean collection = usersCollection.matches(pathContainer);
         boolean resource = userResource.matches(pathContainer);
@@ -162,6 +173,23 @@ public class AuthorizationPolicy {
 
         if (method == HttpMethod.GET && recommendationsMatch) {
             return Optional.of(Privilege.RECOMMENDATION_READ);
+        }
+
+        // Reports authorization
+        if (reportsMineMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.REPORT_READ_OWN);
+        }
+
+        if (reportsCollectionMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.REPORT_READ);
+        }
+
+        if (reportsCollectionMatch && method == HttpMethod.POST) {
+            return Optional.of(Privilege.REPORT_CREATE);
+        }
+
+        if (reportStatusMatch && method == HttpMethod.PATCH) {
+            return Optional.of(Privilege.REPORT_UPDATE);
         }
 
         if (roleChangeRequestsMatch && method == HttpMethod.GET) {

@@ -100,6 +100,7 @@ services:
       USERS_DB_PASSWORD: ${USERS_DB_PASSWORD}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
       FEEDBACK_DB_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
+      REPORTS_DB_PASSWORD: ${REPORTS_DB_PASSWORD:?Set REPORTS_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -472,6 +473,38 @@ services:
         [
           "CMD-SHELL",
           "curl -fsS http://localhost:8086/actuator/health/readiness || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+
+  reports:
+    build:
+      context: ./backend/Reports
+      dockerfile: Dockerfile
+    image: travel-plan-reports:dev
+    networks:
+      - travel_plan
+    expose:
+      - "8087"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8087
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reports_db
+      SPRING_DATASOURCE_USERNAME: reports_user
+      SPRING_DATASOURCE_PASSWORD: ${REPORTS_DB_PASSWORD:?Set REPORTS_DB_PASSWORD in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:$${SERVER_PORT:-8087}/actuator/health/readiness || exit 1",
         ]
       interval: 10s
       timeout: 5s

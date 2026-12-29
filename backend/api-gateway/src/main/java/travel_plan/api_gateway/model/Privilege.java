@@ -43,6 +43,7 @@ public enum Privilege {
     // Reports
     REPORT_CREATE,
     REPORT_READ,
+    REPORT_READ_OWN,
     REPORT_UPDATE,
 
     // Analytics

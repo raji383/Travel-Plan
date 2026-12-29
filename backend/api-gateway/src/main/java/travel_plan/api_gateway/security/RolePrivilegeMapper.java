@@ -24,6 +24,7 @@ public class RolePrivilegeMapper {
             Privilege.FEEDBACK_CREATE,
             Privilege.FEEDBACK_READ,
             Privilege.REPORT_CREATE,
+            Privilege.REPORT_READ_OWN,
             Privilege.RECOMMENDATION_READ);
 
     private static final Set<Privilege> MANAGER_PRIVILEGES = EnumSet.of(

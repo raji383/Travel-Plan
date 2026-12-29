@@ -79,6 +79,7 @@
     - { image: travel-plan-users, context: backend/users }
     - { image: travel-plan-travel, context: backend/Travel }
     - { image: travel-plan-payment, context: backend/Payment }
+    - { image: travel-plan-reports, context: backend/Reports }
     - { image: travel-plan-api-gateway, context: backend/api-gateway }
     - { image: travel-plan-frontend, context: frontend }
   loop_control:
@@ -180,6 +181,8 @@
       expected: "{{ replica_count | default(1) }}"
     - name: payment
       expected: "{{ replica_count | default(1) }}"
+    - name: reports
+      expected: 1
     - name: api-gateway
       expected: "{{ replica_count | default(1) }}"
     - { name: frontend, expected: 1 }

@@ -51,6 +51,16 @@ class RolePrivilegeMapperTest {
         assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.RECOMMENDATION_READ));
         assertTrue(mapper.hasPrivilege("ADMIN", Privilege.RECOMMENDATION_READ));
         assertFalse(mapper.hasPrivilege("SUPPORT", Privilege.RECOMMENDATION_READ));
+        assertTrue(mapper.hasPrivilege("TRAVELER", Privilege.REPORT_CREATE));
+        assertTrue(mapper.hasPrivilege("TRAVELER", Privilege.REPORT_READ_OWN));
+        assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.REPORT_READ));
+        assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.REPORT_UPDATE));
+        assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.REPORT_CREATE));
+        assertTrue(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.REPORT_READ_OWN));
+        assertFalse(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.REPORT_READ));
+        assertFalse(mapper.hasPrivilege("TRAVEL_MANAGER", Privilege.REPORT_UPDATE));
+        assertTrue(mapper.hasPrivilege("ADMIN", Privilege.REPORT_READ));
+        assertTrue(mapper.hasPrivilege("ADMIN", Privilege.REPORT_UPDATE));
         assertTrue(mapper.hasPrivilege("TRAVELER", Privilege.FEEDBACK_READ));
         assertTrue(mapper.hasPrivilege("TRAVELER", Privilege.FEEDBACK_CREATE));
         assertFalse(mapper.hasPrivilege("TRAVELER", Privilege.FEEDBACK_DELETE));

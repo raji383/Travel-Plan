@@ -35,6 +35,9 @@ class AuthorizationPolicyTest {
         assertTrue(policy.isProtectedAdministrationPath("/api/traveler/role-request"));
         assertTrue(policy.isProtectedAdministrationPath("/api/recommendations"));
         assertTrue(policy.isProtectedAdministrationPath("/api/recommendations/history"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/reports"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/reports/my"));
+        assertTrue(policy.isProtectedAdministrationPath("/api/reports/123/status"));
         assertFalse(policy.isProtectedAdministrationPath("/api/users-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payment-gateway-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/payments-extra"));
@@ -42,6 +45,7 @@ class AuthorizationPolicyTest {
         assertFalse(policy.isProtectedAdministrationPath("/api/travels-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/traveler/role-request-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/recommendations-extra"));
+        assertFalse(policy.isProtectedAdministrationPath("/api/reports-extra"));
         assertFalse(policy.isProtectedAdministrationPath("/api/trips"));
     }
 
@@ -247,6 +251,25 @@ class AuthorizationPolicyTest {
                 policy.requiredPrivilege(HttpMethod.DELETE, "/api/feedback/123"));
     }
 
+
+    @Test
+    void mapsReportEndpointsToPrivileges() {
+        assertEquals(
+                Optional.of(Privilege.REPORT_READ_OWN),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/reports/my"));
+        assertEquals(
+                Optional.of(Privilege.REPORT_READ),
+                policy.requiredPrivilege(HttpMethod.GET, "/api/reports"));
+        assertEquals(
+                Optional.of(Privilege.REPORT_CREATE),
+                policy.requiredPrivilege(HttpMethod.POST, "/api/reports"));
+        assertEquals(
+                Optional.of(Privilege.REPORT_UPDATE),
+                policy.requiredPrivilege(HttpMethod.PATCH, "/api/reports/123/status"));
+        assertEquals(
+                Optional.empty(),
+                policy.requiredPrivilege(HttpMethod.DELETE, "/api/reports/123"));
+    }
 
     @Test
     void mapsRecommendationEndpointsToRecommendationReadPrivilege() {
