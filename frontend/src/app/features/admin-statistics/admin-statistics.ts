@@ -12,7 +12,7 @@ import { AdminEarningSummary, AdminPaymentOverview, AdminTransactionSummary } fr
 import { User } from '../../shared/models/admin';
 import { Feedback } from '../../shared/models/feedback';
 import { TravelSubscription } from '../../shared/models/subscription';
-import { TravelSummaryDto } from '../../shared/models/travel';
+import { AdminTravelRanking, TravelSummaryDto } from '../../shared/models/travel';
 
 interface Amount { currency: string; amount: number; }
 interface TravelData { travel: TravelSummaryDto; subscriptions: TravelSubscription[]; }
@@ -33,6 +33,7 @@ export class AdminStatistics {
 
   protected readonly users = signal<User[]>([]);
   protected readonly travels = signal<TravelData[]>([]);
+  protected readonly travelRankings = signal<AdminTravelRanking[]>([]);
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly payments = signal<AdminPaymentOverview | null>(null);
   protected readonly loading = signal(true);
@@ -155,10 +156,12 @@ export class AdminStatistics {
     forkJoin({
       users: this.adminService.getAllUsers(),
       travels: this.getAllTravels(),
+      rankings: this.travelService.adminRankings(),
       feedback: this.feedbackService.getAdminFeedback(),
       payments: this.analyticsService.getOverview(),
-    }).pipe(switchMap(({ users, travels, feedback, payments }) => {
+    }).pipe(switchMap(({ users, travels, rankings, feedback, payments }) => {
       this.users.set(users);
+      this.travelRankings.set(rankings);
       this.feedback.set(feedback);
       this.payments.set(payments);
       this.selectedCurrency.set(payments.earnings[0]?.currency ?? payments.transactions[0]?.currency ?? 'MAD');

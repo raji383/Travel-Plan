@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import {
   ChangeTravelStatusRequest,
+  AdminTravelRanking,
   CreateTravelRequest,
   DiscountResponse,
   TravelDetailResponse,
@@ -31,6 +32,10 @@ export class TravelService {
       }
     }
     return this.http.get<PageResponse<TravelSummaryDto>>(this.baseUrl, { params: httpParams });
+  }
+
+  adminRankings(): Observable<AdminTravelRanking[]> {
+    return this.http.get<AdminTravelRanking[]>(`${this.baseUrl}/admin/rankings`);
   }
 
   suggestions(query: string): Observable<TravelSuggestionDto[]> {

@@ -48,9 +48,9 @@
       </article>
 
       <article class="panel travel-rank-panel">
-        <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>Top travels by subscriptions</h2></div><a routerLink="/dashboard/travels">All travels</a></header>
-        @if (!topBySubscriptions().length) { <p class="empty-note">Travel subscription rankings will appear here.</p> }
-        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Status</th><th>Subscriptions</th><th>Rating</th></tr></thead><tbody>@for (item of topBySubscriptions(); track item.travel.id) { <tr><td><a [routerLink]="['/dashboard/travels', item.travel.id]">{{ item.travel.title }}</a></td><td><span [class]="'status ' + statusClass(item.travel.status)">{{ item.travel.status }}</span></td><td>{{ item.subscriptions.length }}</td><td>{{ item.reviewCount ? (item.average | number:'1.1-1') + ' / 5' : '—' }}</td></tr> }</tbody></table></div> }
+        <header class="panel-head"><div><p class="eyebrow">TRAVEL PERFORMANCE</p><h2>       </h2><p>Ranked by confirmed subscribers and occupancy.</p></div><a routerLink="/dashboard/travels">All travels</a></header>
+        @if (!travelRankings().length) { <p class="empty-note">Travel ranking data will appear when travels are available.</p> }
+        @else { <div class="table-wrap"><table><thead><tr><th>Travel</th><th>Score</th><th>Confirmed</th><th>Occupancy</th></tr></thead><tbody>@for (item of travelRankings().slice(0, 5); track item.travelId) { <tr><td><a [routerLink]="['/dashboard/travels', item.travelId]">{{ item.title }}</a></td><td>{{ item.rankingScore | number:'1.1-2' }}</td><td>{{ item.confirmedSubscribers }}</td><td>{{ item.occupancyRate | number:'1.0-1' }}%</td></tr> }</tbody></table></div> }
       </article>
 
       <article class="panel travel-revenue-panel">

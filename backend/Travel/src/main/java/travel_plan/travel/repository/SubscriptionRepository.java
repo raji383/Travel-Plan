@@ -17,6 +17,16 @@ import travel_plan.travel.model.Subscription;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
 
+        interface ConfirmedSubscriberCount {
+                UUID getTravelId();
+                long getSubscriberCount();
+        }
+
+        @Query("select s.travel.id as travelId, count(s) as subscriberCount from Subscription s " +
+                        "where s.status = :confirmed group by s.travel.id")
+        List<ConfirmedSubscriberCount> countConfirmedSubscribersByTravel(
+                        @Param("confirmed") SubscriptionStatus confirmed);
+
         @Query("""
                         select count(s) from Subscription s
                         where s.travel.id = :travelId
