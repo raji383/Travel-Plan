@@ -1,6 +1,7 @@
 package travel_plan.travel.repository;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.query.Param;
 
 import travel_plan.travel.model.enums.SubscriptionStatus;
+import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.model.Subscription;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
@@ -62,6 +64,21 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
         List<Subscription> findByStatusAndExpiresAtBefore(SubscriptionStatus status, Instant now);
 
         List<Subscription> findByTravelerIdOrderByCreatedAtDesc(String travelerId);
+
+        long countByTravelerIdAndStatus(String travelerId, SubscriptionStatus status);
+
+        @Query("select count(distinct s.travelerId) from Subscription s where s.travel.createdBy = :managerId and s.travel.status <> :draft and s.travel.status <> :cancelled and s.travel.endDate < :today and s.status = :confirmed")
+        long countDistinctTravelersServed(@Param("managerId") String managerId,
+                        @Param("draft") TravelStatus draft,
+                        @Param("cancelled") TravelStatus cancelled,
+                        @Param("today") LocalDate today,
+                        @Param("confirmed") SubscriptionStatus confirmed);
+
+        long countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                        String travelerId, SubscriptionStatus status, LocalDate endDate, TravelStatus excludedTravelStatus);
+
+        long countByTravelerIdAndStatusAndCancelledBy(
+                        String travelerId, SubscriptionStatus status, String cancelledBy);
 
         Optional<Subscription> findByTravel_IdAndTravelerIdAndStatus(
                         UUID travelId, String travelerId, SubscriptionStatus status);

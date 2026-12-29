@@ -55,4 +55,10 @@ cd backend/users
 ```
 
 Test categories include authentication, user CRUD, password handling,
-JWT behavior, and authorization.
+JWT behavior, and authorization.Record
+Created
+Dec 24, 2026, 16:32
+Travel manager
+View manager page
+Last updated
+Dec 24, 2026, 16:33

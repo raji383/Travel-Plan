@@ -1,0 +1,52 @@
+<main class="manager-page">
+  @if (state() === 'loading') {
+    <section class="state" aria-busy="true"><p>Loading manager page…</p></section>
+  } @else if (state() === 'notfound') {
+    <section class="state"><h1>Manager not found</h1><p>This manager page is unavailable.</p></section>
+  } @else if (state() === 'failed') {
+    <section class="state">
+      <h1>We couldn’t load this page</h1>
+      <p>Check your connection and try again.</p>
+      <button type="button" (click)="load()">Try again</button>
+    </section>
+  } @else {
+    @if (profile(); as manager) {
+      <header class="profile-card">
+        <div class="avatar" aria-hidden="true">{{ manager.firstName.slice(0, 1) }}{{ manager.lastName.slice(0, 1) }}</div>
+        <div><p class="eyebrow">TRAVEL MANAGER</p><h1>{{ fullName() }}</h1></div>
+      </header>
+    }
+
+    @if (stats(); as summary) {
+      <section class="stats" aria-label="Travel manager statistics">
+        <article><strong>{{ summary.publishedTravels }}</strong><span>Published travels</span></article>
+        <article><strong>{{ summary.completedTravels }}</strong><span>Completed travels</span></article>
+        <article><strong>{{ summary.travelersServed }}</strong><span>Travelers served</span></article>
+      </section>
+    }
+
+    @if (ratings(); as reviewData) {
+      <section class="ratings">
+        <div class="section-heading"><div><p class="eyebrow">TRAVELER FEEDBACK</p><h2>Ratings and reviews</h2></div>
+          @if (reviewData.average !== null) { <p class="average"><strong>{{ reviewData.average | number: '1.1-1' }}</strong> / 5 · {{ reviewData.count }} reviews</p> }
+        </div>
+        @if (reviewData.ratings.length === 0) {
+          <div class="empty"><h3>No ratings yet</h3><p>Reviews will appear here after travelers complete their trips.</p></div>
+        } @else {
+          <div class="review-list">
+            @for (review of reviewData.ratings; track $index) {
+              <article class="review">
+                <div class="review-top"><span class="stars" [attr.aria-label]="review.rating + ' out of 5 stars'">{{ '★'.repeat(review.rating) }}{{ '☆'.repeat(5 - review.rating) }}</span><time>{{ review.date | date: 'mediumDate' }}</time></div>
+                <h3>{{ review.travelTitle }}</h3>
+                @if (review.comment) { <p class="comment">{{ review.comment }}</p> }
+              </article>
+            }
+          </div>
+          @if (reviewData.page + 1 < reviewData.totalPages) {
+            <button class="load-more" type="button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Load more reviews' }}</button>
+          }
+        }
+      </section>
+    }
+  }
+</main>

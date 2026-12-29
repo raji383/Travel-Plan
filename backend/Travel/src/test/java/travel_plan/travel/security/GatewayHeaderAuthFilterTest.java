@@ -26,6 +26,7 @@ class GatewayHeaderAuthFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Authenticated-User-Id", "user-42");
         request.addHeader("X-Authenticated-Role", "ADMIN");
+        request.addHeader("X-Internal-Gateway-Secret", "gateway-test");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 
@@ -59,6 +60,7 @@ class GatewayHeaderAuthFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Authenticated-User-Id", "gateway-user");
         request.addHeader("X-Authenticated-Role", "ADMIN");
+        request.addHeader("X-Internal-Gateway-Secret", "gateway-test");
         MockHttpServletResponse response = new MockHttpServletResponse();
         FilterChain chain = mock(FilterChain.class);
 
@@ -69,6 +71,8 @@ class GatewayHeaderAuthFilterTest {
     }
 
     private static class TestableGatewayHeaderAuthFilter extends GatewayHeaderAuthFilter {
+        TestableGatewayHeaderAuthFilter() { super("gateway-test"); }
+
         void invoke(MockHttpServletRequest request, MockHttpServletResponse response, FilterChain chain)
                 throws Exception {
             doFilterInternal(request, response, chain);

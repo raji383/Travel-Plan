@@ -46,11 +46,49 @@ class SubscriptionServiceTest {
     private SubscriptionRepository subscriptionRepository;
     @Mock
     private TravelEventOutboxService travelEventOutboxService;
+    @Mock
+    private SubscriptionPaymentReleaseOutboxService paymentReleaseOutboxService;
 
     @InjectMocks
     private SubscriptionService service;
 
     private Travel travel;
+
+    @Test
+    void statsMineCountsEndedConfirmedTripsAndOnlyTravelerInitiatedCancellations() {
+        when(subscriptionRepository.countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "traveler-1", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED))
+                .thenReturn(4L);
+        when(subscriptionRepository.countByTravelerIdAndStatusAndCancelledBy(
+                "traveler-1", SubscriptionStatus.CANCELLED, "traveler-1")).thenReturn(2L);
+
+        var stats = service.statsMine("traveler-1");
+
+        assertThat(stats.pastTrips()).isEqualTo(4);
+        assertThat(stats.cancellations()).isEqualTo(2);
+    }
+
+    @Test
+    void statsMineReturnsZeroCountsForAUserWithNoActivity() {
+        var stats = service.statsMine("new-traveler");
+
+        assertThat(stats.pastTrips()).isZero();
+        assertThat(stats.cancellations()).isZero();
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "new-traveler", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED);
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndCancelledBy(
+                "new-traveler", SubscriptionStatus.CANCELLED, "new-traveler");
+    }
+
+    @Test
+    void statsMineScopesBothCountsToTheRequestedTravelerId() {
+        service.statsMine("traveler-1");
+
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndTravel_EndDateBeforeAndTravel_StatusNot(
+                "traveler-1", SubscriptionStatus.CONFIRMED, LocalDate.of(2026, 1, 10), TravelStatus.CANCELLED);
+        verify(subscriptionRepository).countByTravelerIdAndStatusAndCancelledBy(
+                "traveler-1", SubscriptionStatus.CANCELLED, "traveler-1");
+    }
 
     @BeforeEach
     void setUp() {
@@ -89,6 +127,51 @@ class SubscriptionServiceTest {
         assertThat(result.amount()).isEqualByComparingTo("100");
         verify(subscriptionRepository).save(any(Subscription.class));
         verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED), any());
+    }
+
+    @Test
+    void managerCanSubscribeToAnotherManagersPublishedTravel() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travel.getId(), "manager-2", SubscriptionStatus.PENDING_PAYMENT)).thenReturn(Optional.empty());
+        when(subscriptionRepository.existsActive(eq(travel.getId()), eq("manager-2"), any())).thenReturn(false);
+        when(subscriptionRepository.countTakenSeats(
+                travel.getId(), SubscriptionStatus.CONFIRMED, SubscriptionStatus.PENDING_PAYMENT, now)).thenReturn(0L);
+        when(subscriptionRepository.save(any(Subscription.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.subscribe(travel.getId(), "manager-2", true);
+
+        assertThat(result.travelerId()).isEqualTo("manager-2");
+        assertThat(result.status()).isEqualTo(SubscriptionStatus.PENDING_PAYMENT);
+        verify(subscriptionRepository).save(any(Subscription.class));
+    }
+
+    @Test
+    void managerCannotReadSubscribersOfAnotherManagersTravel() {
+        when(travelRepository.findById(travel.getId())).thenReturn(Optional.of(travel));
+
+        assertThatThrownBy(() -> service.listForTravel(travel.getId(), "manager-2", false))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
+
+        verify(travelRepository).findById(travel.getId());
+        verify(subscriptionRepository, org.mockito.Mockito.never())
+                .findByTravel_IdOrderByCreatedAtDesc(travel.getId());
+    }
+
+    @Test
+    void managerCannotSubscribeToTheirOwnTravel() {
+        when(travelRepository.findByIdForUpdate(travel.getId())).thenReturn(Optional.of(travel));
+
+        assertThatThrownBy(() -> service.subscribe(travel.getId(), "manager-1", true))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN);
+
+        verify(travelRepository).findByIdForUpdate(travel.getId());
+        org.mockito.Mockito.verifyNoInteractions(subscriptionRepository);
     }
 
     @Test
@@ -220,7 +303,49 @@ class SubscriptionServiceTest {
 
         assertThat(cancelled.status()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(subscription.getCancelledBy()).isEqualTo("traveler-1");
+        verify(paymentReleaseOutboxService).enqueue(subscription.getId(), "UNPAID_CANCELLED", now);
         verify(travelEventOutboxService).enqueueSubscriptionEvent(any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED), any());
+    }
+
+    @Test
+    void cancellingConfirmedSubscriptionEnqueuesRefundRelease() {
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.confirm("payment-1", now.minusSeconds(60));
+        when(subscriptionRepository.findById(subscription.getId())).thenReturn(Optional.of(subscription));
+
+        service.cancel(subscription.getId(), "manager-1", false);
+
+        verify(paymentReleaseOutboxService).enqueue(subscription.getId(), "SUBSCRIPTION_CANCELLED", now);
+    }
+
+    @Test
+    void expirePendingEnqueuesPaymentReleaseInSameFlow() {
+        Subscription subscription = pendingSubscription("traveler-1");
+        subscription.setExpiresAt(now.minusSeconds(1));
+        when(subscriptionRepository.findByStatusAndExpiresAtBefore(SubscriptionStatus.PENDING_PAYMENT, now))
+                .thenReturn(List.of(subscription));
+        when(subscriptionRepository.saveAndFlush(subscription)).thenReturn(subscription);
+
+        assertThat(service.expirePending()).isEqualTo(1);
+
+        verify(paymentReleaseOutboxService).enqueue(subscription.getId(), "UNPAID_CANCELLED", now);
+        verify(travelEventOutboxService).enqueueSubscriptionEvent(
+                any(), eq(OutboxEvent.EVENT_TYPE_SUBSCRIPTION_EXPIRED), any());
+    }
+
+    @Test
+    void cancelAllForTravelEnqueuesReleaseForEveryActiveSubscription() {
+        Subscription confirmed = pendingSubscription("traveler-1");
+        confirmed.confirm("payment-1", now.minusSeconds(60));
+        Subscription pending = pendingSubscription("traveler-2");
+        when(subscriptionRepository.findByTravel_IdAndStatusIn(travel.getId(),
+                List.of(SubscriptionStatus.PENDING_PAYMENT, SubscriptionStatus.CONFIRMED)))
+                .thenReturn(List.of(confirmed, pending));
+
+        assertThat(service.cancelAllForTravel(travel.getId(), "manager-1")).isEqualTo(2);
+
+        verify(paymentReleaseOutboxService).enqueue(confirmed.getId(), "SUBSCRIPTION_CANCELLED", now);
+        verify(paymentReleaseOutboxService).enqueue(pending.getId(), "UNPAID_CANCELLED", now);
     }
 
     @Test

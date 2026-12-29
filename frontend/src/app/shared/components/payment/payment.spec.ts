@@ -24,7 +24,7 @@ describe('Payment', () => {
   const gateway: PaymentGateway = {
     id: 'gateway-id',
     provider: PaymentProvider.PAYPAL,
-    displayName: 'Stripe',
+    displayName: 'PayPal Gateway',
     environment: PaymentEnvironment.SANDBOX,
     enabled: true,
     createdAt: '2026-01-01T10:00:00',
@@ -34,12 +34,12 @@ describe('Payment', () => {
   const createdGateway: PaymentGateway = {
     ...gateway,
     id: 'new-gateway-id',
-    displayName: 'New Stripe',
+    displayName: 'New PayPal Gateway',
   };
 
   const updatedGateway: PaymentGateway = {
     ...gateway,
-    displayName: 'Updated Stripe',
+    displayName: 'Updated PayPal Gateway',
   };
 
   beforeEach(async () => {
@@ -67,6 +67,10 @@ describe('Payment', () => {
     expect(component).toBeTruthy();
     expect(component.gateways()).toEqual([gateway]);
     expect(component.isLoading()).toBe(false);
+  });
+
+  it('offers only payment providers that have processors', () => {
+    expect(component.providers).toEqual([PaymentProvider.CARD, PaymentProvider.PAYPAL]);
   });
 
   it('shows a load error and can retry loading gateways', () => {
@@ -143,7 +147,7 @@ describe('Payment', () => {
     expect(component.gatewayForm.controls.displayName.touched).toBe(true);
     expect(paymentService.createGateway).not.toHaveBeenCalled();
 
-    component.gatewayForm.controls.displayName.setValue('Stripe');
+    component.gatewayForm.controls.displayName.setValue('PayPal Gateway');
     component.isSaving.set(true);
     component.submitForm();
 
@@ -154,7 +158,7 @@ describe('Payment', () => {
     component.openCreateForm();
     component.gatewayForm.setValue({
       provider: PaymentProvider.PAYPAL,
-      displayName: '  New Stripe  ',
+      displayName: '  New PayPal Gateway  ',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
     });
@@ -163,7 +167,7 @@ describe('Payment', () => {
 
     expect(paymentService.createGateway).toHaveBeenCalledWith({
       provider: PaymentProvider.PAYPAL,
-      displayName: 'New Stripe',
+      displayName: 'New PayPal Gateway',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
     });
@@ -177,7 +181,7 @@ describe('Payment', () => {
       throwError(() => new Error('request failed')),
     );
     component.openCreateForm();
-    component.gatewayForm.controls.displayName.setValue('New Stripe');
+    component.gatewayForm.controls.displayName.setValue('New PayPal Gateway');
 
     component.submitForm();
 
@@ -190,13 +194,13 @@ describe('Payment', () => {
 
   it('updates the selected gateway and closes the form on success', () => {
     component.editGateway(gateway);
-    component.gatewayForm.controls.displayName.setValue('Updated Stripe');
+    component.gatewayForm.controls.displayName.setValue('Updated PayPal Gateway');
 
     component.submitForm();
 
     expect(paymentService.updateGateway).toHaveBeenCalledWith(gateway.id, {
       provider: PaymentProvider.PAYPAL,
-      displayName: 'Updated Stripe',
+      displayName: 'Updated PayPal Gateway',
       environment: PaymentEnvironment.SANDBOX,
       enabled: true,
     });

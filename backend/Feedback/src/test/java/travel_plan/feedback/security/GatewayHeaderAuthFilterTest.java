@@ -38,8 +38,9 @@ class GatewayHeaderAuthFilterTest {
         SecurityContextHolder.clearContext();
         when(request.getHeader("X-Authenticated-User-Id")).thenReturn("user-1");
         when(request.getHeader("X-Authenticated-Role")).thenReturn("TRAVELER");
+        when(request.getHeader("X-Internal-Gateway-Secret")).thenReturn("gateway-test");
 
-        new GatewayHeaderAuthFilter().doFilterInternal(request, response, filterChain);
+        new GatewayHeaderAuthFilter("gateway-test").doFilterInternal(request, response, filterChain);
 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertThat(auth).isInstanceOf(UsernamePasswordAuthenticationToken.class);
@@ -58,8 +59,9 @@ class GatewayHeaderAuthFilterTest {
 
         when(request.getHeader("X-Authenticated-User-Id")).thenReturn("user-1");
         when(request.getHeader("X-Authenticated-Role")).thenReturn("TRAVELER");
+        when(request.getHeader("X-Internal-Gateway-Secret")).thenReturn("gateway-test");
 
-        new GatewayHeaderAuthFilter().doFilterInternal(request, response, filterChain);
+        new GatewayHeaderAuthFilter("gateway-test").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(existingAuth);
         verify(filterChain).doFilter(request, response);
@@ -71,7 +73,7 @@ class GatewayHeaderAuthFilterTest {
         when(request.getHeader("X-Authenticated-User-Id")).thenReturn(null);
         when(request.getHeader("X-Authenticated-Role")).thenReturn(null);
 
-        new GatewayHeaderAuthFilter().doFilterInternal(request, response, filterChain);
+        new GatewayHeaderAuthFilter("gateway-test").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);
@@ -83,7 +85,7 @@ class GatewayHeaderAuthFilterTest {
         when(request.getHeader("X-Authenticated-User-Id")).thenReturn("   ");
         when(request.getHeader("X-Authenticated-Role")).thenReturn("   ");
 
-        new GatewayHeaderAuthFilter().doFilterInternal(request, response, filterChain);
+        new GatewayHeaderAuthFilter("gateway-test").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);

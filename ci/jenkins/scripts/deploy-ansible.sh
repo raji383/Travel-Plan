@@ -33,4 +33,5 @@ if [[ -d /opt/ansible/collections && -z "${ANSIBLE_COLLECTIONS_PATH:-}" ]]; then
 fi
 
 cd "${ROOT_DIR}/ci/ansible"
-exec "${ANSIBLE_PLAYBOOK}" -i inventory/hosts.ini playbooks/deploy.yml -e deployment_build_images=false
+REPLICA_COUNT="${REPLICA_COUNT:-1}"
+exec "${ANSIBLE_PLAYBOOK}" -i inventory/hosts.ini playbooks/deploy.yml -e deployment_build_images=false -e "replica_count=${REPLICA_COUNT}"

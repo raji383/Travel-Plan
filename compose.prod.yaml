@@ -4,6 +4,7 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -19,25 +20,31 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
     networks:
       - travel-network
 
   neo4j:
     image: neo4j:5.26.33-community
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       NEO4J_AUTH: "${NEO4J_USERNAME:-neo4j}/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}"
+      # Reduced pagecache to 128m so heap + pagecache + JVM overhead fit safely inside 1g.
+      NEO4J_server_memory_heap_initial__size: "256m"
+      NEO4J_server_memory_heap_max__size: "512m"
+      NEO4J_server_memory_pagecache_size: "128m"
     healthcheck:
       test:
         [
           "CMD-SHELL",
           'cypher-shell -u "$${NEO4J_AUTH%%/*}" -p "$${NEO4J_AUTH#*/}" ''RETURN 1;'' >/dev/null || exit 1',
         ]
-      interval: 10s
+      interval: 15s
       timeout: 10s
-      retries: 12
-      start_period: 30s
+      retries: 15
+      start_period: 90s
     volumes:
       - neo4j_data:/data
       - neo4j_logs:/logs
@@ -47,8 +54,10 @@ services:
   kafka:
     image: bitnamilegacy/kafka:3.8
     restart: unless-stopped
+    mem_limit: 768m
     # Broker is internal-only (no published port). Clients use SASL/SCRAM-SHA-512.
     environment:
+      - KAFKA_HEAP_OPTS=-Xms256m -Xmx384m
       - KAFKA_CFG_NODE_ID=0
       - KAFKA_CFG_PROCESS_ROLES=controller,broker
       - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=0@kafka:9093
@@ -79,25 +88,28 @@ services:
     volumes:
       - kafka_data:/bitnami/kafka/data
     healthcheck:
+      # Override KAFKA_HEAP_OPTS for the CLI check so it does not spawn a second 384m JVM inside 768m.
       test:
         - CMD-SHELL
         - >-
           printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="%s" password="%s";\n' "$$KAFKA_CLIENT_USERS" "$$KAFKA_CLIENT_PASSWORDS" > /tmp/health-client.properties &&
-          /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --command-config /tmp/health-client.properties --list >/dev/null 2>&1 || exit 1
-      interval: 10s
-      timeout: 10s
-      retries: 12
-      start_period: 30s
+          KAFKA_HEAP_OPTS="-Xms64m -Xmx128m" /opt/bitnami/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --command-config /tmp/health-client.properties --list >/dev/null 2>&1 || exit 1
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   kafka-init:
     image: bitnamilegacy/kafka:3.8
     restart: "no"
+    mem_limit: 512m
     depends_on:
       kafka:
         condition: service_healthy
     environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
       KAFKA_SASL_USERNAME: ${KAFKA_SASL_USERNAME:?Set KAFKA_SASL_USERNAME in .env}
       KAFKA_SASL_PASSWORD: ${KAFKA_SASL_PASSWORD:?Set KAFKA_SASL_PASSWORD in .env}
     entrypoint: ["/bin/bash", "-c"]
@@ -119,6 +131,8 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      # Disable mlock so Elasticsearch never fails bootstrap on constrained/low-memlock VMs.
+      bootstrap.memory_lock: "false"
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
     healthcheck:
@@ -127,35 +141,38 @@ services:
           "CMD-SHELL",
           "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null || exit 1",
         ]
-      interval: 10s
+      interval: 15s
       timeout: 10s
-      retries: 12
-      start_period: 40s
+      retries: 15
+      start_period: 90s
     networks:
       - travel-network
 
   eureka:
     image: travel-plan-eureka:prod
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       REGISTRY_PORT: 8761
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
     ports:
       - "8761:8761"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   users:
     image: travel-plan-users:prod
-    scale: 2
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       SERVER_PORT: 8081
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/users_db
       SPRING_DATASOURCE_USERNAME: users_user
       SPRING_DATASOURCE_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
@@ -166,6 +183,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -175,24 +193,25 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8081}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
-    
 
   travel:
     image: travel-plan-travel:prod
-    scale: 2
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       TRAVEL_SERVER_PORT: 8080
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/travel_db
       SPRING_DATASOURCE_USERNAME: travel_user
       SPRING_DATASOURCE_PASSWORD: ${TRAVEL_DB_PASSWORD:?Set TRAVEL_DB_PASSWORD in .env}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?Set CLOUDINARY_CLOUD_NAME in .env}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?Set CLOUDINARY_API_KEY in .env}
@@ -218,21 +237,27 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:$${TRAVEL_SERVER_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   search-service:
     image: travel-plan-search-service:prod
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       SEARCH_SERVER_PORT: 8085
+      # Clear JAVA_OPTS so any Dockerfile default cannot override JAVA_TOOL_OPTIONS.
+      JAVA_OPTS: ""
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
     depends_on:
       eureka:
         condition: service_healthy
@@ -240,19 +265,20 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:$${SEARCH_SERVER_PORT:-8085}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   payment:
     image: travel-plan-payment:prod
-    scale: 2
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       SERVER_PORT: 8083
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/payment_db
       SPRING_DATASOURCE_USERNAME: payment_user
       SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
@@ -261,6 +287,7 @@ services:
       PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID}
       PAYPAL_CLIENT_SECRET: ${PAYPAL_CLIENT_SECRET}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       PAYMENTS_ENVIRONMENT: PRODUCTION
       PAYMENTS_COMMISSION_RATE: ${PAYMENTS_COMMISSION_RATE:-0}
       PAYMENTS_PAYOUTS_ENABLED: ${PAYMENTS_PAYOUTS_ENABLED:-true}
@@ -274,22 +301,25 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8083}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   feedback:
     image: travel-plan-feedback:prod
-    scale: 2
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       SERVER_PORT: 8084
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/feedback_db
       SPRING_DATASOURCE_USERNAME: feedback_user
       SPRING_DATASOURCE_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
@@ -308,19 +338,21 @@ services:
         condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8084}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   recommendation:
     image: travel-plan-recommendation:prod
     restart: unless-stopped
+    mem_limit: 512m
     # Internal service: reachable through api-gateway via Eureka, no host port.
     environment:
       RECOMMENDATION_SERVER_PORT: 8086
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
@@ -349,20 +381,21 @@ services:
       neo4j:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health/readiness || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   api-gateway:
     image: travel-plan-api-gateway:prod
-    scale: 2
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       API_GATEWAY_PORT: 8080
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
       CORS_ALLOWED_ORIGINS: "https://localhost:${FRONTEND_HTTPS_PORT:-8443},https://127.0.0.1:${FRONTEND_HTTPS_PORT:-8443}"
       EUREKA_URL: http://eureka:8761/eureka
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
@@ -390,16 +423,17 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -kfsS https://localhost:$${API_GATEWAY_PORT:-8080}/actuator/health/readiness >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 40s
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
     networks:
       - travel-network
 
   frontend:
     image: travel-plan-frontend:prod
     restart: unless-stopped
+    mem_limit: 128m
     ports:
       - "${FRONTEND_HTTPS_PORT:-8443}:443"
     volumes:
@@ -413,47 +447,6 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
-    networks:
-      - travel-network
-
-  loki:
-    image: grafana/loki:3.0.0
-    command: -config.file=/etc/loki/config.yaml
-    restart: unless-stopped
-    mem_limit: 4g
-    ports:
-      - "127.0.0.1:3100:3100"
-    volumes:
-      - ./monitoring/loki-config.yaml:/etc/loki/config.yaml:ro
-      - loki_data:/loki
-    networks:
-      - travel-network
-
-  alloy:
-    image: grafana/alloy:v1.22.0
-    command:
-      - run
-      - --server.http.listen-addr=0.0.0.0:12345
-      - --storage.path=/var/lib/alloy/data
-      - /etc/alloy/config.alloy
-    restart: unless-stopped
-    volumes:
-      - ./monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - alloy_data:/var/lib/alloy/data
-    depends_on:
-      - loki
-    networks:
-      - travel-network
-
-  prometheus:
-    image: prom/prometheus:v2.53.0
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:9090:9090"
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
     networks:
       - travel-network
 
@@ -486,9 +479,57 @@ services:
     networks:
       - travel-network
 
+  loki:
+    image: grafana/loki:3.0.0
+    profiles: ["monitoring"]
+    command: -config.file=/etc/loki/config.yaml
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./monitoring/loki-config.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - travel-network
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    profiles: ["monitoring"]
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    restart: unless-stopped
+    mem_limit: 256m
+    volumes:
+      - ./monitoring/alloy-config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    networks:
+      - travel-network
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - travel-network
+
   grafana:
     image: grafana/grafana:11.0.0
+    profiles: ["monitoring"]
     restart: unless-stopped
+    mem_limit: 256m
     ports:
       - "127.0.0.1:3000:3000"
     environment:

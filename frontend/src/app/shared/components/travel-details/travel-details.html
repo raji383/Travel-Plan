@@ -455,6 +455,12 @@
               <dt>Created</dt>
               <dd class="sub">{{ t.createdAt | date: 'MMM d, y, HH:mm' }}</dd>
             </div>
+            @if (t.createdBy && t.status !== 'DRAFT') {
+              <div>
+                <dt>Travel manager</dt>
+                <dd><a [routerLink]="['/managers', t.createdBy]">View manager page</a></dd>
+              </div>
+            }
             <div>
               <dt>Last updated</dt>
               <dd class="sub">{{ t.updatedAt | date: 'MMM d, y, HH:mm' }}</dd>

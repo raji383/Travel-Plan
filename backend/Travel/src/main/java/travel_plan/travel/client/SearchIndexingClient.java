@@ -3,6 +3,7 @@ package travel_plan.travel.client;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -14,8 +15,10 @@ import travel_plan.travel.exceptions.ApiException;
 public class SearchIndexingClient {
 
     private final RestClient restClient;
+    private final String internalToken;
 
-    public SearchIndexingClient(RestClient.Builder builder) {
+    public SearchIndexingClient(RestClient.Builder builder, @Value("${INTERNAL_TOKEN:}") String internalToken) {
+        this.internalToken = internalToken;
         this.restClient = builder
                 .baseUrl("http://search-service")
                 .build();
@@ -25,6 +28,7 @@ public class SearchIndexingClient {
         try {
             restClient.post()
                     .uri("/api/index/travels/{id}", travelId)
+                    .header("X-Internal-Token", internalToken)
                     .body(document)
                     .retrieve()
                     .onStatus(status -> status.isError(), (req, res) -> {
@@ -44,6 +48,7 @@ public class SearchIndexingClient {
         try {
             restClient.delete()
                     .uri("/api/index/travels/{id}", travelId)
+                    .header("X-Internal-Token", internalToken)
                     .retrieve()
                     .onStatus(status -> status.isError(), (req, res) -> {
                         throw new ApiException(

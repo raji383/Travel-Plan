@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.beans.factory.annotation.Value;
 
 import travel_plan.search.dto.response.TravelSummaryDto;
 
@@ -12,8 +13,10 @@ import travel_plan.search.dto.response.TravelSummaryDto;
 public class TravelSummaryClient {
 
     private final RestClient restClient;
+    private final String internalToken;
 
-    public TravelSummaryClient(RestClient.Builder builder) {
+    public TravelSummaryClient(RestClient.Builder builder, @Value("${INTERNAL_TOKEN:}") String internalToken) {
+        this.internalToken = internalToken;
         this.restClient = builder
                 .baseUrl("http://travel")
                 .build();
@@ -28,7 +31,8 @@ public class TravelSummaryClient {
                 .toList());
 
         return restClient.get()
-                .uri("/api/travels/internal/summaries?ids={ids}", idsParam)
+                .uri("/internal/travels/summaries?ids={ids}", idsParam)
+                .header("X-Internal-Token", internalToken)
                 .retrieve()
                 .body(new org.springframework.core.ParameterizedTypeReference<List<TravelSummaryDto>>() {});
     }

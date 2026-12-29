@@ -14,7 +14,6 @@ import lombok.extern.slf4j.Slf4j;
 import travel_plan.recommendation.dto.TravelAttributes;
 import travel_plan.recommendation.dto.events.TravelDeletedEvent;
 import travel_plan.recommendation.dto.events.TravelUpsertedEvent;
-import travel_plan.recommendation.dto.response.PopularDestinationResponse;
 import travel_plan.recommendation.repository.TravelGraphRepository;
 
 @Service
@@ -48,10 +47,6 @@ public class TravelGraphService {
 
     public List<TravelAttributes> findByIds(Collection<UUID> ids) {
         return travelGraphRepository.findByIds(ids);
-    }
-
-    public List<PopularDestinationResponse> getPopularDestinations() {
-        return travelGraphRepository.findPopularDestinations();
     }
 
     public void handleSubscriptionCreated(

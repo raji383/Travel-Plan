@@ -27,7 +27,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         TravelIndexDocument document = new TravelIndexDocument();
         document.setId(travelId);
         document.setTitle("Trip");
@@ -46,7 +46,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         server.expect(requestTo("http://search-service/api/index/travels/" + travelId))
                 .andRespond(withServerError());
 
@@ -62,7 +62,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         server.expect(requestTo("http://search-service/api/index/travels/" + travelId))
                 .andRespond(withException(new IOException("connection refused")));
 
@@ -79,7 +79,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         server.expect(requestTo("http://search-service/api/index/travels/" + travelId))
                 .andExpect(method(HttpMethod.DELETE))
                 .andRespond(withSuccess());
@@ -94,7 +94,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         server.expect(requestTo("http://search-service/api/index/travels/" + travelId))
                 .andRespond(withServerError());
 
@@ -111,7 +111,7 @@ class SearchIndexingClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchIndexingClient client = new SearchIndexingClient(builder);
+        SearchIndexingClient client = new SearchIndexingClient(builder, "internal-test");
         server.expect(requestTo("http://search-service/api/index/travels/" + travelId))
                 .andRespond(withException(new IOException("connection refused")));
 

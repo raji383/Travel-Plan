@@ -48,4 +48,11 @@ describe('CheckoutPaymentService', () => {
     expect(request.request.body).toEqual({});
     request.flush({ id: 'payment 1', status: 'SUCCEEDED' });
   });
+
+  it('loads the signed-in traveler captured-payment method summary', () => {
+    service.statsMine().subscribe();
+    const request = http.expectOne(`${apiUrl}/me/stats`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ preferredPaymentMethod: 'CARD' });
+  });
 });

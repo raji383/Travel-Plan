@@ -14,7 +14,7 @@ travel offers and an administrator dashboard.
 - Eureka service discovery
 - Spring Cloud Gateway routing and JWT enforcement
 - PostgreSQL databases owned separately by Users, Travel, and Payment
-- Neo4j graph storage owned by Recommendation for recommendations and popular destinations
+- Neo4j graph storage owned by Recommendation for recommendations
 - Neo4j and PostgreSQL Docker volumes
 - Docker Compose development and production stacks
 - Jenkins build/test/quality/deploy pipeline

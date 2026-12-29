@@ -118,9 +118,8 @@ from Kafka and maintains the recommendation graph:
 - `(:Traveler)-[:PARTICIPATED_IN]->(:Travel)` — from completed confirmed subscriptions
 - `(:Traveler)-[:RATED {rating}]->(:Travel)` — from feedback events
 
-It also serves personalized recommendations (`/api/recommendations`),
-travel history (`/api/recommendations/history`), and popular destinations
-(`/api/recommendations/destinations/popular`).
+It also serves personalized recommendations (`/api/recommendations`) and
+travel history (`/api/recommendations/history`).
 
 ### Payment
 
@@ -142,10 +141,8 @@ PostgreSQL initializes three application databases and owners using
 
 Neo4j runs in development and production Compose stacks and has persisted
 volumes. The Recommendation service owns the graph integration, consuming
-travel, subscription, and feedback events and maintaining its graph. Popular
-destinations are served directly by
-`GET /api/recommendations/destinations/popular`. Travel publishes events
-through its outbox and does not connect directly to Neo4j.
+travel, subscription, and feedback events and maintaining its graph. Travel
+publishes events through its outbox and does not connect directly to Neo4j.
 
 PostgreSQL remains the Travel service's primary relational store; Neo4j is
 owned by Recommendation and is not a replacement for `travel_db`.
@@ -202,8 +199,7 @@ sequenceDiagram
 6. The gateway validates the JWT, applies route authorization, and forwards
    the request to a discovered service.
 7. The downstream service processes the request against its own PostgreSQL
-    database; Recommendation uses Neo4j for graph-backed recommendations and
-    popular destinations.
+    database; Recommendation uses Neo4j for graph-backed recommendations.
 
 ## Network boundaries
 
