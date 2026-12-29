@@ -83,6 +83,36 @@ describe('Users', () => {
     expect(component.createUserForm.hasError('passwordsDoNotMatch')).toBe(true);
   });
 
+  it('covers missing users, invalid submissions, cancellation and API errors', () => {
+    component.editUser('missing-user');
+    expect(component.loadError()).toContain('Unable to find');
+
+    component.submitCreateUser();
+    expect(component.createUserForm.invalid).toBe(true);
+
+    component.isCreating.set(true);
+    component.closeCreateForm();
+    expect(component.showCreateForm()).toBe(false);
+    component.isCreating.set(false);
+
+    component.createUser();
+    component.createUserForm.setValue({
+      username: 'jordan', email: 'jordan@example.com', password: 'TravelPass1',
+      confirmPassword: 'TravelPass1', lastName: '', phone: '', role: UserRole.TRAVELER,
+    });
+    component.submitCreateUser();
+    const createRequest = httpTesting.expectOne('http://localhost:8081/api/users');
+    createRequest.flush({ message: 'failed' }, { status: 500, statusText: 'Server Error' });
+    expect(component.createError()).toContain('Unable to create user');
+
+    component.users.set([{ id: 'user-1', username: 'old', email: 'old@example.com', role: UserRole.TRAVELER }]);
+    component.editUser('user-1');
+    component.submitCreateUser();
+    const updateRequest = httpTesting.expectOne('http://localhost:8081/api/users/user-1');
+    updateRequest.flush({ message: 'failed' }, { status: 500, statusText: 'Server Error' });
+    expect(component.createError()).toContain('Unable to update user');
+  });
+
   it('updates a user and keeps the existing password when no new password is entered', () => {
     const existingUser = {
       id: 'user-id',

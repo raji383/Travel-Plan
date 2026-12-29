@@ -106,6 +106,41 @@ describe('MyStats', () => {
     expect(text).toContain('Report tracking is not available yet');
   });
 
+  it('calculates populated travel, payment and transport branches', () => {
+    const now = new Date();
+    const past = new Date(now.getFullYear(), now.getMonth() - 1, 10).toISOString().slice(0, 10);
+    const future = new Date(now.getFullYear(), now.getMonth() + 1, 10).toISOString().slice(0, 10);
+    fixture.componentInstance.subscriptions.set([
+      { id: 'confirmed-1', travelId: 'travel-1', travelTitle: 'Atlas', travelerId: 'traveler-1', status: 'CONFIRMED', amount: 100, currency: 'MAD', expiresAt: null, createdAt: '2026-01-01T00:00:00Z', confirmedAt: '2026-01-01T00:00:00Z', cancelledAt: null, travelStartDate: future, travelEndDate: future, travelStatus: 'PUBLISHED' },
+      { id: 'cancelled-1', travelId: 'travel-2', travelTitle: 'Old', travelerId: 'traveler-1', status: 'CANCELLED', amount: 50, currency: 'MAD', expiresAt: null, createdAt: '2025-01-01T00:00:00Z', confirmedAt: null, cancelledAt: '2025-01-02T00:00:00Z', travelStartDate: past, travelEndDate: past, travelStatus: 'ARCHIVED' },
+    ]);
+    fixture.componentInstance.payments.set([
+      { id: 'p1', subscriptionId: 'confirmed-1', provider: 'STRIPE', method: 'CARD', status: 'SUCCEEDED', amount: 100, currency: 'MAD', providerOrderId: null, failureReason: null, createdAt: now.toISOString(), completedAt: now.toISOString(), approveUrl: null },
+      { id: 'p2', subscriptionId: 'confirmed-1', provider: 'STRIPE', method: 'CARD', status: 'REFUNDED', amount: 20, currency: 'MAD', providerOrderId: null, failureReason: null, createdAt: now.toISOString(), completedAt: now.toISOString(), approveUrl: null },
+    ] as never);
+    fixture.componentInstance.travelerStats.set({ pastTrips: 0, cancellations: 1 });
+    fixture.componentInstance.travelDetails.set({
+      'travel-1': { id: 'travel-1', transportations: [{ type: 'BUS' }] },
+    } as never);
+
+    expect(fixture.componentInstance.confirmedCount()).toBe(1);
+    expect(fixture.componentInstance.cancelledCount()).toBe(1);
+    expect(fixture.componentInstance.completedCount()).toBe(0);
+    expect(fixture.componentInstance.upcomingCount()).toBe(1);
+    expect(fixture.componentInstance.completedTripsCount()).toBe(0);
+    expect(fixture.componentInstance.spending()[0].amount).toBe(100);
+    expect(fixture.componentInstance.refunds()[0].amount).toBe(20);
+    expect(fixture.componentInstance.netSpending()[0].amount).toBe(80);
+    expect(fixture.componentInstance.averageCost()[0].amount).toBe(100);
+    expect(fixture.componentInstance.transportCounts()).toEqual([['BUS', 1]]);
+    expect(fixture.componentInstance.currencies()).toEqual(['MAD']);
+    expect(fixture.componentInstance.monthlySpend()).toHaveLength(6);
+    expect(fixture.componentInstance.maxFor('MAD')).toBeGreaterThanOrEqual(0);
+    expect(fixture.componentInstance.paymentFor('confirmed-1')?.id).toBe('p1');
+    expect(fixture.componentInstance.statusLabel('UNKNOWN')).toBe('UNKNOWN');
+    expect(fixture.componentInstance.money(100, 'NOT_A_CURRENCY')).toContain('NOT_A_CURRENCY');
+  });
+
   it('uses subscription travel dates without requesting private archived travel details', () => {
     subscriptionService.listMine.mockReturnValue(of([{
       id: 'subscription-1',

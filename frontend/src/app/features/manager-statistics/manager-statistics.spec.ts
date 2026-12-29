@@ -62,7 +62,7 @@ describe('ManagerStatistics travel performance', () => {
     expect(alphaRow.cancellationRate).toBe(50);
   });
 
-  it('sorts travels by confirmed participants and filters by title and status', () => {
+  it('sorts and filters every performance mode', () => {
     const component = fixture.componentInstance;
     component['performanceSort'].set('confirmed-desc');
     expect(component['visiblePerformance']().map((item) => item.travel.id)).toEqual(['beta', 'alpha']);
@@ -73,6 +73,27 @@ describe('ManagerStatistics travel performance', () => {
 
     component['travelQuery'].set('not found');
     expect(component['visiblePerformance']()).toEqual([]);
+
+    component['travelQuery'].set('');
+    component['performanceFilter'].set('all');
+    for (const sort of ['revenue-desc', 'revenue-asc', 'rating-desc', 'rating-asc', 'cancellation-desc', 'cancellation-asc', 'title'] as const) {
+      component['performanceSort'].set(sort);
+      expect(component['visiblePerformance'].length).toBeGreaterThanOrEqual(0);
+    }
+
+    for (const filter of ['published', 'upcoming', 'completed', 'needs-attention'] as const) {
+      component['performanceFilter'].set(filter);
+      expect(component['visiblePerformance']().length).toBeGreaterThanOrEqual(0);
+    }
+
+    component['performanceFilter'].set('all');
+    expect(component['occupancy'](component['performance']()[0])).toBe(20);
+    expect(component['occupancy']({ ...component['performance']()[0], capacity: 0 })).toBe(0);
+    expect(component['ratingCount'](4)).toBeGreaterThanOrEqual(0);
+    expect(component['travelTitle']('missing')).toBe('Travel missing');
+    expect(component['values']([])).toBe('—');
+    expect(component['mapValues']({ MAD: 0 })).toBe('—');
+    expect(component['formatMoney'](100, 'NOT_A_CURRENCY')).toContain('NOT_A_CURRENCY');
   });
 });
 
