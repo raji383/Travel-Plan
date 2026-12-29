@@ -407,6 +407,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${REPORTS_DB_PASSWORD:?Set REPORTS_DB_PASSWORD in .env}
       INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
       EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
     depends_on:
       postgres:
         condition: service_healthy
