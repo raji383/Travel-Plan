@@ -7,11 +7,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityNotFoundException;
+import travel_plan.reports.client.TravelServiceClient;
 import travel_plan.reports.dto.Request.CreateReportRequest;
 import travel_plan.reports.dto.Request.UpdateReportStatusRequest;
+import travel_plan.reports.dto.Response.ManagerReportCountResponse;
 import travel_plan.reports.dto.Response.ReportResponse;
 import travel_plan.reports.model.Report;
 import travel_plan.reports.model.enums.ReportStatus;
+import travel_plan.reports.model.enums.ReportTargetType;
 import travel_plan.reports.repository.ReportRepository;
 
 @Service
@@ -19,9 +22,11 @@ import travel_plan.reports.repository.ReportRepository;
 public class ReportService {
 
     private final ReportRepository reportRepository;
+    private final TravelServiceClient travelServiceClient;
 
-    public ReportService(ReportRepository reportRepository) {
+    public ReportService(ReportRepository reportRepository, TravelServiceClient travelServiceClient) {
         this.reportRepository = reportRepository;
+        this.travelServiceClient = travelServiceClient;
     }
 
     // Traveler creates a report
@@ -73,8 +78,7 @@ public class ReportService {
             UpdateReportStatusRequest request) {
 
         Report report = reportRepository.findById(reportId)
-                .orElseThrow(() ->
-                        new EntityNotFoundException("Report not found: " + reportId));
+                .orElseThrow(() -> new EntityNotFoundException("Report not found: " + reportId));
 
         report.setStatus(request.status());
         report.setAdminNote(request.adminNote());
@@ -90,5 +94,32 @@ public class ReportService {
             String targetId) {
 
         return reportRepository.countByTargetTypeAndTargetId(targetType, targetId);
+    }
+
+    @Transactional(readOnly = true)
+    public ManagerReportCountResponse getManagerReportCount(String managerId) {
+
+        // Reports directly targeting this manager
+        long managerReports = reportRepository.countByTargetTypeAndTargetId(
+                ReportTargetType.MANAGER,
+                managerId);
+
+        // Retrieve all travels owned by this manager
+        List<UUID> travelIds = travelServiceClient.getManagerTravelIds(managerId);
+
+        if (travelIds.isEmpty()) {
+            return new ManagerReportCountResponse(managerReports);
+        }
+
+        // Reports targeting the manager's travels
+        List<String> travelIdStrings = travelIds.stream()
+                .map(UUID::toString)
+                .toList();
+
+        long travelReports = reportRepository.countByTargetTypeAndTargetIdIn(
+                ReportTargetType.TRAVEL,
+                travelIdStrings);
+
+        return new ManagerReportCountResponse(managerReports + travelReports);
     }
 }

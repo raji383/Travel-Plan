@@ -45,6 +45,7 @@ public enum Privilege {
     REPORT_READ,
     REPORT_READ_OWN,
     REPORT_UPDATE,
+    REPORT_READ_MANAGER_COUNT,
 
     // Analytics
     ANALYTICS_READ,

@@ -57,26 +57,21 @@ public class AuthorizationPolicy {
     private final PathPattern travelSubscriptions = PathPatternParser.defaultInstance
             .parse("/api/travels/{travelId}/subscriptions");
 
-    private final PathPattern feedbackTravel =
-            PathPatternParser.defaultInstance.parse("/api/feedback/travels/{travelId}");
-    private final PathPattern feedbackMine =
-            PathPatternParser.defaultInstance.parse("/api/feedback/me");
-    private final PathPattern feedbackManager =
-            PathPatternParser.defaultInstance.parse("/api/feedback/manager");
-    private final PathPattern feedbackAdmin =
-            PathPatternParser.defaultInstance.parse("/api/feedback/admin");
-    private final PathPattern feedbackResource =
-            PathPatternParser.defaultInstance.parse("/api/feedback/{id}");
-    private final PathPattern recommendationsCollection =
-            PathPatternParser.defaultInstance.parse("/api/recommendations");
-    private final PathPattern recommendationsSubpath =
-            PathPatternParser.defaultInstance.parse("/api/recommendations/{*segments}");
-    private final PathPattern reportsCollection =
-            PathPatternParser.defaultInstance.parse("/api/reports");
-    private final PathPattern reportsMine =
-            PathPatternParser.defaultInstance.parse("/api/reports/my");
-    private final PathPattern reportStatus =
-            PathPatternParser.defaultInstance.parse("/api/reports/{id}/status");
+    private final PathPattern feedbackTravel = PathPatternParser.defaultInstance
+            .parse("/api/feedback/travels/{travelId}");
+    private final PathPattern feedbackMine = PathPatternParser.defaultInstance.parse("/api/feedback/me");
+    private final PathPattern feedbackManager = PathPatternParser.defaultInstance.parse("/api/feedback/manager");
+    private final PathPattern feedbackAdmin = PathPatternParser.defaultInstance.parse("/api/feedback/admin");
+    private final PathPattern feedbackResource = PathPatternParser.defaultInstance.parse("/api/feedback/{id}");
+    private final PathPattern recommendationsCollection = PathPatternParser.defaultInstance
+            .parse("/api/recommendations");
+    private final PathPattern recommendationsSubpath = PathPatternParser.defaultInstance
+            .parse("/api/recommendations/{*segments}");
+    private final PathPattern reportsCollection = PathPatternParser.defaultInstance.parse("/api/reports");
+    private final PathPattern reportsMine = PathPatternParser.defaultInstance.parse("/api/reports/my");
+    private final PathPattern reportStatus = PathPatternParser.defaultInstance.parse("/api/reports/{id}/status");
+    private final PathPattern reportsManagerCount = PathPatternParser.defaultInstance
+            .parse("/api/reports/manager/count");
 
     public boolean isProtectedAdministrationPath(String path) {
         return path.equals("/api/users")
@@ -137,6 +132,7 @@ public class AuthorizationPolicy {
         boolean travelsCollectionMatch = travelsCollection.matches(pathContainer);
         boolean travelsSubpathMatch = travelsSubpath.matches(pathContainer);
         boolean travelSubscriptionsMatch = travelSubscriptions.matches(pathContainer);
+        boolean reportsManagerCountMatch = reportsManagerCount.matches(pathContainer);
 
         if (managerPaypalEmail.matches(pathContainer)
                 && (method == HttpMethod.GET || method == HttpMethod.PUT)) {
@@ -161,9 +157,9 @@ public class AuthorizationPolicy {
 
         if (method == HttpMethod.GET
                 && (feedbackTravelMatch
-                    || feedbackMineMatch
-                    || feedbackManagerMatch
-                    || feedbackAdminMatch)) {
+                        || feedbackMineMatch
+                        || feedbackManagerMatch
+                        || feedbackAdminMatch)) {
             return Optional.of(Privilege.FEEDBACK_READ);
         }
 
@@ -190,6 +186,9 @@ public class AuthorizationPolicy {
 
         if (reportStatusMatch && method == HttpMethod.PATCH) {
             return Optional.of(Privilege.REPORT_UPDATE);
+        }
+        if (reportsManagerCountMatch && method == HttpMethod.GET) {
+            return Optional.of(Privilege.REPORT_READ_MANAGER_COUNT);
         }
 
         if (roleChangeRequestsMatch && method == HttpMethod.GET) {
@@ -291,6 +290,7 @@ public class AuthorizationPolicy {
             if (method == HttpMethod.DELETE) {
                 return Optional.of(Privilege.TRAVEL_DELETE);
             }
+
         }
         return Optional.empty();
     }
