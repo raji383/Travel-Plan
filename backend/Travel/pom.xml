@@ -209,6 +209,16 @@
                         <configuration>
                             <rules>
                                 <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.81</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                                <rule>
                                     <element>CLASS</element>
                                     <includes>
                                         <include>travel_plan.travel.service.TravelService</include>
