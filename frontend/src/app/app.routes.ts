@@ -7,7 +7,7 @@ import { Layout } from './features/layout/layout';
 import { roleGuard } from './core/guards/role-guard';
 import { Dashboard } from './features/dashboard/dashboard';
 import { Users } from './shared/components/users/users';
-import { Travels } from './shared/components/travels/travels';
+import { DashboardTravels } from './features/dashboard/dashboard-travels';
 import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
 import { Register } from './features/register/register';
@@ -116,7 +116,7 @@ export const routes: Routes = [
           },
           {
             path: 'travels',
-            component: Travels,
+            component: DashboardTravels,
           },
           {
             path: 'travels/:travelId',

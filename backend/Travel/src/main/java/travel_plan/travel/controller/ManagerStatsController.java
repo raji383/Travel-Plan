@@ -26,7 +26,7 @@ public class ManagerStatsController {
     }
 
     @GetMapping("/me/travels")
-    @PreAuthorize("hasRole('TRAVEL_MANAGER')")
+    @PreAuthorize("hasAnyRole('TRAVEL_MANAGER', 'ADMIN')")
     public ResponseEntity<List<TravelResponse>> getMyTravels(Authentication authentication) {
         return ResponseEntity.ok(travelService.getManagerTravels(authentication.getName()));
     }

@@ -437,7 +437,7 @@
         </section>
 
         <!-- Feedback -->
-        @if (canEdit()) {
+        @if (canManageSubscribers()) {
           <section class="card subscriber-card" aria-labelledby="subscriber-heading">
             <header class="subscriber-heading">
               <div><h2 id="subscriber-heading" class="section-title">Subscribers</h2><p>Manage subscriptions for this travel.</p></div>
@@ -448,7 +448,7 @@
             @if (!subscribersLoading() && !subscribersError() && subscribers().length === 0) { <p>No subscribers yet.</p> }
             @if (subscribers().length > 0) {
               <div class="subscriber-table-wrap"><table class="subscriber-table">
-                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th><th>Profile</th><th>Action</th></tr></thead>
+                <thead><tr><th>Traveler</th><th>Email</th><th>Subscribed</th><th>Status</th><th>Payment</th>@if (canViewSubscriberProfile()) { <th>Profile</th> }<th>Action</th></tr></thead>
                 <tbody>@for (subscription of subscribers(); track subscription.id) {
                   <tr>
                     <td>{{ subscription.travelerName || subscription.travelerId }}</td>
@@ -456,7 +456,7 @@
                     <td>{{ subscription.createdAt | date: 'mediumDate' }}</td>
                     <td>{{ subscription.status.replace('_', ' ') }}</td>
                     <td>{{ subscription.status === 'CONFIRMED' ? 'Paid' : subscription.status === 'PENDING_PAYMENT' ? 'Pending' : '—' }}</td>
-                    <td><button type="button" class="subscriber-profile" (click)="openTravelerProfile(subscription)">View profile</button></td>
+                    @if (canViewSubscriberProfile()) { <td><button type="button" class="subscriber-profile" (click)="openTravelerProfile(subscription)">View profile</button></td> }
                     <td>@if (['PENDING_PAYMENT', 'CONFIRMED'].includes(subscription.status) && canCancelSubscriber()) {
                       <button type="button" class="subscriber-cancel" (click)="cancelSubscriber(subscription)" [disabled]="cancellingSubscriptionId() === subscription.id">
                         {{ cancellingSubscriptionId() === subscription.id ? 'Cancelling…' : 'Unsubscribe' }}
@@ -500,7 +500,7 @@
         <app-travel-feedback
           [travel]="t"
           [canEdit]="canEdit()"
-          [canViewFeedback]="canViewFeedback()"
+          [canViewFeedback]="canManageSubscribers()"
           [userRole]="userRole()"
         />
 

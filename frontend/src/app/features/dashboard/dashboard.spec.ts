@@ -38,7 +38,7 @@ describe('Dashboard', () => {
     await fixture.whenStable();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Travels');
+    expect(text).toContain('My travels');
     expect(text).toContain('Feedback');
     expect(text).not.toContain('Users');
     expect(text).not.toContain('Role requests');
@@ -63,5 +63,14 @@ describe('Dashboard', () => {
     const feedbackLink = links.find((link) => (link.textContent ?? '').includes('Feedback'));
     expect(feedbackLink).toBeTruthy();
     expect(feedbackLink?.getAttribute('href')).toContain('feedback');
+  });
+
+  it('shows the Travels tab for administrators', () => {
+    component.isAdmin.set(true);
+    component.isManager.set(false);
+    fixture.detectChanges();
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a'));
+    const travelsLink = links.find((link) => (link.textContent ?? '').includes('Travels'));
+    expect(travelsLink).toBeTruthy();
   });
 });

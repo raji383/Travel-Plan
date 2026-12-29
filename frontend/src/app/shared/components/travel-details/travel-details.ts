@@ -119,6 +119,7 @@ export class TravelDetails {
   protected readonly loading = signal(true);
   protected readonly error = signal<LoadError>('none');
   protected readonly userRole = signal('');
+  protected readonly userId = signal('');
   protected readonly subscribeBusy = signal(false);
   protected readonly subscriptionError = signal('');
   protected readonly subscriptionMessage = signal('');
@@ -206,6 +207,19 @@ export class TravelDetails {
     && this.travel()?.status === TravelStatus.PUBLISHED
     && ['ADMIN', 'TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
   );
+  protected readonly canManageSubscribers = computed(() => {
+    const travel = this.travel();
+    if (!this.canEdit() || !travel) return false;
+    return this.userRole() === 'ADMIN'
+      || (this.userRole() === 'TRAVEL_MANAGER' && this.userId() === travel.createdBy);
+  });
+  protected readonly canViewSubscriberProfile = computed(() => {
+    const travel = this.travel();
+    return this.canManageSubscribers()
+      && this.userRole() === 'TRAVEL_MANAGER'
+      && !!travel
+      && this.userId() === travel.createdBy;
+  });
 
   protected readonly destinations = computed<DestinationResponse[]>(() =>
     [...(this.travel()?.destinations ?? [])].sort((a, b) => a.position - b.position),
@@ -259,8 +273,10 @@ export class TravelDetails {
     this.authService.getMe().subscribe({
       next: (user) => {
         this.userRole.set(user.role);
+        this.userId.set(user.id);
+        const travel = this.travel();
+        if (travel && this.canManageSubscribers()) this.loadSubscribers(travel.id);
         if (['TRAVELER', 'TRAVEL_MANAGER'].includes(user.role)) {
-          const travel = this.travel();
           if (travel) this.loadExistingSubscription(travel.id);
         } else {
           this.subscriptionStatusLoaded.set(true);
@@ -288,7 +304,9 @@ export class TravelDetails {
       .subscribe((res) => {
         this.loading.set(false);
         this.travel.set(res);
-        if (res && this.canEdit()) this.loadSubscribers(res.id);
+        this.subscribers.set([]);
+        this.subscribersError.set('');
+        if (res && this.canManageSubscribers()) this.loadSubscribers(res.id);
         if (res && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole())) {
           this.loadExistingSubscription(res.id);
         }
@@ -301,7 +319,7 @@ export class TravelDetails {
   }
 
   protected loadSubscribers(travelId = this.travel()?.id): void {
-    if (!travelId || !this.canEdit()) return;
+    if (!travelId || !this.canManageSubscribers()) return;
     this.subscribersLoading.set(true);
     this.subscribersError.set('');
     this.subscriptionService.listForTravel(travelId).subscribe({
@@ -315,7 +333,7 @@ export class TravelDetails {
   }
 
   protected cancelSubscriber(subscription: TravelSubscription): void {
-    if (!this.canCancelSubscriber() || this.cancellingSubscriptionId()) return;
+    if (!this.canManageSubscribers() || !this.canCancelSubscriber() || this.cancellingSubscriptionId()) return;
     this.cancellingSubscriptionId.set(subscription.id);
     this.subscriptionService.cancel(subscription.id).subscribe({
       next: (updated) => {
@@ -330,6 +348,7 @@ export class TravelDetails {
   }
 
   protected openTravelerProfile(subscription: TravelSubscription): void {
+    if (!this.canViewSubscriberProfile()) return;
     this.travelerProfile.set({ subscription, profile: null, feedback: [] });
     this.travelerProfileLoading.set(true);
     this.travelerProfileError.set('');

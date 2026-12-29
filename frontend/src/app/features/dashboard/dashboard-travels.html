@@ -1,0 +1,16 @@
+<main class="dashboard-travels" aria-label="Travel management">
+  @if (loading()) {
+    <p class="state" role="status">Loading travel access…</p>
+  } @else if (error()) {
+    <section class="state error" role="alert"><p>We could not verify your travel access.</p><button type="button" (click)="loadRole()">Try again</button></section>
+  } @else if (isManager()) {
+    <app-my-travels />
+  } @else if (isAdmin()) {
+    <div class="travel-switch" role="group" aria-label="Choose which travels to show">
+      <button type="button" [class.active]="view() === 'all'" [attr.aria-pressed]="view() === 'all'" (click)="view.set('all')">All travels</button>
+      <button type="button" [class.active]="view() === 'mine'" [attr.aria-pressed]="view() === 'mine'" (click)="view.set('mine')">My travels</button>
+    </div>
+    @if (view() === 'mine') { <app-my-travels /> }
+    @else { <app-travels /> }
+  }
+</main>

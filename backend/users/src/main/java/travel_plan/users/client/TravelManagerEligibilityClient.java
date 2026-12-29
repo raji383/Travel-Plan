@@ -19,7 +19,7 @@ public class TravelManagerEligibilityClient {
 
     public boolean hasPublishedTravels(UUID managerId) {
         Boolean eligible = restClient.get()
-                .uri("/internal/managers/{id}/eligible", managerId)
+                .uri("/internal/travels/managers/{managerId}/eligible", managerId)
                 .header("X-Internal-Token", internalToken)
                 .retrieve()
                 .body(Boolean.class);

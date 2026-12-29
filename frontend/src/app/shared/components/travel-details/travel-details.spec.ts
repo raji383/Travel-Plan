@@ -173,8 +173,9 @@ describe('TravelDetails', () => {
 
   it('loads subscribers only in management mode and cancels through the subscription service', () => {
     component['travel'].set({ ...travel, endDate: '2099-07-05' });
-    fixture.componentRef.setInput('canEdit', true);
-    fixture.detectChanges();
+    component['userRole'].set('TRAVEL_MANAGER');
+    component['userId'].set('manager-1');
+    component['loadSubscribers'](travel.id);
     expect(subscriptionService.listForTravel).toHaveBeenCalledWith(travel.id);
 
     const subscriber = {
@@ -190,6 +191,8 @@ describe('TravelDetails', () => {
   });
 
   it('opens the manager-scoped traveler profile with participation and feedback', () => {
+    component['userRole'].set('TRAVEL_MANAGER');
+    component['userId'].set('manager-1');
     const subscriber = {
       id: 'sub-1', travelId: 'travel-1', travelTitle: 'Atlas Escape', travelerId: 'traveler-1',
       travelerName: 'Taylor', status: 'CONFIRMED' as const, amount: 800, currency: 'MAD', expiresAt: null,
@@ -201,6 +204,41 @@ describe('TravelDetails', () => {
     expect(component['travelerProfile']()?.profile?.username).toBe('Taylor');
     component['closeTravelerProfile']();
     expect(component['travelerProfile']()).toBeNull();
+  });
+
+  it('does not request or show subscriber data for a travel owned by another manager', () => {
+    const subscriber = {
+      id: 'sub-1', travelId: travel.id, travelTitle: travel.title, travelerId: 'traveler-1',
+      status: 'CONFIRMED' as const, amount: 800, currency: 'MAD', expiresAt: null,
+      createdAt: '2026-01-01T00:00:00Z', confirmedAt: '2026-01-02T00:00:00Z', cancelledAt: null,
+    };
+
+    expect(subscriptionService.listForTravel).not.toHaveBeenCalled();
+    expect(feedbackService.getTravelFeedback).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).not.toContain('Subscribers');
+    component['openTravelerProfile'](subscriber);
+
+    expect(subscriptionService.getManagerTravelerProfile).not.toHaveBeenCalled();
+    expect(feedbackService.getManagerTravelerFeedback).not.toHaveBeenCalled();
+    expect(component['travelerProfile']()).toBeNull();
+  });
+
+  it('does not show the subscriber profile action to an admin on another manager’s travel', () => {
+    const subscriber = {
+      id: 'sub-1', travelId: travel.id, travelTitle: travel.title, travelerId: 'traveler-1',
+      status: 'CONFIRMED' as const, amount: 800, currency: 'MAD', expiresAt: null,
+      createdAt: '2026-01-01T00:00:00Z', confirmedAt: '2026-01-02T00:00:00Z', cancelledAt: null,
+    };
+    component['userRole'].set('ADMIN');
+    component['userId'].set('admin-1');
+    component['subscribers'].set([subscriber]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Subscribers');
+    expect(fixture.nativeElement.querySelector('.subscriber-profile')).toBeNull();
+    component['openTravelerProfile'](subscriber);
+    expect(subscriptionService.getManagerTravelerProfile).not.toHaveBeenCalled();
+    expect(feedbackService.getManagerTravelerFeedback).not.toHaveBeenCalled();
   });
 
   it('should create', () => {
