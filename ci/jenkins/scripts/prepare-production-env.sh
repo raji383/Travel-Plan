@@ -44,24 +44,38 @@ def derived_secret(label: str) -> str:
     ).hexdigest()
 
 
-additions = []
-if not values.get("KAFKA_SASL_USERNAME", "").strip():
-    additions.append(("KAFKA_SASL_USERNAME", "travel-plan-kafka"))
-if not values.get("KAFKA_SASL_PASSWORD", "").strip():
-    additions.append(("KAFKA_SASL_PASSWORD", derived_secret("travel-plan:kafka-sasl-password")))
-if not values.get("INTERNAL_GATEWAY_SECRET", "").strip():
-    additions.append(("INTERNAL_GATEWAY_SECRET", derived_secret("travel-plan:internal-gateway-secret")))
-if not values.get("REDIS_PASSWORD", "").strip():
-    additions.append(("REDIS_PASSWORD", derived_secret("travel-plan:redis-password")))
+# Always derive security-sensitive values from JWT_SECRET so the deployed
+# .env is consistent regardless of what the source credential file contains.
+# This prevents stale or wrong values (e.g. travl-kafka / password-kafka)
+# from breaking Kafka SASL authentication.
+derived = {
+    "KAFKA_SASL_USERNAME": "travel-plan-kafka",
+    "KAFKA_SASL_PASSWORD": derived_secret("travel-plan:kafka-sasl-password"),
+    "INTERNAL_GATEWAY_SECRET": derived_secret("travel-plan:internal-gateway-secret"),
+    "REDIS_PASSWORD": derived_secret("travel-plan:redis-password"),
+}
+
+# Remove any existing lines for keys we are deriving, so there are no
+# duplicates or stale wrong values in the output.
+kept = []
+seen_keys = set()
+for line in lines:
+    stripped = line.strip()
+    if stripped and not stripped.startswith("#") and "=" in stripped:
+        key = stripped.split("=", 1)[0].strip()
+        if key in derived:
+            seen_keys.add(key)
+            continue
+    kept.append(line)
 
 fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w", encoding="utf-8") as target_file:
-    for line in lines:
+    for line in kept:
         target_file.write(line + "\n")
-    if additions:
-        target_file.write("\n")
-        for key, value in additions:
-            target_file.write(f"{key}={value}\n")
+    target_file.write("\n")
+    for key, value in derived.items():
+        target_file.write(f"{key}={value}\n")
+
 PY
 
 chmod 600 "${TARGET_ENV}"
