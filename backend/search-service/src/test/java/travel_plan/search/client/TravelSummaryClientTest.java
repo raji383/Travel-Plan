@@ -40,7 +40,7 @@ class TravelSummaryClientTest {
         assertThat(client.getTravelSummariesByIds(null)).isEmpty();
         assertThat(client.getTravelSummariesByIds(List.of())).isEmpty();
         verifyNoInteractions(restClient);
-        verify(builder).baseUrl("http://travel");
+        verify(builder).baseUrl("http://travel:8080");
         verify(builder).build();
     }
 
