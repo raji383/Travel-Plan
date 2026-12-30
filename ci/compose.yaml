@@ -17,6 +17,7 @@ services:
       - "${DOCKER_GID:?Set DOCKER_GID to the host Docker group ID in ../.env}"
     volumes:
       - jenkins_home:/var/jenkins_home
+      - jenkins_releases:/var/jenkins_home/travel-plan-releases
       - /var/run/docker.sock:/var/run/docker.sock
       - jenkins_workspaces:/home/jenkins/workspaces
     depends_on:
@@ -47,6 +48,8 @@ services:
 volumes:
   jenkins_home:
     name: travel-plan_jenkins_home
+  jenkins_releases:
+    name: travel-plan_jenkins_releases
   jenkins_workspaces:
     name: travel-plan_jenkins_workspaces
   sonar_data:

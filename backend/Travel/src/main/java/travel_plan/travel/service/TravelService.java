@@ -93,8 +93,21 @@ public class TravelService {
         String currentUserId = getCurrentUserId();
         String currentRole = getCurrentRole();
 
+        // Managers' "All" view shows every travel they own (drafts included).
+        // Public browsing passes status=PUBLISHED explicitly and searches all published travels.
+        if ("TRAVEL_MANAGER".equals(currentRole) && status == null) {
+            List<UUID> ownedIds = travelRepository.findByCreatedBy(currentUserId).stream()
+                    .map(Travel::getId)
+                    .toList();
+            if (ownedIds.isEmpty()) {
+                return new PageResponse<>(List.of(), page, size, 0, 0);
+            }
+            return searchServiceClient.searchTravelsByIds(ownedIds, q, null, startDate, endDate,
+                    transportType, minPrice, maxPrice, sort, page, size);
+        }
+
         // Managers can browse published travels like travelers and filter their own private travels.
-        if ("TRAVEL_MANAGER".equals(currentRole) && status != null && status != TravelStatus.PUBLISHED) {
+        if ("TRAVEL_MANAGER".equals(currentRole) && status != TravelStatus.PUBLISHED) {
             List<UUID> ownedIds = travelRepository.findByCreatedBy(currentUserId).stream()
                     .map(Travel::getId)
                     .toList();
@@ -105,8 +118,8 @@ public class TravelService {
                     transportType, minPrice, maxPrice, sort, page, size);
         }
 
-        // Travelers and managers without a private-status filter see only published travels.
-        if ("TRAVELER".equals(currentRole) || ("TRAVEL_MANAGER".equals(currentRole) && status == null)) {
+        // Travelers and managers browsing published travels see only published travels.
+        if ("TRAVELER".equals(currentRole)) {
             status = TravelStatus.PUBLISHED;
         }
 

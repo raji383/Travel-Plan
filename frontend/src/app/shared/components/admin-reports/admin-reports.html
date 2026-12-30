@@ -1,0 +1,102 @@
+<section class="admin-reports" aria-labelledby="admin-reports-heading">
+  <header class="page-head">
+    <div>
+      <h2 id="admin-reports-heading">Reports</h2>
+      <p>Review reports filed against travels and managers.</p>
+    </div>
+  </header>
+
+  @if (actionMessage()) {
+    <p class="notice ok" role="status">{{ actionMessage() }}</p>
+  }
+  @if (actionError()) {
+    <p class="notice bad" role="alert">{{ actionError() }}</p>
+  }
+
+  <div class="filters" role="group" aria-label="Filter reports by status">
+    <button type="button" [class.active]="filter() === null" (click)="loadReports(null)">All</button>
+    @for (status of statuses; track status) {
+      <button type="button" [class.active]="filter() === status" (click)="loadReports(status)">
+        {{ status }}
+      </button>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="state" role="status">Loading reports…</p>
+  } @else if (error()) {
+    <div class="state error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-secondary" (click)="loadReports()">Try again</button>
+    </div>
+  } @else if (!reports().length) {
+    <div class="state empty">
+      <span class="material-symbols-outlined" aria-hidden="true">flag</span>
+      <h3>No reports</h3>
+      <p>Reports filed by travelers will appear here.</p>
+    </div>
+  } @else {
+    <div class="summary" aria-label="Reports overview">
+      <article class="metric">
+        <strong>{{ reports().length }}</strong>
+        <span>Total reports</span>
+      </article>
+      <article class="metric">
+        <strong>{{ pendingCount() }}</strong>
+        <span>Pending review</span>
+      </article>
+    </div>
+
+    <ul class="report-list">
+      @for (report of reports(); track report.id) {
+        <li class="report-card">
+          <div class="report-top">
+            <div>
+              <strong>{{ report.targetType }} · {{ shortId(report.targetId) }}</strong>
+              <small>Reported by traveler {{ shortId(report.reporterId) }}</small>
+            </div>
+            <div class="report-meta">
+              <span class="status" [class]="'status ' + report.status.toLowerCase()">{{ report.status }}</span>
+              <time>{{ report.createdAt | date: 'medium' }}</time>
+            </div>
+          </div>
+
+          <p class="description">{{ report.description }}</p>
+
+          @if (report.adminNote) {
+            <p class="admin-note"><strong>Admin note:</strong> {{ report.adminNote }}</p>
+          }
+
+          @if (editingId() === report.id) {
+            <form class="edit-form" [formGroup]="editForm" (ngSubmit)="save(report)">
+              <label>
+                <span>Status</span>
+                <select formControlName="status">
+                  @for (status of statuses; track status) {
+                    <option [value]="status">{{ status }}</option>
+                  }
+                </select>
+              </label>
+              <label class="wide">
+                <span>Admin note</span>
+                <textarea rows="3" formControlName="adminNote" maxlength="5000"></textarea>
+              </label>
+              <div class="form-actions wide">
+                <button type="button" class="btn-secondary" [disabled]="savingId() === report.id" (click)="cancelEdit()">
+                  Cancel
+                </button>
+                <button type="submit" class="btn-primary" [disabled]="savingId() === report.id">
+                  {{ savingId() === report.id ? 'Saving…' : 'Save' }}
+                </button>
+              </div>
+            </form>
+          } @else {
+            <div class="actions">
+              <button type="button" class="btn-secondary" (click)="startEdit(report)">Review</button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

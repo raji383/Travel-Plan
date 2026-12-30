@@ -50,6 +50,7 @@ RUN node --version \
     && docker compose version \
     && ansible --version
 
-RUN install -d -o jenkins -g jenkins /home/jenkins/workspaces
+RUN install -d -o jenkins -g jenkins /home/jenkins/workspaces \
+    /var/jenkins_home/travel-plan-releases
 
 USER jenkins

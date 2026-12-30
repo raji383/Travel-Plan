@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ReportService } from '../../core/services/report.service';
 import { TravelService } from '../../core/services/travel-service';
 import { Feedback } from '../../shared/models/feedback';
 import { TravelDetailResponse } from '../../shared/models/travel';
@@ -12,6 +13,7 @@ describe('ManagerDashboard', () => {
   let component: ManagerDashboard;
   const feedbackService = { getManagerFeedback: vi.fn() };
   const travelService = { getTravelById: vi.fn() };
+  const reportService = { getManagerReportCount: vi.fn() };
 
   const feedback: Feedback[] = [
     {
@@ -48,6 +50,7 @@ describe('ManagerDashboard', () => {
 
   beforeEach(async () => {
     feedbackService.getManagerFeedback.mockReset().mockReturnValue(of(feedback));
+    reportService.getManagerReportCount.mockReset().mockReturnValue(of({ reportCount: 2 }));
     travelService.getTravelById.mockReset().mockImplementation((id: string) =>
       of({
         id,
@@ -61,6 +64,7 @@ describe('ManagerDashboard', () => {
         provideRouter([]),
         { provide: FeedbackService, useValue: feedbackService },
         { provide: TravelService, useValue: travelService },
+        { provide: ReportService, useValue: reportService },
       ],
     }).compileComponents();
 

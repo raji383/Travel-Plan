@@ -24,6 +24,10 @@
   } @else {
     <section class="metrics" aria-label="Feedback overview">
       <article class="metric">
+        <strong>{{ reportCount() }}</strong>
+        <span>Reports on your travels</span>
+      </article>
+      <article class="metric">
         <strong>{{ feedback().length }}</strong>
         <span>Total reviews</span>
       </article>

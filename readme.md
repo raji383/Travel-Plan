@@ -58,6 +58,7 @@ flowchart LR
 | Users | 8081 container port | Authentication and user administration |
 | Travel | 8082 container port | Travels and related destinations, media, etc. |
 | Payment | 8083 container port | Payment Gateway configuration |
+| Reports | 8087 container port | Traveler reports and moderation |
 | PostgreSQL | 5432 bound to localhost in development | Application data |
 | Neo4j | 7474/7687 bound to localhost in development | Travel itinerary graph and popular-destination queries; not published in production |
 

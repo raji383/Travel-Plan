@@ -8,3 +8,4 @@ app_services:
   - travel
   - users
   - eureka
+  - reports

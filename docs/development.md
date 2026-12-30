@@ -10,8 +10,9 @@ chmod 600 .env
 ```
 
 Required secrets vary by profile. At minimum, production and development
-Compose require PostgreSQL passwords, Neo4j credentials, JWT secret,
-Cloudinary values, Grafana credentials, and API Gateway TLS settings.
+Compose require PostgreSQL passwords (including `REPORTS_DB_PASSWORD`),
+Neo4j credentials, JWT secret, Cloudinary values, Grafana credentials, and API
+Gateway TLS settings.
 
 Never commit real credentials. Keep `.env` private.
 
@@ -104,6 +105,7 @@ cd backend/eureka && ./mvnw spring-boot:run
 cd backend/users && ./mvnw spring-boot:run
 cd backend/Travel && ./mvnw spring-boot:run
 cd backend/Payment && ./mvnw spring-boot:run
+cd backend/Reports && ./mvnw spring-boot:run
 cd backend/api-gateway && ./mvnw spring-boot:run
 ```
 
@@ -150,6 +152,13 @@ docker compose -f compose.dev.yaml logs
 ### Database initialization does not run
 
 The initialization script runs only when a PostgreSQL volume is first created.
+For an existing volume, run the idempotent script manually inside the running
+`postgres` container so existing data is preserved, for example:
+
+```sh
+docker compose -f compose.dev.yaml exec -T postgres sh /docker-entrypoint-initdb.d/init-databases.sh
+```
+
 For a disposable test database, recreate the volume only after confirming no
 production data will be lost.
 
