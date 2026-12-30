@@ -32,7 +32,7 @@ class SearchServiceClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
         server.expect(query("/api/search/travels",
                         "q=coast", "status=PUBLISHED", "startDate=2026-01-01", "endDate=2026-01-10",
                         "transportType=FLIGHT", "minPrice=100", "maxPrice=500",
@@ -54,7 +54,7 @@ class SearchServiceClientTest {
     void searchTravelsOmitsBlankAndNullOptionalFilters() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
         String emptyPage = """
                 {"content":[],"page":0,"size":10,"totalElements":0,"totalPages":0}
                 """;
@@ -74,7 +74,7 @@ class SearchServiceClientTest {
     void searchTravelsByIdsReturnsEmptyPageForNullOrEmptyIds() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
 
         assertThat(client.searchTravelsByIds(null, null, null, null, null, null, null, null, "date", 2, 5)
                 .totalElements()).isZero();
@@ -89,7 +89,7 @@ class SearchServiceClientTest {
         UUID secondId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
         server.expect(query("/api/search/travels",
                         "travelIds=" + firstId + "," + secondId,
                         "q=coast", "status=DRAFT", "startDate=2026-01-01", "endDate=2026-01-10",
@@ -111,7 +111,7 @@ class SearchServiceClientTest {
         UUID travelId = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
         String emptyPage = "{\"content\":[],\"page\":0,\"size\":10,\"totalElements\":0,\"totalPages\":0}";
         server.expect(request -> {
                     assertThat(request.getURI().getPath()).isEqualTo("/api/search/travels");
@@ -135,7 +135,7 @@ class SearchServiceClientTest {
     void getSuggestionsReturnsEmptyForShortOrBlankQueries() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
 
         assertThat(client.getSuggestions(null)).isEmpty();
         assertThat(client.getSuggestions("  ")).isEmpty();
@@ -148,7 +148,7 @@ class SearchServiceClientTest {
         UUID id = UUID.randomUUID();
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-        SearchServiceClient client = new SearchServiceClient(builder);
+        SearchServiceClient client = new SearchServiceClient(builder, "");
         server.expect(query("/api/search/suggestions", "q=rab"))
                 .andRespond(withSuccess(
                         "[{\"id\":\"" + id + "\",\"title\":\"Rabat\",\"type\":\"DESTINATION\"}]",
