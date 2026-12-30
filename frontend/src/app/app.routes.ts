@@ -13,6 +13,7 @@ import { TravelDetails } from './shared/components/travel-details/travel-details
 import { Register } from './features/register/register';
 import { RoleRequests } from './features/dashboard/role-requests';
 import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
+import { AdminReports } from './shared/components/admin-reports/admin-reports';
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
 import { ManagerStatistics } from './features/manager-statistics/manager-statistics';
 import { AdminStatistics } from './features/admin-statistics/admin-statistics';
@@ -136,6 +137,11 @@ export const routes: Routes = [
           {
             path: 'feedback',
             component: AdminFeedback,
+            canActivate: [roleGuard(['ADMIN'])],
+          },
+          {
+            path: 'reports',
+            component: AdminReports,
             canActivate: [roleGuard(['ADMIN'])],
           },
           {

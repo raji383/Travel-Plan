@@ -13,6 +13,7 @@ services:
       USERS_DB_PASSWORD: ${USERS_DB_PASSWORD:?Set USERS_DB_PASSWORD in .env}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
       FEEDBACK_DB_PASSWORD: ${FEEDBACK_DB_PASSWORD:?Set FEEDBACK_DB_PASSWORD in .env}
+      REPORTS_DB_PASSWORD: ${REPORTS_DB_PASSWORD:?Set REPORTS_DB_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -382,6 +383,38 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8086/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    networks:
+      - travel-network
+
+  reports:
+    image: travel-plan-reports:prod
+    build:
+      context: ./backend/Reports
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    expose:
+      - "8087"
+    environment:
+      SERVER_PORT: 8087
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reports_db
+      SPRING_DATASOURCE_USERNAME: reports_user
+      SPRING_DATASOURCE_PASSWORD: ${REPORTS_DB_PASSWORD:?Set REPORTS_DB_PASSWORD in .env}
+      INTERNAL_GATEWAY_SECRET: ${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env}
+      EUREKA_SERVER_URL: http://eureka:8761/eureka/
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:$${SERVER_PORT:-8087}/actuator/health/readiness >/dev/null || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 10

@@ -124,14 +124,35 @@ class JwtAuthFilterTest {
     }
 
     @Test
-    void clearsContextAndContinuesChainWhenTokenInvalid() throws Exception {
+    void preservesExistingAuthenticationWhenTokenInvalid() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 "previous", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         when(request.getHeader("Authorization")).thenReturn("Bearer invalid.jwt.token");
 
         new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
 
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("previous");
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void preservesAuthenticationSetByInternalIndexFilter() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "travel-service", null, List.of(new SimpleGrantedAuthority("ROLE_INTERNAL_INDEX"))));
+        String token = Jwts.builder()
+                .subject("user-1")
+                .claim("roles", List.of("TRAVELER"))
+                .signWith(KEY)
+                .compact();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+
+        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName())
+                .isEqualTo("travel-service");
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities())
+                .extracting("authority")
+                .containsExactly("ROLE_INTERNAL_INDEX");
         verify(filterChain).doFilter(request, response);
     }
 }

@@ -8,6 +8,7 @@ import { AccommodationService } from '../../../core/services/accommodation-servi
 import { ActivityService } from '../../../core/services/activity-service';
 import { MediaService } from '../../../core/services/media-service';
 import { FeedbackService } from '../../../core/services/feedback.service';
+import { ReportService } from '../../../core/services/report.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { CheckoutPaymentService } from '../../../core/services/checkout-payment.service';
@@ -31,6 +32,7 @@ describe('TravelDetails', () => {
   const accommodationService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const activityService = { create: vi.fn(), update: vi.fn(), delete: vi.fn() };
   const mediaService = { create: vi.fn(), delete: vi.fn() };
+  const reportService = { createReport: vi.fn() };
   const feedbackService = { getMyFeedback: vi.fn(), getTravelFeedback: vi.fn(), getManagerTravelerFeedback: vi.fn(), createFeedback: vi.fn() };
   const authService = { getMe: vi.fn() };
   const subscriptionService = { subscribeToTravel: vi.fn(), listMine: vi.fn(), listForTravel: vi.fn(), getManagerTravelerProfile: vi.fn(), cancel: vi.fn() };
@@ -110,6 +112,7 @@ describe('TravelDetails', () => {
     feedbackService.getTravelFeedback.mockReset().mockReturnValue(of([]));
     feedbackService.getManagerTravelerFeedback.mockReset().mockReturnValue(of([]));
     feedbackService.createFeedback.mockReset().mockReturnValue(of({}));
+    reportService.createReport.mockReset().mockReturnValue(of({}));
     authService.getMe.mockReset().mockReturnValue(of({
       id: 'traveler-1',
       username: 'Taylor',
@@ -156,6 +159,7 @@ describe('TravelDetails', () => {
         { provide: ActivityService, useValue: activityService },
         { provide: MediaService, useValue: mediaService },
         { provide: FeedbackService, useValue: feedbackService },
+        { provide: ReportService, useValue: reportService },
         { provide: AuthService, useValue: authService },
         { provide: SubscriptionService, useValue: subscriptionService },
         { provide: CheckoutPaymentService, useValue: checkoutPaymentService },

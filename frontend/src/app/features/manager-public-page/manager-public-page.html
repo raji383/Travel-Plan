@@ -29,6 +29,12 @@
       </section>
     }
 
+    @if (canReportManager()) {
+      <section class="report-section" aria-label="Report this manager">
+        <app-report-form targetType="MANAGER" [targetId]="id()" subject="this manager" />
+      </section>
+    }
+
     @if (ratings(); as reviewData) {
       <section class="ratings panel">
         <div class="section-heading"><div><p class="eyebrow">TRAVELER FEEDBACK</p><h2>Ratings and reviews</h2></div>

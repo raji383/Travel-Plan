@@ -17,6 +17,7 @@ flowchart TB
         Travel["Travel"]
         Payment["Payment"]
         Feedback["Feedback"]
+        Reports["Reports"]
         Recommendation["Recommendation"]
 
         Frontend -->|/api/**| Gateway
@@ -25,6 +26,7 @@ flowchart TB
         Gateway --> Travel
         Gateway --> Payment
         Gateway --> Feedback
+        Gateway --> Reports
         Gateway --> Recommendation
     end
 
@@ -37,6 +39,7 @@ flowchart TB
         TravelDB[("travel_db")]
         PaymentDB[("payment_db")]
         FeedbackDB[("feedback_db")]
+        ReportsDB[("reports_db")]
         Neo4j[("Neo4j")]
         Elasticsearch[("Elasticsearch")]
 
@@ -44,6 +47,7 @@ flowchart TB
         Travel --> TravelDB
         Payment --> PaymentDB
         Feedback --> FeedbackDB
+        Reports --> ReportsDB
         Recommendation -.-> Neo4j
         Travel -.->|writes events| Kafka
         Feedback -.->|writes events| Kafka
@@ -107,6 +111,12 @@ The Feedback service manages traveler feedback records. It owns `feedback_db`.
 Feedback is published through its transactional outbox to the `feedback-events`
 Kafka topic.
 
+### Reports
+
+The Reports service manages reports filed against travels and managers. It
+owns `reports_db` and authenticates trusted API Gateway headers using the
+internal gateway secret.
+
 ### Recommendation
 
 The Recommendation Service is the exclusive owner of Neo4j write operations.
@@ -129,13 +139,17 @@ implemented unless added and documented separately.
 
 ### PostgreSQL
 
-PostgreSQL initializes three application databases and owners using
+PostgreSQL initializes five application databases and owners using
 `scripts/init-databases.sh`:
 
 - `users_db` / `users_user`
 - `travel_db` / `travel_user`
 - `payment_db` / `payment_user`
 - `feedback_db` / `feedback_user`
+- `reports_db` / `reports_user`
+
+The initialization script is idempotent and does not alter existing databases,
+users, or passwords when rerun.
 
 ### Neo4j
 

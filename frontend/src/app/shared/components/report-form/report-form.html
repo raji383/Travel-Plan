@@ -1,0 +1,37 @@
+<div class="report-box">
+  @if (message()) {
+    <p class="report-message ok" role="status">{{ message() }}</p>
+  }
+
+  @if (!open()) {
+    <button type="button" class="report-trigger" (click)="toggle()">
+      <span class="material-symbols-outlined" aria-hidden="true">flag</span>
+      Report {{ subject() }}
+    </button>
+  } @else {
+    <form class="report-form" (submit)="$event.preventDefault(); submit()">
+      <label>
+        <span>Why are you reporting {{ subject() }}?</span>
+        <textarea
+          rows="4"
+          [attr.maxlength]="descriptionMaxLength"
+          placeholder="Tell the admin what happened…"
+          [value]="description.value"
+          (input)="description.setValue($any($event.target).value)"
+        ></textarea>
+        <small>{{ description.value.length }}/{{ descriptionMaxLength }}</small>
+      </label>
+
+      @if (error()) {
+        <p class="report-message bad" role="alert">{{ error() }}</p>
+      }
+
+      <div class="report-actions">
+        <button type="button" class="report-cancel" [disabled]="submitting()" (click)="cancel()">Cancel</button>
+        <button type="submit" class="report-submit" [disabled]="submitting() || description.invalid">
+          {{ submitting() ? 'Submitting…' : 'Submit report' }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

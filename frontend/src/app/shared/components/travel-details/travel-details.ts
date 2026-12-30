@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TransportationResponse, TransportType } from '../../models/transportation';
-import { CreateTravelRequest, TravelDetailResponse, TravelStatus, UpdateTravelRequest } from '../../models/travel';
+import {  TravelDetailResponse, TravelStatus, UpdateTravelRequest } from '../../models/travel';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { IconComponent, IconName } from './icons';
 import { CreateDestinationRequest, DestinationResponse } from '../../models/destination';
@@ -27,6 +27,7 @@ import { CheckoutRedirectService } from '../../../core/services/checkout-redirec
 import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
 import { RouterLink } from '@angular/router';
 import { TravelSubscription } from '../../models/subscription';
+import { ReportForm } from '../report-form/report-form';
 import { ManagerTravelerProfile } from '../../models/subscription';
 import { FeedbackService } from '../../../core/services/feedback.service';
 import { Feedback } from '../../models/feedback';
@@ -80,7 +81,7 @@ const STATUS_META: Record<TravelStatus, { label: string; icon: IconName }> = {
   [TravelStatus.CANCELLED]: { label: 'Cancelled', icon: 'status-cancelled' },
 };
 @Component({
-  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, TravelFeedback, RouterLink],
+  imports: [DatePipe, CurrencyPipe, IconComponent, ReactiveFormsModule, ConfirmDialog, TravelFeedback, RouterLink, ReportForm],
   selector: 'app-travel-details',
   styleUrl: './travel-details.css',
   templateUrl: './travel-details.html',

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { TravelService } from '../../core/services/travel-service';
+import { ReportService } from '../../core/services/report.service';
 import { Feedback } from '../../shared/models/feedback';
 
 interface TravelReviewGroup {
@@ -23,6 +24,9 @@ interface TravelReviewGroup {
 export class ManagerDashboard {
   private readonly feedbackService = inject(FeedbackService);
   private readonly travelService = inject(TravelService);
+  private readonly reportService = inject(ReportService);
+
+  protected readonly reportCount = signal(0);
 
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly travelTitles = signal<Record<string, string>>({});
@@ -58,6 +62,14 @@ export class ManagerDashboard {
 
   constructor() {
     this.loadFeedback();
+    this.loadReportCount();
+  }
+
+  protected loadReportCount(): void {
+    this.reportService.getManagerReportCount().subscribe({
+      next: (response) => this.reportCount.set(response.reportCount),
+      error: () => this.reportCount.set(0),
+    });
   }
 
   protected loadFeedback(): void {

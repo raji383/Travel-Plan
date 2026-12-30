@@ -2,19 +2,24 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } fro
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ManagerService } from '../../core/services/manager.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ManagerRatingsResponse, ManagerStats, PublicManagerProfile } from '../../shared/models/manager';
+import { ReportForm } from '../../shared/components/report-form/report-form';
 
 type PageState = 'loading' | 'ready' | 'notfound' | 'failed';
 
 @Component({
   selector: 'app-manager-public-page',
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, ReportForm],
   templateUrl: './manager-public-page.html',
   styleUrl: './manager-public-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManagerPublicPage implements OnInit {
   private readonly managerService = inject(ManagerService);
+  private readonly authService = inject(AuthService);
+  protected readonly currentUserId = signal<string | null>(null);
+  protected readonly currentUserRole = signal('');
   readonly id = input.required<string>();
   protected readonly state = signal<PageState>('loading');
   protected readonly profile = signal<PublicManagerProfile | null>(null);
@@ -23,7 +28,20 @@ export class ManagerPublicPage implements OnInit {
   protected readonly loadingMore = signal(false);
 
   ngOnInit(): void {
+    this.authService.getMe().subscribe({
+      next: (user) => {
+        this.currentUserId.set(user.id);
+        this.currentUserRole.set(user.role);
+      },
+      error: () => {
+        this.currentUserId.set(null);
+      },
+    });
     this.load();
+  }
+
+  protected canReportManager(): boolean {
+    return this.currentUserRole() !== 'ADMIN' && this.currentUserId() !== this.id();
   }
 
   protected load(): void {
