@@ -27,6 +27,12 @@ export class FeedbackService {
     return this.http.get<Feedback[]>(`${this.apiUrl}/manager`);
   }
 
+  getManagerTravelerFeedback(travelerId: string): Observable<Feedback[]> {
+    return this.http.get<Feedback[]>(
+      `${this.apiUrl}/manager/travelers/${encodeURIComponent(travelerId)}`,
+    );
+  }
+
   /** Get all feedback for administrators (GET /api/feedback/admin). */
   getAdminFeedback(): Observable<Feedback[]> {
     return this.http.get<Feedback[]>(`${this.apiUrl}/admin`);

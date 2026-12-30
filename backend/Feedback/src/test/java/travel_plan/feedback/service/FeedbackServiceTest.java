@@ -310,6 +310,28 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void getManagerTravelerFeedbackIsRestrictedToOwnedTravelIdsAndTheSelectedTraveler() {
+        var managerAuth = authFor("manager-1", "ROLE_TRAVEL_MANAGER");
+        var selectedTravelerFeedback = feedback(TRAVEL_ID, "selected traveler");
+        selectedTravelerFeedback.setTravelerId("traveler-9");
+        when(travelServiceClient.getManagerTravelIds("manager-1")).thenReturn(List.of(TRAVEL_ID));
+        when(feedbackRepository.findAllByTravelIdInAndTravelerIdOrderByCreatedAtDesc(List.of(TRAVEL_ID), "traveler-9"))
+                .thenReturn(List.of(selectedTravelerFeedback));
+
+        var result = service.getManagerTravelerFeedback("traveler-9", managerAuth);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).travelerId()).isEqualTo("traveler-9");
+        verify(feedbackRepository).findAllByTravelIdInAndTravelerIdOrderByCreatedAtDesc(List.of(TRAVEL_ID), "traveler-9");
+    }
+
+    @Test
+    void getManagerTravelerFeedbackRejectsNonManagers() {
+        assertForbidden(() -> service.getManagerTravelerFeedback("traveler-9", authFor("traveler-9", "ROLE_TRAVELER")));
+        verify(travelServiceClient, never()).getManagerTravelIds(any());
+    }
+
+    @Test
     void getAdminFeedbackReturnsAllFeedback() {
         var adminAuth = authFor("admin-1", "ROLE_ADMIN");
         var feedback = feedback(TRAVEL_ID, "admin-review");

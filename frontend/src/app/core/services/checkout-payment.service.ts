@@ -22,6 +22,10 @@ export class CheckoutPaymentService {
     return this.http.get<PaymentStats>(`${this.apiUrl}/me/stats`);
   }
 
+  listMine(): Observable<CheckoutPayment[]> {
+    return this.http.get<CheckoutPayment[]>(this.apiUrl);
+  }
+
   capture(paymentId: string): Observable<CheckoutPayment> {
     return this.http.post<CheckoutPayment>(
       `${this.apiUrl}/${encodeURIComponent(paymentId)}/confirm`,

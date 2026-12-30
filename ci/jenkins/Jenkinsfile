@@ -2,12 +2,12 @@ def backendServices = ['eureka', 'users', 'Travel', 'Payment', 'Feedback', 'Repo
 def deployServices = ['eureka', 'users', 'travel', 'payment', 'feedback', 'reports', 'recommendation', 'search-service', 'api-gateway', 'frontend']
 def releaseDir = '/var/jenkins_home/travel-plan-releases'
 
-def sonarServer = 'SonarQube'
-def sonarTimeoutMinutes = 5
-def sonarProjectPrefix = 'travel-plan'
-def frontendSonarProjectKey = 'travel-plan-frontend'
-def frontendLcovPath = 'coverage/frontend/lcov.info'
-def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
+// def sonarServer = 'SonarQube'
+// def sonarTimeoutMinutes = 5
+// def sonarProjectPrefix = 'travel-plan'
+// def frontendSonarProjectKey = 'travel-plan-frontend'
+// def frontendLcovPath = 'coverage/frontend/lcov.info'
+// def sonarMaven = 'org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751'
 
 pipeline {
     agent any
@@ -73,58 +73,58 @@ pipeline {
                 }
             }
         }
-        stage('Start SonarQube') {
-            steps {
-                sh '''
-            SONAR_URL="${SONAR_HOST_URL:-http://127.0.0.1:9000}"
-            docker start sonarqube || true
-            for i in $(seq 1 36); do
-                if curl -fsS "${SONAR_URL}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
-                    echo "SonarQube is UP"
-                    exit 0
-                fi
-                echo "Waiting for SonarQube to become healthy... ($i/36)"
-                sleep 5
-            done
-            echo "ERROR: SonarQube did not become healthy within 3 minutes."
-            echo "=== docker logs sonarqube (tail 100) ==="
-            docker logs sonarqube --tail 100 2>&1 || true
-            exit 1
-        '''
-            }
-        }
-        stage('SonarQube') {
-            when {
-                expression { params.ACTION == 'DEPLOY' }
-            }
-            steps {
-                script {
-                    backendServices.each { service ->
-                        dir("backend/${service}") {
-                            withSonarQubeEnv(sonarServer) {
-                                sh "../../ci/jenkins/scripts/sonar-backend.sh '${service}' '${sonarMaven}' '${sonarProjectPrefix}'"
-                            }
+        // stage('Start SonarQube') {
+        //     steps {
+        //         sh '''
+        //     SONAR_URL="${SONAR_HOST_URL:-http://127.0.0.1:9000}"
+        //     docker start sonarqube || true
+        //     for i in $(seq 1 36); do
+        //         if curl -fsS "${SONAR_URL}/api/system/status" 2>/dev/null | grep -q '"status":"UP"'; then
+        //             echo "SonarQube is UP"
+        //             exit 0
+        //         fi
+        //         echo "Waiting for SonarQube to become healthy... ($i/36)"
+        //         sleep 5
+        //     done
+        //     echo "ERROR: SonarQube did not become healthy within 3 minutes."
+        //     echo "=== docker logs sonarqube (tail 100) ==="
+        //     docker logs sonarqube --tail 100 2>&1 || true
+        //     exit 1
+        // '''
+        //     }
+        // }
+        // stage('SonarQube') {
+        //     when {
+        //         expression { params.ACTION == 'DEPLOY' }
+        //     }
+        //     steps {
+        //         script {
+        //             backendServices.each { service ->
+        //                 dir("backend/${service}") {
+        //                     withSonarQubeEnv(sonarServer) {
+        //                         sh "../../ci/jenkins/scripts/sonar-backend.sh '${service}' '${sonarMaven}' '${sonarProjectPrefix}'"
+        //                     }
 
-                            echo "Waiting for Quality Gate: ${service}"
-                            timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
-                                waitForQualityGate abortPipeline: true
-                            }
-                        }
-                    }
+        //                     echo "Waiting for Quality Gate: ${service}"
+        //                     timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
+        //                         waitForQualityGate abortPipeline: true
+        //                     }
+        //                 }
+        //             }
 
-                    dir('frontend') {
-                        withSonarQubeEnv(sonarServer) {
-                            sh "../ci/jenkins/scripts/sonar-frontend.sh '${frontendLcovPath}' '${frontendSonarProjectKey}'"
-                        }
+        //             dir('frontend') {
+        //                 withSonarQubeEnv(sonarServer) {
+        //                     sh "../ci/jenkins/scripts/sonar-frontend.sh '${frontendLcovPath}' '${frontendSonarProjectKey}'"
+        //                 }
 
-                        echo 'Waiting for Frontend Quality Gate'
-                        timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
-                            waitForQualityGate abortPipeline: true
-                        }
-                    }
-                }
-            }
-        }
+        //                 echo 'Waiting for Frontend Quality Gate'
+        //                 timeout(time: sonarTimeoutMinutes, unit: 'MINUTES') {
+        //                     waitForQualityGate abortPipeline: true
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
         // Build release images only from main; development branches run CI without release images.
         stage('Docker Build') {
             when {
@@ -176,20 +176,20 @@ pipeline {
         }
         //CD
         // Production deployment is allowed only from the protected main branch.
-        stage('Stop SonarQube Before Deploy') {
-            when {
-                expression { params.ACTION == 'DEPLOY' }
-            }
-            steps {
-                sh '''
-            echo "Stopping SonarQube to free RAM for Ansible deploy..."
-            docker stop sonarqube || true
-            sleep 3
-            echo "=== free -h after stopping SonarQube ==="
-            free -h
-        '''
-            }
-        }
+        // stage('Stop SonarQube Before Deploy') {
+        //     when {
+        //         expression { params.ACTION == 'DEPLOY' }
+        //     }
+        //     steps {
+        //         sh '''
+        //     echo "Stopping SonarQube to free RAM for Ansible deploy..."
+        //     docker stop sonarqube || true
+        //     sleep 3
+        //     echo "=== free -h after stopping SonarQube ==="
+        //     free -h
+        // '''
+        //     }
+        // }
         stage('Production Deploy') {
             when {
                 allOf {

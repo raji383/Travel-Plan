@@ -68,6 +68,13 @@ describe('FeedbackService', () => {
     request.flush([]);
   });
 
+  it('gets a traveler feedback only through the manager-scoped endpoint', () => {
+    service.getManagerTravelerFeedback('traveler 9').subscribe();
+    const request = http.expectOne(`${apiUrl}/manager/travelers/traveler%209`);
+    expect(request.request.method).toBe('GET');
+    request.flush([]);
+  });
+
   it('gets all feedback for admins', () => {
     service.getAdminFeedback().subscribe();
     const request = http.expectOne(`${apiUrl}/admin`);

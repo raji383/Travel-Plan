@@ -7,7 +7,7 @@ import { Layout } from './features/layout/layout';
 import { roleGuard } from './core/guards/role-guard';
 import { Dashboard } from './features/dashboard/dashboard';
 import { Users } from './shared/components/users/users';
-import { Travels } from './shared/components/travels/travels';
+import { DashboardTravels } from './features/dashboard/dashboard-travels';
 import { Payment } from './shared/components/payment/payment';
 import { TravelDetails } from './shared/components/travel-details/travel-details';
 import { Register } from './features/register/register';
@@ -15,11 +15,14 @@ import { RoleRequests } from './features/dashboard/role-requests';
 import { AdminFeedback } from './shared/components/admin-feedback/admin-feedback';
 import { AdminReports } from './shared/components/admin-reports/admin-reports';
 import { ManagerDashboard } from './features/manager-dashboard/manager-dashboard';
+import { ManagerStatistics } from './features/manager-statistics/manager-statistics';
+import { AdminStatistics } from './features/admin-statistics/admin-statistics';
 import { Profile } from './features/profile/profile';
 import { CheckoutResult } from './features/payment/checkout-result';
 import { MyStats } from './features/my-stats/my-stats';
 import { ManagerPublicPage } from './features/manager-public-page/manager-public-page';
 import { Recommendations } from './features/recommendations/recommendations';
+import { AdminTravelHistory } from './features/admin-travel-history/admin-travel-history';
 
 export const routes: Routes = [
   // Public routes
@@ -89,6 +92,21 @@ export const routes: Routes = [
         canActivate: [roleGuard(['ADMIN', 'TRAVEL_MANAGER'])],
         children: [
           {
+            path: 'admin-stats',
+            component: AdminStatistics,
+            canActivate: [roleGuard(['ADMIN'])],
+          },
+          {
+            path: 'travel-history',
+            component: AdminTravelHistory,
+            canActivate: [roleGuard(['ADMIN'])],
+          },
+          {
+            path: 'manager-stats',
+            component: ManagerStatistics,
+            canActivate: [roleGuard(['TRAVEL_MANAGER'])],
+          },
+          {
             path: 'manager-feedback',
             component: ManagerDashboard,
             canActivate: [roleGuard(['TRAVEL_MANAGER'])],
@@ -105,7 +123,7 @@ export const routes: Routes = [
           },
           {
             path: 'travels',
-            component: Travels,
+            component: DashboardTravels,
           },
           {
             path: 'travels/:travelId',

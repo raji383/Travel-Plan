@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -24,6 +25,7 @@ public class SearchIndexingClient {
                 .build();
     }
 
+    @Async
     public void indexTravel(UUID travelId, TravelIndexDocument document) {
         try {
             restClient.post()

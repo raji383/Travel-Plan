@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TransportationResponse, TransportType } from '../../models/transportation';
-import { CreateTravelRequest, TravelDetailResponse, TravelStatus, UpdateTravelRequest } from '../../models/travel';
+import {  TravelDetailResponse, TravelStatus, UpdateTravelRequest } from '../../models/travel';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { IconComponent, IconName } from './icons';
 import { CreateDestinationRequest, DestinationResponse } from '../../models/destination';
 import { AccommodationResponse, CreateAccommodationRequest } from '../../models/accommodation';
 import { ActivityResponse, CreateActivityRequest } from '../../models/activity';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { catchError, Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, forkJoin, Observable, of, switchMap, tap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TravelService } from '../../../core/services/travel-service';
@@ -28,6 +28,15 @@ import { CheckoutPaymentMethod, PaymentProvider } from '../../models/payment';
 import { RouterLink } from '@angular/router';
 import { TravelSubscription } from '../../models/subscription';
 import { ReportForm } from '../report-form/report-form';
+import { ManagerTravelerProfile } from '../../models/subscription';
+import { FeedbackService } from '../../../core/services/feedback.service';
+import { Feedback } from '../../models/feedback';
+
+interface TravelerProfilePanel {
+  subscription: TravelSubscription;
+  profile: ManagerTravelerProfile | null;
+  feedback: Feedback[];
+}
 
 type LoadError = 'none' | 'notfound' | 'failed';
 type EditorKind = 'travel' | 'discount' | 'status' | 'destination' | 'transportation' | 'accommodation' | 'activity' | 'media';
@@ -91,6 +100,7 @@ export class TravelDetails {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly feedbackService = inject(FeedbackService);
   private readonly checkoutPaymentService = inject(CheckoutPaymentService);
   private readonly checkoutRedirect = inject(CheckoutRedirectService);
 
@@ -110,6 +120,7 @@ export class TravelDetails {
   protected readonly loading = signal(true);
   protected readonly error = signal<LoadError>('none');
   protected readonly userRole = signal('');
+  protected readonly userId = signal('');
   protected readonly subscribeBusy = signal(false);
   protected readonly subscriptionError = signal('');
   protected readonly subscriptionMessage = signal('');
@@ -117,6 +128,13 @@ export class TravelDetails {
   protected readonly subscriptionStatusLoaded = signal(false);
   protected readonly paymentBusy = signal(false);
   protected readonly paymentError = signal('');
+  protected readonly subscribers = signal<TravelSubscription[]>([]);
+  protected readonly subscribersLoading = signal(false);
+  protected readonly subscribersError = signal('');
+  protected readonly cancellingSubscriptionId = signal<string | null>(null);
+  protected readonly travelerProfile = signal<TravelerProfilePanel | null>(null);
+  protected readonly travelerProfileLoading = signal(false);
+  protected readonly travelerProfileError = signal('');
   private readonly refreshTick = signal(0);
 
   protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
@@ -190,6 +208,19 @@ export class TravelDetails {
     && this.travel()?.status === TravelStatus.PUBLISHED
     && ['ADMIN', 'TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole()),
   );
+  protected readonly canManageSubscribers = computed(() => {
+    const travel = this.travel();
+    if (!this.canEdit() || !travel) return false;
+    return this.userRole() === 'ADMIN'
+      || (this.userRole() === 'TRAVEL_MANAGER' && this.userId() === travel.createdBy);
+  });
+  protected readonly canViewSubscriberProfile = computed(() => {
+    const travel = this.travel();
+    return this.canManageSubscribers()
+      && this.userRole() === 'TRAVEL_MANAGER'
+      && !!travel
+      && this.userId() === travel.createdBy;
+  });
 
   protected readonly destinations = computed<DestinationResponse[]>(() =>
     [...(this.travel()?.destinations ?? [])].sort((a, b) => a.position - b.position),
@@ -243,8 +274,10 @@ export class TravelDetails {
     this.authService.getMe().subscribe({
       next: (user) => {
         this.userRole.set(user.role);
+        this.userId.set(user.id);
+        const travel = this.travel();
+        if (travel && this.canManageSubscribers()) this.loadSubscribers(travel.id);
         if (['TRAVELER', 'TRAVEL_MANAGER'].includes(user.role)) {
-          const travel = this.travel();
           if (travel) this.loadExistingSubscription(travel.id);
         } else {
           this.subscriptionStatusLoaded.set(true);
@@ -272,10 +305,72 @@ export class TravelDetails {
       .subscribe((res) => {
         this.loading.set(false);
         this.travel.set(res);
+        this.subscribers.set([]);
+        this.subscribersError.set('');
+        if (res && this.canManageSubscribers()) this.loadSubscribers(res.id);
         if (res && ['TRAVELER', 'TRAVEL_MANAGER'].includes(this.userRole())) {
           this.loadExistingSubscription(res.id);
         }
       });
+  }
+
+  protected canCancelSubscriber(): boolean {
+    const travel = this.travel();
+    return !!travel && new Date(`${travel.endDate}T23:59:59`).getTime() >= Date.now();
+  }
+
+  protected loadSubscribers(travelId = this.travel()?.id): void {
+    if (!travelId || !this.canManageSubscribers()) return;
+    this.subscribersLoading.set(true);
+    this.subscribersError.set('');
+    this.subscriptionService.listForTravel(travelId).subscribe({
+      next: (items) => { this.subscribers.set(items); this.subscribersLoading.set(false); },
+      error: () => {
+        this.subscribers.set([]);
+        this.subscribersLoading.set(false);
+        this.subscribersError.set('We could not load subscribers for this travel.');
+      },
+    });
+  }
+
+  protected cancelSubscriber(subscription: TravelSubscription): void {
+    if (!this.canManageSubscribers() || !this.canCancelSubscriber() || this.cancellingSubscriptionId()) return;
+    this.cancellingSubscriptionId.set(subscription.id);
+    this.subscriptionService.cancel(subscription.id).subscribe({
+      next: (updated) => {
+        this.subscribers.update((items) => items.map((item) => item.id === updated.id ? updated : item));
+        this.cancellingSubscriptionId.set(null);
+      },
+      error: () => {
+        this.subscribersError.set('We could not cancel this subscription. Please try again.');
+        this.cancellingSubscriptionId.set(null);
+      },
+    });
+  }
+
+  protected openTravelerProfile(subscription: TravelSubscription): void {
+    if (!this.canViewSubscriberProfile()) return;
+    this.travelerProfile.set({ subscription, profile: null, feedback: [] });
+    this.travelerProfileLoading.set(true);
+    this.travelerProfileError.set('');
+    forkJoin({
+      profile: this.subscriptionService.getManagerTravelerProfile(subscription.travelId, subscription.travelerId),
+      feedback: this.feedbackService.getManagerTravelerFeedback(subscription.travelerId).pipe(catchError(() => of([] as Feedback[]))),
+    }).subscribe({
+      next: ({ profile, feedback }) => {
+        this.travelerProfile.set({ subscription, profile, feedback });
+        this.travelerProfileLoading.set(false);
+      },
+      error: () => {
+        this.travelerProfileError.set('We could not load this traveler profile.');
+        this.travelerProfileLoading.set(false);
+      },
+    });
+  }
+
+  protected closeTravelerProfile(): void {
+    this.travelerProfile.set(null);
+    this.travelerProfileError.set('');
   }
 
   private loadExistingSubscription(travelId: string): void {

@@ -95,6 +95,8 @@ class TravelServiceTest {
         when(travelRepository.countByCreatedByAndStatus("manager-1", TravelStatus.PUBLISHED)).thenReturn(3L);
         when(travelRepository.countCompletedByManager(eq("manager-1"), eq(TravelStatus.DRAFT),
                 eq(TravelStatus.CANCELLED), any(LocalDate.class))).thenReturn(2L);
+        when(travelRepository.countByCreatedBy("manager-1")).thenReturn(4L);
+        when(travelRepository.countByCreatedByAndStatus("manager-1", TravelStatus.CANCELLED)).thenReturn(1L);
         when(subscriptionService.countDistinctTravelersServed(eq("manager-1"), any(LocalDate.class))).thenReturn(7L);
 
         ManagerStatsResponse result = new TravelService(
@@ -102,7 +104,7 @@ class TravelServiceTest {
                 travelEventOutboxService, travelIndexDocumentMapper, searchServiceClient,
                 searchIndexingClient, subscriptionService, userServiceClient).getManagerStats("manager-1");
 
-        assertThat(result).isEqualTo(new ManagerStatsResponse(3, 2, 7));
+        assertThat(result).isEqualTo(new ManagerStatsResponse(3, 2, 7, 4, 1));
         verify(travelRepository).countByCreatedByAndStatus("manager-1", TravelStatus.PUBLISHED);
         verify(travelRepository).countCompletedByManager(eq("manager-1"), eq(TravelStatus.DRAFT),
                 eq(TravelStatus.CANCELLED), any(LocalDate.class));

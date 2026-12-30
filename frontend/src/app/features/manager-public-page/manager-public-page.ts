@@ -90,6 +90,11 @@ export class ManagerPublicPage implements OnInit {
 
   protected fullName(): string {
     const profile = this.profile();
-    return profile ? `${profile.firstName} ${profile.lastName}`.trim() : '';
+    return profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') : '';
+  }
+
+  protected initials(): string {
+    const profile = this.profile();
+    return profile ? `${profile.firstName.charAt(0)}${profile.lastName?.charAt(0) ?? ''}`.toUpperCase() : '';
   }
 }

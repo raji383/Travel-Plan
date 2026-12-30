@@ -7,6 +7,18 @@
   </div>
 
   <div class="section-tabs" role="tablist" aria-label="Dashboard sections">
+    <a routerLink="travels" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
+      {{ isManager() ? 'My travels' : 'Travels' }}
+    </a>
+    @if (isAdmin()) { <a routerLink="admin-stats" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">dashboard</span>
+      Overview
+    </a> }
+    @if (isAdmin()) { <a routerLink="travel-history" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">history</span>
+      Travel history
+    </a> }
     @if (isAdmin()) { <a routerLink="users" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">group</span>
       Users
@@ -15,13 +27,13 @@
       <span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span>
       Role requests
     </a> }
-    <a routerLink="travels" routerLinkActive="active" role="tab">
-      <span class="material-symbols-outlined" aria-hidden="true">luggage</span>
-      Travels
-    </a>
     @if (isAdmin()) { <a routerLink="feedback" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
       Feedback
+    </a> }
+    @if (isManager()) { <a routerLink="manager-stats" routerLinkActive="active" role="tab">
+      <span class="material-symbols-outlined" aria-hidden="true">query_stats</span>
+      Overview
     </a> }
     @if (isManager()) { <a routerLink="manager-feedback" routerLinkActive="active" role="tab">
       <span class="material-symbols-outlined" aria-hidden="true">reviews</span>
