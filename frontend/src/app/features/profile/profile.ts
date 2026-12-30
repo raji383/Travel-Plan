@@ -8,7 +8,9 @@ import { AdminService, RoleChangeRequest } from '../../core/services/admin.servi
 import { ManagerPayoutService } from '../../core/services/manager-payout.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ReportService } from '../../core/services/report.service';
 import { User } from '../../shared/models/auth';
+import { Report } from '../../shared/models/report';
 import { SubscriptionStatus, TravelSubscription } from '../../shared/models/subscription';
 import { Feedback } from '../../shared/models/feedback';
 import { CurrentSubmission } from './current-submission';
@@ -25,8 +27,12 @@ export class Profile implements OnInit {
   private readonly payoutService = inject(ManagerPayoutService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly feedbackService = inject(FeedbackService);
+  private readonly reportService = inject(ReportService);
 
   readonly user = signal<User | null>(null);
+  readonly reports = signal<Report[]>([]);
+  readonly reportsLoading = signal(true);
+  readonly reportsError = signal('');
   readonly subscriptions = signal<TravelSubscription[]>([]);
   readonly feedback = signal<Feedback[]>([]);
   readonly userLoading = signal(true);
@@ -103,6 +109,22 @@ export class Profile implements OnInit {
 
     this.loadSubscriptions();
     this.loadFeedback();
+    this.loadReports();
+  }
+
+  loadReports(): void {
+    this.reportsLoading.set(true);
+    this.reportsError.set('');
+    this.reportService.getMyReports().subscribe({
+      next: (reports) => {
+        this.reports.set([...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        this.reportsLoading.set(false);
+      },
+      error: () => {
+        this.reportsError.set('We could not load your reports. Please try again.');
+        this.reportsLoading.set(false);
+      },
+    });
   }
 
   loadRoleRequest(): void {

@@ -507,11 +507,30 @@ class TravelServiceTest {
                 eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
                 .thenReturn(page);
 
-        assertThat(travelService.getTravels("q", null, null, null, null, 0, 10))
+        assertThat(travelService.getTravels("q", TravelStatus.PUBLISHED, null, null, null, 0, 10))
                 .isSameAs(page);
         verify(searchServiceClient).searchTravels(
                 "q", TravelStatus.PUBLISHED, null, null, null, null, null, "date", 0, 10);
         verifyNoInteractions(travelRepository);
+    }
+
+    @Test
+    void getTravelsForManagerWithNoStatusShowsAllOwnedTravels() {
+        authenticate("manager-1", "TRAVEL_MANAGER");
+        UUID ownedId = UUID.randomUUID();
+        Travel owned = travel(ownedId, "Own draft");
+        when(travelRepository.findByCreatedBy("manager-1")).thenReturn(List.of(owned));
+        var page = new PageResponse<TravelSummaryDto>(List.of(), 0, 10, 0, 0);
+        when(searchServiceClient.searchTravelsByIds(
+                eq(List.of(ownedId)), eq(null), eq((TravelStatus) null),
+                eq(null), eq(null), eq(null), eq(null), eq(null), eq("date"), eq(0), eq(10)))
+                .thenReturn(page);
+
+        var result = travelService.getTravels(null, null, null, null, null, 0, 10);
+
+        assertThat(result).isSameAs(page);
+        verify(searchServiceClient).searchTravelsByIds(List.of(ownedId), null, null,
+                null, null, null, null, null, "date", 0, 10);
     }
 
     @Test

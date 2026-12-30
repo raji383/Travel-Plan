@@ -5,6 +5,7 @@
 .eyebrow { margin: 0 0 .35rem; color: #69758a; font-size: .72rem; font-weight: 700; }
 h1, h2, h3, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: 2rem; }
+.report-section { margin: 0 0 1.25rem; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1rem 0; border-bottom: 1px solid #e5e9f0; }
 .stats article { display: flex; flex-direction: column; gap: .35rem; padding: 1rem; border-right: 1px solid #e5e9f0; }
 .stats article:last-child { border-right: 0; }

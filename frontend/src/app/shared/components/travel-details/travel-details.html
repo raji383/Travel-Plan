@@ -444,6 +444,12 @@
           [userRole]="userRole()"
         />
 
+        @if (!canEdit() && ['TRAVELER', 'TRAVEL_MANAGER'].includes(userRole())) {
+          <section class="card" aria-label="Report this travel">
+            <app-report-form targetType="TRAVEL" [targetId]="t.id" subject="this travel" />
+          </section>
+        }
+
         <!-- Record -->
         <section class="card record">
           <h2 class="section-title">

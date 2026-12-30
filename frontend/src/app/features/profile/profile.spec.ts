@@ -11,6 +11,7 @@ import { CheckoutRedirectService } from '../../core/services/checkout-redirect.s
 import { ManagerPayoutService } from '../../core/services/manager-payout.service';
 import { CheckoutPaymentMethod, PaymentProvider } from '../../shared/models/payment';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { ReportService } from '../../core/services/report.service';
 import { TravelSubscription } from '../../shared/models/subscription';
 import { Profile } from './profile';
 
@@ -23,6 +24,7 @@ describe('Profile', () => {
   const checkoutRedirectService = { go: vi.fn() };
   const payoutService = { getPaypalEmail: vi.fn(), updatePaypalEmail: vi.fn() };
   const feedbackService = { getMyFeedback: vi.fn() };
+  const reportService = { getMyReports: vi.fn() };
   const pending: TravelSubscription = {
     id: 'submission-current',
     travelId: 'travel-current',
@@ -81,6 +83,7 @@ describe('Profile', () => {
       email: 'taylor@example.com', status: 'PENDING', createdAt: '2026-06-01T12:00:00Z', reviewedAt: null,
     }));
     feedbackService.getMyFeedback.mockReset().mockReturnValue(of([]));
+    reportService.getMyReports.mockReset().mockReturnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [Profile],
@@ -93,6 +96,7 @@ describe('Profile', () => {
         { provide: CheckoutRedirectService, useValue: checkoutRedirectService },
         { provide: ManagerPayoutService, useValue: payoutService },
         { provide: FeedbackService, useValue: feedbackService },
+        { provide: ReportService, useValue: reportService },
       ],
     }).compileComponents();
 

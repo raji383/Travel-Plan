@@ -1,0 +1,297 @@
+:host {
+  display: block;
+}
+
+.admin-reports {
+  display: grid;
+  gap: 16px;
+}
+
+.page-head h2 {
+  margin: 0;
+  color: #17233c;
+  font-size: 22px;
+}
+
+.page-head p {
+  margin: 4px 0 0;
+  color: #68758a;
+  font-size: 14px;
+}
+
+.state {
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #68758a;
+  text-align: center;
+}
+
+.state.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  text-align: left;
+}
+
+.state.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 20px;
+}
+
+.state.empty h3 {
+  margin: 0;
+  color: #17233c;
+}
+
+.state.empty p {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filters button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #e5eaf2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filters button.active {
+  border-color: #2563eb;
+  background: #eef2ff;
+  color: #1d4ed8;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.metric {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.metric strong {
+  color: #17233c;
+  font-size: 26px;
+}
+
+.metric span {
+  color: #68758a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.notice.ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.notice.bad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.report-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.report-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.report-top > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.report-top strong {
+  color: #17233c;
+  font-size: 14px;
+}
+
+.report-top small,
+.report-top time {
+  color: #68758a;
+  font-size: 12px;
+}
+
+.report-meta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.status {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status.reviewed {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.status.resolved {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status.rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.description,
+.admin-note {
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.admin-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.edit-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eef2f7;
+}
+
+.edit-form label {
+  display: grid;
+  gap: 4px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.edit-form .wide,
+.edit-form .form-actions {
+  grid-column: 1 / -1;
+}
+
+.edit-form select,
+.edit-form textarea {
+  padding: 8px 10px;
+  border: 1px solid #e5eaf2;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-secondary,
+.btn-primary {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-secondary {
+  border-color: #e5eaf2;
+  background: #ffffff;
+  color: #334155;
+}
+
+.btn-primary {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.btn-secondary:disabled,
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .report-top {
+    flex-direction: column;
+  }
+
+  .report-meta {
+    justify-items: start;
+  }
+}

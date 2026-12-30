@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.report-box {
+  display: grid;
+  gap: 8px;
+}
+
+.report-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-trigger:hover {
+  background: #fef2f2;
+}
+
+.report-trigger .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.report-form {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fffafa;
+}
+
+.report-form label {
+  display: grid;
+  gap: 6px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.report-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #e5eaf2;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  color: #0f172a;
+  resize: vertical;
+}
+
+.report-form small {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.report-message {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.report-message.ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.report-message.bad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.report-cancel,
+.report-submit {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-cancel {
+  border-color: #e5eaf2;
+  background: #ffffff;
+  color: #334155;
+}
+
+.report-submit {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.report-cancel:disabled,
+.report-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

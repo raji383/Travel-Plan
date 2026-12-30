@@ -134,6 +134,44 @@
           </section>
         }
 
+        <section class="card my-reviews" aria-labelledby="my-reports-heading">
+          <header class="reviews-head">
+            <h2 id="my-reports-heading">My reports</h2>
+            @if (reports().length) {
+              <span class="reviews-count">{{ reports().length }}</span>
+            }
+          </header>
+
+          @if (reportsLoading()) {
+            <p class="reviews-note" role="status">Loading your reports…</p>
+          } @else if (reportsError()) {
+            <div class="error-state" role="alert">
+              <span>{{ reportsError() }}</span>
+              <button type="button" (click)="loadReports()">Try again</button>
+            </div>
+          } @else {
+            <ul class="reviews-list">
+              @for (report of reports(); track report.id) {
+                <li>
+                  <div class="review">
+                    <strong>{{ report.targetType === 'MANAGER' ? 'Manager' : 'Travel' }} {{ report.targetId.slice(0, 8) }}</strong>
+                    <span class="review-meta">
+                      <span>{{ report.status }}</span>
+                      <time>{{ report.createdAt | date: 'mediumDate' }}</time>
+                    </span>
+                    <span class="review-text">{{ report.description }}</span>
+                    @if (report.adminNote) {
+                      <span class="review-text">Admin note: {{ report.adminNote }}</span>
+                    }
+                  </div>
+                </li>
+              } @empty {
+                <li class="reviews-note">You have not filed any reports.</li>
+              }
+            </ul>
+          }
+        </section>
+
         <section class="card my-reviews" aria-labelledby="my-feedback-heading">
           <header class="reviews-head">
             <h2 id="my-feedback-heading">My reviews</h2>
