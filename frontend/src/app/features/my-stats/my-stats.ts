@@ -4,11 +4,13 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { CheckoutPaymentService } from '../../core/services/checkout-payment.service';
+import { ReportService } from '../../core/services/report.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { TravelService } from '../../core/services/travel-service';
 import { CheckoutPayment, CheckoutPaymentStatus } from '../../shared/models/payment';
 import { TravelerStats, TravelSubscription } from '../../shared/models/subscription';
 import { TravelDetailResponse } from '../../shared/models/travel';
+import { Report } from '../../shared/models/report';
 
 interface MonthSpend { label: string; amounts: Record<string, number>; }
 interface CurrencyTotal { currency: string; amount: number; }
@@ -22,11 +24,13 @@ interface CurrencyTotal { currency: string; amount: number; }
 export class MyStats implements OnInit {
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly paymentService = inject(CheckoutPaymentService);
+  private readonly reportService = inject(ReportService);
   private readonly travelService = inject(TravelService);
 
   readonly subscriptions = signal<TravelSubscription[]>([]);
   readonly travelerStats = signal<TravelerStats | null>(null);
   readonly payments = signal<CheckoutPayment[]>([]);
+  readonly reports = signal<Report[]>([]);
   readonly travelDetails = signal<Record<string, TravelDetailResponse>>({});
   readonly loading = signal(true);
   readonly error = signal('');
@@ -52,6 +56,9 @@ export class MyStats implements OnInit {
   readonly confirmedCount = computed(() => this.subscriptions().filter((item) => item.status === 'CONFIRMED').length);
   readonly cancelledCount = computed(() => this.travelerStats()?.cancellations
     ?? this.subscriptions().filter((item) => item.status === 'CANCELLED').length);
+  readonly submittedReportCount = computed(() => this.reports().length);
+  readonly pendingReportCount = computed(() => this.reports().filter((report) => ['PENDING', 'REVIEWED'].includes(report.status)).length);
+  readonly resolvedReportCount = computed(() => this.reports().filter((report) => ['RESOLVED', 'REJECTED'].includes(report.status)).length);
   readonly completedCount = computed(() => this.subscriptions().filter((item) => {
     const endDate = item.travelEndDate ?? this.travelDetails()[item.travelId]?.endDate;
     return item.status === 'CONFIRMED' && !!endDate && new Date(`${endDate}T23:59:59`).getTime() < Date.now();
@@ -112,11 +119,13 @@ export class MyStats implements OnInit {
       subscriptions: this.subscriptionService.listMine(),
       stats: this.subscriptionService.statsMine().pipe(catchError(() => of(null))),
       payments: this.paymentService.listMine(),
+      reports: this.reportService.getMyReports(),
     }).subscribe({
-      next: ({ subscriptions, stats, payments }) => {
+      next: ({ subscriptions, stats, payments, reports }) => {
         this.subscriptions.set(subscriptions);
         this.travelerStats.set(stats);
         this.payments.set(payments);
+        this.reports.set(reports);
         if (subscriptions.length === 0) {
           this.travelDetails.set({});
           this.loading.set(false);

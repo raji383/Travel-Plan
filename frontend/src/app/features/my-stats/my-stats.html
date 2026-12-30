@@ -19,11 +19,11 @@
     <section class="report-panel panel" aria-labelledby="report-stats-title">
       <div class="panel-heading"><div><p class="eyebrow">REPORTS</p><h2 id="report-stats-title">Your submitted reports</h2></div></div>
       <div class="report-grid">
-        <article><span>Total submitted reports</span><strong>Unavailable</strong></article>
-        <article><span>Pending reports</span><strong>Unavailable</strong></article>
-        <article><span>Resolved reports</span><strong>Unavailable</strong></article>
+        <article><span>Total submitted reports</span><strong>{{ submittedReportCount() }}</strong></article>
+        <article><span>Pending reports</span><strong>{{ pendingReportCount() }}</strong></article>
+        <article><span>Resolved reports</span><strong>{{ resolvedReportCount() }}</strong></article>
       </div>
-      <p class="report-note">Report tracking is not available yet, so these counts cannot be loaded.</p>
+      <p class="report-note">Pending includes reports awaiting review or marked reviewed. Resolved includes resolved and rejected reports.</p>
     </section>
 
     <section class="dashboard-grid">

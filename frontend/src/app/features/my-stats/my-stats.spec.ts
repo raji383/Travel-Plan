@@ -2,27 +2,32 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 
 import { CheckoutPaymentService } from '../../core/services/checkout-payment.service';
+import { ReportService } from '../../core/services/report.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { TravelService } from '../../core/services/travel-service';
 import { CheckoutPayment, CheckoutPaymentMethod, PaymentProvider } from '../../shared/models/payment';
+import { Report } from '../../shared/models/report';
 import { MyStats } from './my-stats';
 
 describe('MyStats', () => {
   let fixture: ComponentFixture<MyStats>;
   const subscriptionService = { listMine: vi.fn(), statsMine: vi.fn() };
   const paymentService = { listMine: vi.fn() };
+  const reportService = { getMyReports: vi.fn() };
   const travelService = { getTravelById: vi.fn() };
 
   beforeEach(async () => {
     subscriptionService.listMine.mockReset().mockReturnValue(of([]));
     subscriptionService.statsMine.mockReset().mockReturnValue(of({ pastTrips: 0, cancellations: 0 }));
     paymentService.listMine.mockReset().mockReturnValue(of([]));
+    reportService.getMyReports.mockReset().mockReturnValue(of([]));
     travelService.getTravelById.mockReset().mockReturnValue(of(null));
     await TestBed.configureTestingModule({
       imports: [MyStats],
       providers: [
         { provide: SubscriptionService, useValue: subscriptionService },
         { provide: CheckoutPaymentService, useValue: paymentService },
+        { provide: ReportService, useValue: reportService },
         { provide: TravelService, useValue: travelService },
       ],
     }).compileComponents();
@@ -98,12 +103,34 @@ describe('MyStats', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('CARD');
   });
 
-  it('marks report statistics unavailable while reporting has no API', () => {
+  it('counts submitted, pending and resolved reports from personal report history', () => {
+    const report = (id: string, status: Report['status']): Report => ({
+      id,
+      reporterId: 'traveler-1',
+      targetType: 'TRAVEL',
+      targetId: 'travel-1',
+      description: 'Test report',
+      status,
+      adminNote: null,
+      reviewedBy: null,
+      createdAt: '2026-01-01T10:00:00Z',
+      updatedAt: '2026-01-01T10:00:00Z',
+    });
+    fixture.componentInstance.reports.set([
+      report('r1', 'PENDING'),
+      report('r2', 'REVIEWED'),
+      report('r3', 'RESOLVED'),
+      report('r4', 'REJECTED'),
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.submittedReportCount()).toBe(4);
+    expect(fixture.componentInstance.pendingReportCount()).toBe(2);
+    expect(fixture.componentInstance.resolvedReportCount()).toBe(2);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Total submitted reports');
     expect(text).toContain('Pending reports');
     expect(text).toContain('Resolved reports');
-    expect(text).toContain('Report tracking is not available yet');
   });
 
   it('calculates populated travel, payment and transport branches', () => {
