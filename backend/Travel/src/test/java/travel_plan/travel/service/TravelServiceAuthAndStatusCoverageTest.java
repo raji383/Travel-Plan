@@ -31,8 +31,10 @@ import travel_plan.travel.exceptions.ApiException;
 import travel_plan.travel.mapper.TravelMapper;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TravelStatus;
+import travel_plan.travel.model.enums.SubscriptionStatus;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
+import travel_plan.travel.repository.SubscriptionRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocument;
 import travel_plan.travel.search.TravelIndexDocumentMapper;
@@ -44,6 +46,7 @@ class TravelServiceAuthAndStatusCoverageTest {
     @Mock private TravelMapper travelMapper;
     @Mock private MediaRepository mediaRepository;
     @Mock private DestinationRepository destinationRepository;
+    @Mock private SubscriptionRepository subscriptionRepository;
     @Mock private TravelEventOutboxService travelEventOutboxService;
     @Mock private TravelIndexDocumentMapper travelIndexDocumentMapper;
     @Mock private SearchServiceClient searchServiceClient;
@@ -90,6 +93,42 @@ class TravelServiceAuthAndStatusCoverageTest {
 
         SecurityContextHolder.clearContext();
         assertUnauthorized(() -> travelService.getById(travelId));
+    }
+
+    @Test
+    void confirmedParticipantCanOpenArchivedTravel() {
+        UUID travelId = UUID.randomUUID();
+        when(travelRepository.findDetailById(travelId))
+                .thenReturn(Optional.of(travel(travelId, TravelStatus.ARCHIVED)));
+        when(subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                travelId, "participant", SubscriptionStatus.CONFIRMED))
+                .thenReturn(Optional.of(new travel_plan.travel.model.Subscription()));
+        authenticateAs("participant");
+
+        travelService.getById(travelId);
+
+        verify(subscriptionRepository).findByTravel_IdAndTravelerIdAndStatus(
+                travelId, "participant", SubscriptionStatus.CONFIRMED);
+    }
+
+    @Test
+    void strangerCannotOpenArchivedTravel() {
+        UUID travelId = UUID.randomUUID();
+        when(travelRepository.findDetailById(travelId))
+                .thenReturn(Optional.of(travel(travelId, TravelStatus.ARCHIVED)));
+        authenticateAs("stranger");
+
+        assertThatThrownBy(() -> travelService.getById(travelId))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        verify(subscriptionRepository).findByTravel_IdAndTravelerIdAndStatus(
+                travelId, "stranger", SubscriptionStatus.CONFIRMED);
+    }
+
+    private static void authenticateAs(String userId) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                userId, null, List.of(new SimpleGrantedAuthority("ROLE_TRAVELER"))));
     }
 
     private static Travel travel(UUID id, TravelStatus status) {

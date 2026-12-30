@@ -1,12 +1,15 @@
 package travel_plan.travel.controller;
 
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,5 +67,18 @@ class InternalTravelSummaryControllerTest {
         mockMvc.perform(get("/internal/travels/managers/manager-1/travel-ids"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(mediaRepository, destinationRepository);
+    }
+
+    @Test
+    void managerTravelCleanupRequiresInternalToken() throws Exception {
+        UUID managerId = UUID.randomUUID();
+
+        mockMvc.perform(post("/internal/travels/managers/{managerId}/cleanup", managerId)
+                        .header("X-Internal-Token", "internal-test"))
+                .andExpect(status().isNoContent());
+        verify(travelRepository).findByCreatedBy(managerId.toString());
+
+        mockMvc.perform(post("/internal/travels/managers/{managerId}/cleanup", managerId))
+                .andExpect(status().isUnauthorized());
     }
 }

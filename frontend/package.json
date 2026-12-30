@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:coverage": "ng test --watch=false --coverage",
-    "test:e2e:stack": "node --test e2e/stack-auth.test.mjs"
+    "test:e2e:stack": "node --test e2e/stack-auth.test.mjs",
+    "test:e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@11.20.0",
@@ -29,6 +30,7 @@
     "@angular/build": "^22.2.7",
     "@angular/cli": "^22.2.7",
     "@angular/compiler-cli": "^22.2.0",
+    "@playwright/test": "^1.66.1",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",

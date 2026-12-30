@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
+import travel_plan.users.client.TravelAccountCleanupClient;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
@@ -38,6 +39,9 @@ class UsersServiceTest {
 
     @Mock
     private AuthStateService authStateService;
+
+    @Mock
+    private TravelAccountCleanupClient travelAccountCleanupClient;
 
     @InjectMocks
     private UsersService usersService;
@@ -332,6 +336,29 @@ class UsersServiceTest {
                 .isInstanceOfSatisfying(ApiException.class, exception ->
                         assertThat(exception.getStatus()).isEqualTo(HttpStatus.CONFLICT));
 
+        verify(userRepository, never()).delete(any(User.class));
+    }
+
+    @Test
+    void deleteUserCleansTravelsThenAnonymizesAccountAndKeepsPaypalEmail() {
+        UUID id = UUID.randomUUID();
+        User user = user(id, "manager", "manager@test.com");
+        user.setRole(Role.TRAVEL_MANAGER);
+        user.setPaypalEmail("payout@test.com");
+        when(userRepository.findById(id)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode(any())).thenReturn("replacement-hash");
+
+        usersService.deleteUser(id);
+
+        var order = org.mockito.Mockito.inOrder(travelAccountCleanupClient, userRepository);
+        order.verify(travelAccountCleanupClient).cleanupManagerTravels(id);
+        order.verify(userRepository).save(user);
+        assertThat(user.getFirstName()).isEqualTo("Deleted user");
+        assertThat(user.getLastName()).isNull();
+        assertThat(user.getEmail()).isEqualTo("deleted+" + id + "@deleted.invalid");
+        assertThat(user.getPhone()).isNull();
+        assertThat(user.isEnabled()).isFalse();
+        assertThat(user.getPaypalEmail()).isEqualTo("payout@test.com");
         verify(userRepository, never()).delete(any(User.class));
     }
 

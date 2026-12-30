@@ -14,6 +14,7 @@ import travel_plan.users.dto.request.CreateUserRequest;
 import travel_plan.users.dto.request.UpdateUserRequest;
 import travel_plan.users.dto.response.PaypalEmailResponse;
 import travel_plan.users.dto.response.UserResponse;
+import travel_plan.users.client.TravelAccountCleanupClient;
 import travel_plan.users.exception.ApiException;
 import travel_plan.users.model.Role;
 import travel_plan.users.model.User;
@@ -24,12 +25,14 @@ public class UsersService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthStateService authStateService;
+    private final TravelAccountCleanupClient travelAccountCleanupClient;
 
     public UsersService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-            AuthStateService authStateService) {
+            AuthStateService authStateService, TravelAccountCleanupClient travelAccountCleanupClient) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authStateService = authStateService;
+        this.travelAccountCleanupClient = travelAccountCleanupClient;
     }
 
     public List<UserResponse> getAllUsers() {
@@ -111,7 +114,15 @@ public class UsersService {
                 throw ApiException.conflict("Cannot delete the last active admin account");
             }
         }
-        userRepository.delete(user);
+        travelAccountCleanupClient.cleanupManagerTravels(id);
+        user.setFirstName("Deleted user");
+        user.setLastName(null);
+        user.setEmail("deleted+" + id + "@deleted.invalid");
+        user.setPhone(null);
+        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setEnabled(false);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
         authStateService.afterCommit(() -> authStateService.markUserDeleted(id));
     }
 

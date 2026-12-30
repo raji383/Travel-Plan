@@ -55,6 +55,27 @@ npm run test:e2e:stack
 
 The smoke tests exercise the login route and authentication boundary through the running frontend and API gateway. They use synthetic invalid credentials and do not create or modify application records.
 
+## Playwright platform journeys
+
+Install the Chromium browser once with `npx playwright install chromium`, then start the full Docker Compose stack. Configure test accounts and trip fixtures before running the browser journeys:
+
+```bash
+export E2E_ADMIN_EMAIL=admin@example.test
+export E2E_ADMIN_PASSWORD='...'
+export E2E_TRAVELER_EMAIL=traveler@example.test
+export E2E_TRAVELER_PASSWORD='...'
+export E2E_TRAVEL_ID=<published-trip-id>
+export E2E_TRAVEL_TITLE='Published trip title'
+export E2E_COMPLETED_TRAVEL_ID=<completed-trip-id>
+export E2E_PAYPAL_EMAIL=<sandbox-buyer-email>
+export E2E_PAYPAL_PASSWORD=<sandbox-buyer-password>
+npm run test:e2e
+```
+
+Set `E2E_FRONTEND_URL` when the frontend is not at `http://127.0.0.1:4200`. The traveler journey needs a published trip and a completed trip that the traveler can review. The manager and admin journey registers a new synthetic traveler, approves its manager request, and creates a published trip; it leaves those E2E records in the stack. Use a disposable test environment.
+
+The payment and refund journey runs when the PayPal sandbox buyer credentials are set. It uses the provider checkout page, confirms the captured payment in the app, cancels the booking, and polls the admin financial overview for the refund. The product has no report submission endpoint or UI, so the traveler journey verifies the visible “report tracking unavailable” state instead of submitting a report.
+
 ## Local HTTPS with Docker Compose
 
 Generate a self-signed certificate for `localhost` once:

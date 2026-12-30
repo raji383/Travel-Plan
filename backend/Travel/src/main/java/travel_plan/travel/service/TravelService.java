@@ -32,9 +32,11 @@ import travel_plan.travel.model.Activity;
 import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.model.enums.TransportType;
+import travel_plan.travel.model.enums.SubscriptionStatus;
 import travel_plan.travel.model.enums.TravelStatus;
 import travel_plan.travel.repository.DestinationRepository;
 import travel_plan.travel.repository.MediaRepository;
+import travel_plan.travel.repository.SubscriptionRepository;
 import travel_plan.travel.repository.TravelRepository;
 import travel_plan.travel.search.TravelIndexDocument;
 import travel_plan.travel.search.TravelIndexDocumentMapper;
@@ -48,6 +50,7 @@ public class TravelService {
     private final TravelMapper travelMapper;
     private final MediaRepository mediaRepository;
     private final DestinationRepository destinationRepository;
+    private final SubscriptionRepository subscriptionRepository;
     private final TravelEventOutboxService travelEventOutboxService;
     private final TravelIndexDocumentMapper travelIndexDocumentMapper;
     private final SearchServiceClient searchServiceClient;
@@ -134,6 +137,34 @@ public class TravelService {
         return travelRepository.findByCreatedBy(managerId).stream().map(Travel::getId).toList();
     }
 
+    @Transactional
+    public void cleanupManagerTravels(UUID managerId, LocalDate today) {
+        List<Travel> travels = travelRepository.findByCreatedBy(managerId.toString());
+        boolean hasTravelInProgress = travels.stream()
+                .anyMatch(travel -> travel.getStatus() == TravelStatus.PUBLISHED
+                        && !today.isBefore(travel.getStartDate())
+                        && !today.isAfter(travel.getEndDate()));
+        if (hasTravelInProgress) {
+            throw ApiException.conflict("Cannot delete an account while a travel is in progress");
+        }
+
+        for (Travel travel : travels) {
+            if (travel.getStatus() == TravelStatus.DRAFT) {
+                travelRepository.delete(travel);
+                travelEventOutboxService.enqueueDelete(travel.getId());
+                searchIndexingClient.deleteTravelFromIndex(travel.getId());
+            } else if (travel.getStatus() == TravelStatus.PUBLISHED
+                    && travel.getStartDate().isAfter(today)) {
+                travel.setStatus(TravelStatus.CANCELLED);
+                travel.setUpdatedBy("account-deletion");
+                travelRepository.save(travel);
+                travelEventOutboxService.enqueueUpsert(travel);
+                subscriptionService.cancelAllForTravel(travel.getId(), "account-deletion");
+                searchIndexingClient.indexTravel(travel.getId(), travelIndexDocumentMapper.toDocument(travel));
+            }
+        }
+    }
+
     @Transactional(readOnly = true)
     public boolean hasPublishedTravels(String managerId) {
         return travelRepository.existsByCreatedByAndStatus(managerId, TravelStatus.PUBLISHED);
@@ -163,7 +194,12 @@ public class TravelService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        List<Travel> travels = travelRepository.findAllById(ids);
+        Map<UUID, Travel> travelsById = travelRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Travel::getId, travel -> travel));
+        List<Travel> travels = ids.stream()
+                .map(travelsById::get)
+                .filter(java.util.Objects::nonNull)
+                .toList();
         Map<UUID, Long> destinationCounts = destinationRepository.countByTravelIds(ids).stream()
                 .collect(Collectors.toMap(
                         DestinationRepository.TravelCount::getTravelId,
@@ -379,6 +415,11 @@ public class TravelService {
             if (userId.equals(travel.getCreatedBy())) {
                 return;
             }
+        }
+        if (travel.getStatus() == TravelStatus.ARCHIVED
+                && subscriptionRepository.findByTravel_IdAndTravelerIdAndStatus(
+                        travel.getId(), userId, SubscriptionStatus.CONFIRMED).isPresent()) {
+            return;
         }
         // Travelers and managers can access published travels; managers also retain access to their own.
         if (travel.getStatus() != TravelStatus.PUBLISHED) {

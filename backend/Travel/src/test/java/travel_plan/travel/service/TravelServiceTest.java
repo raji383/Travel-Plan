@@ -101,6 +101,7 @@ class TravelServiceTest {
 
         ManagerStatsResponse result = new TravelService(
                 travelRepository, mock(TravelMapper.class), mediaRepository, destinationRepository,
+                mock(travel_plan.travel.repository.SubscriptionRepository.class),
                 travelEventOutboxService, travelIndexDocumentMapper, searchServiceClient,
                 searchIndexingClient, subscriptionService, userServiceClient).getManagerStats("manager-1");
 
@@ -593,7 +594,7 @@ class TravelServiceTest {
         when(duplicateMedia.getTravelId()).thenReturn(firstId);
         when(duplicateMedia.getMediaUrl()).thenReturn("second-url");
 
-        when(travelRepository.findAllById(ids)).thenReturn(List.of(first, second));
+        when(travelRepository.findAllById(ids)).thenReturn(List.of(second, first));
         when(destinationRepository.countByTravelIds(ids)).thenReturn(List.of(count));
         when(mediaRepository.findTravelMediaByTravelIds(ids))
                 .thenReturn(List.of(firstMedia, duplicateMedia));
@@ -616,6 +617,47 @@ class TravelServiceTest {
         assertThat(secondSummary.id()).isEqualTo(secondId);
         assertThat(secondSummary.destinationCount()).isZero();
         assertThat(secondSummary.mediaUrl()).isNull();
+    }
+
+    @Test
+    void cleanupManagerTravelsBlocksBeforeChangingAnythingWhenTravelIsInProgress() {
+        UUID managerId = UUID.randomUUID();
+        Travel current = travel(UUID.randomUUID(), "Current");
+        current.setStatus(TravelStatus.PUBLISHED);
+        current.setStartDate(LocalDate.of(2026, 6, 1));
+        current.setEndDate(LocalDate.of(2026, 6, 10));
+        when(travelRepository.findByCreatedBy(managerId.toString())).thenReturn(List.of(current));
+
+        assertThatThrownBy(() -> travelService.cleanupManagerTravels(
+                managerId, LocalDate.of(2026, 6, 5)))
+                .isInstanceOf(ApiException.class)
+                .extracting("status")
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        verify(travelRepository, never()).save(any(Travel.class));
+        verify(travelRepository, never()).delete(any(Travel.class));
+    }
+
+    @Test
+    void cleanupManagerTravelsCancelsUpcomingAndDeletesDrafts() {
+        UUID managerId = UUID.randomUUID();
+        LocalDate today = LocalDate.of(2026, 6, 5);
+        Travel upcoming = travel(UUID.randomUUID(), "Upcoming");
+        upcoming.setStatus(TravelStatus.PUBLISHED);
+        upcoming.setStartDate(today.plusDays(10));
+        upcoming.setEndDate(today.plusDays(12));
+        Travel draft = travel(UUID.randomUUID(), "Draft");
+        draft.setStatus(TravelStatus.DRAFT);
+        when(travelRepository.findByCreatedBy(managerId.toString())).thenReturn(List.of(upcoming, draft));
+        when(travelIndexDocumentMapper.toDocument(upcoming)).thenReturn(new TravelIndexDocument());
+
+        travelService.cleanupManagerTravels(managerId, today);
+
+        assertThat(upcoming.getStatus()).isEqualTo(TravelStatus.CANCELLED);
+        verify(subscriptionService).cancelAllForTravel(upcoming.getId(), "account-deletion");
+        verify(travelRepository).delete(draft);
+        verify(travelEventOutboxService).enqueueDelete(draft.getId());
+        verify(searchIndexingClient).deleteTravelFromIndex(draft.getId());
     }
 
     @Test
