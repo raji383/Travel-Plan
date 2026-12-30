@@ -18,7 +18,7 @@ public class TravelSummaryClient {
     public TravelSummaryClient(RestClient.Builder builder, @Value("${INTERNAL_TOKEN:}") String internalToken) {
         this.internalToken = internalToken;
         this.restClient = builder
-                .baseUrl("http://travel")
+                .baseUrl("http://travel:8080")
                 .build();
     }
 
