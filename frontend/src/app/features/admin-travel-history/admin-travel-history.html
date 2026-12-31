@@ -1,61 +1,141 @@
 <main class="history-page" aria-labelledby="history-title">
   <header class="page-head">
-    <div><p class="eyebrow">ADMINISTRATION</p><h1 id="history-title">Travel history</h1><p>Inspect past and current travel records with their subscriptions, payments and feedback.</p></div>
-    <button type="button" class="refresh" (click)="load()" [disabled]="loading()"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button>
+    <div>
+      <h1 id="history-title">Travel history</h1>
+      <p>Inspect past and current travel records with their subscriptions, payments and feedback.</p>
+    </div>
+    <button type="button" class="refresh" (click)="load()" [disabled]="loading()"><span
+        class="material-symbols-outlined" aria-hidden="true">refresh</span>Refresh</button>
   </header>
 
   @if (loading()) {
-    <section class="state" role="status">Loading travel history…</section>
+  <section class="state" role="status">Loading travel history…</section>
   } @else if (error()) {
-    <section class="state error" role="alert"><p>{{ error() }}</p><button type="button" (click)="load()">Try again</button></section>
+  <section class="state error" role="alert">
+    <p>{{ error() }}</p><button type="button" (click)="load()">Try again</button>
+  </section>
   } @else {
-    <section class="filters" aria-label="Filter travel history">
-      <label>Manager
-        <select [value]="managerFilter()" (change)="managerFilter.set($any($event.target).value)"><option value="">All managers</option>@for (manager of managers(); track manager.id) { <option [value]="manager.id">{{ manager.username }}</option> }</select>
-      </label>
-      <label>Status
-        <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)"><option value="">All statuses</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option><option value="CANCELLED">Cancelled</option></select>
-      </label>
-      <label>Travel date from<input type="date" [value]="fromDate()" (change)="fromDate.set($any($event.target).value)"></label>
-      <label>Travel date to<input type="date" [value]="toDate()" (change)="toDate.set($any($event.target).value)"></label>
-      <label>Destination
-        <select [value]="destinationFilter()" (change)="destinationFilter.set($any($event.target).value)"><option value="">All destinations</option>@for (destination of destinations(); track destination) { <option [value]="destination">{{ destination }}</option> }</select>
-      </label>
-      <label>Revenue currency
-        <select [value]="currency()" (change)="currency.set($any($event.target).value)">@for (value of currencies(); track value) { <option [value]="value">{{ value }}</option> }</select>
-      </label>
-      <label>Min revenue<input type="number" min="0" [value]="minRevenue() ?? ''" (input)="minRevenue.set($any($event.target).value === '' ? null : +$any($event.target).value)"></label>
-      <label>Max revenue<input type="number" min="0" [value]="maxRevenue() ?? ''" (input)="maxRevenue.set($any($event.target).value === '' ? null : +$any($event.target).value)"></label>
-      <button type="button" class="reset" (click)="resetFilters()">Clear filters</button>
-    </section>
+  <dl class="totals">
+    <div class="main">
+      <dt>Revenue ({{ currency() }})</dt>
+      <dd>{{ totals().revenue | currency:currency():'symbol':'1.0-2' }}</dd>
+    </div>
+    <div>
+      <dt>Travels</dt>
+      <dd>{{ filteredTravels().length }}</dd>
+    </div>
+    <div>
+      <dt>Subscriptions</dt>
+      <dd>{{ totals().subscriptions }}</dd>
+    </div>
+    <div>
+      <dt>Reviews</dt>
+      <dd>{{ totals().reviews }}</dd>
+    </div>
+  </dl>
 
-    <div class="result-head"><strong>{{ filteredTravels().length }}</strong><span>travels</span><a routerLink="/dashboard/feedback">Open feedback administration</a></div>
-    @if (!filteredTravels().length) {
-      <section class="state">No travels match these filters.</section>
-    } @else {
-      <section class="history-list" aria-label="Historical travels">
-        @for (item of filteredTravels(); track item.detail.id) {
-          <article class="travel-card">
-            <header class="travel-head">
-              <div class="travel-title"><div><h2>{{ item.detail.title }}</h2><span [class]="'status ' + statusClass(item.detail.status)">{{ item.detail.status }}</span></div><p>{{ item.detail.startDate | date:'mediumDate' }} – {{ item.detail.endDate | date:'mediumDate' }}</p><p class="manager">Travel Manager: <strong>{{ item.managerName }}</strong></p><p class="destinations">{{ destinationsText(item) }}</p></div>
-              <div class="travel-summary"><span>Revenue ({{ currency() }})</span><strong>{{ revenue(item) | currency:currency():'symbol':'1.0-2' }}</strong><small>{{ item.subscriptions.length }} subscriptions · {{ item.feedback.length }} reviews</small></div>
-            </header>
+  <section class="filters" aria-label="Filter travel history">
+    <label>Manager
+      <select [value]="managerFilter()" (change)="managerFilter.set($any($event.target).value)">
+        <option value="">All managers</option>@for (manager of managers(); track manager.id) { <option
+          [value]="manager.id">{{ manager.username }}</option> }
+      </select>
+    </label>
+    <label>Status
+      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+        <option value="">All statuses</option>
+        <option value="PUBLISHED">Published</option>
+        <option value="ARCHIVED">Archived</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+    </label>
+    <label>Destination
+      <select [value]="destinationFilter()" (change)="destinationFilter.set($any($event.target).value)">
+        <option value="">All destinations</option>@for (destination of destinations(); track destination) { <option
+          [value]="destination">{{ destination }}</option> }
+      </select>
+    </label>
+    <details class="more">
+      <summary>Date and revenue filters</summary>
+      <div class="more-grid">
+        <label>Travel date from<input type="date" [value]="fromDate()"
+            (change)="fromDate.set($any($event.target).value)"></label>
+        <label>Travel date to<input type="date" [value]="toDate()"
+            (change)="toDate.set($any($event.target).value)"></label>
+        <label>Revenue currency
+          <select [value]="currency()" (change)="currency.set($any($event.target).value)">@for (value of currencies();
+            track value) { <option [value]="value">{{ value }}</option> }</select>
+        </label>
+        <label>Min revenue<input type="number" min="0" [value]="minRevenue() ?? ''"
+            (input)="minRevenue.set($any($event.target).value === '' ? null : +$any($event.target).value)"></label>
+        <label>Max revenue<input type="number" min="0" [value]="maxRevenue() ?? ''"
+            (input)="maxRevenue.set($any($event.target).value === '' ? null : +$any($event.target).value)"></label>
+      </div>
+    </details>
+    <button type="button" class="reset" (click)="resetFilters()">Clear filters</button>
+  </section>
 
-            <div class="history-grid">
-              <section aria-label="Subscription history"><h3>Subscriptions <span>{{ item.subscriptions.length }}</span></h3>
-                @if (!item.subscriptions.length) { <p class="empty">No subscriptions.</p> } @else { <ul>@for (subscription of item.subscriptions; track subscription.id) { <li><strong>{{ subscription.travelerName || ('Traveler ' + subscription.travelerId.slice(0, 8)) }}</strong><span [class]="'status ' + statusClass(subscription.status)">{{ subscription.status }}</span><small>{{ subscription.createdAt | date:'mediumDate' }} · {{ subscription.amount | currency:subscription.currency:'symbol':'1.0-2' }}</small></li> }</ul> }
-              </section>
-              <section aria-label="Payments and refunds"><h3>Payments and refunds <span>{{ item.transactions.length }}</span></h3>
-                @if (!item.transactions.length) { <p class="empty">No payment records.</p> } @else { <ul>@for (transaction of item.transactions; track transaction.id) { <li><strong>{{ transaction.amount | currency:transaction.currency:'symbol':'1.0-2' }}</strong><span [class]="'status ' + statusClass(transaction.status)">{{ transaction.status }}</span><small>{{ transaction.createdAt | date:'medium' }}@if (transaction.refundedAt) { · refunded {{ transaction.refundedAt | date:'mediumDate' }} }</small></li> }</ul> }
-                @if (item.earnings.length) { <p class="earning-note">Manager net earnings: @for (earning of item.earnings; track earning.id) { <strong>{{ earning.netAmount | currency:earning.currency:'symbol':'1.0-2' }}</strong> <small>({{ earning.status }})</small> }</p> }
-              </section>
-              <section class="feedback-section" aria-label="Travel feedback"><h3>Feedback <span>{{ item.feedback.length }}</span></h3>
-                @if (!item.feedback.length) { <p class="empty">No feedback for this travel.</p> } @else { <ul>@for (feedback of item.feedback; track feedback.id) { <li><div><strong>★ {{ feedback.rating }} / 5</strong><small>{{ feedback.createdAt | date:'mediumDate' }} · Traveler {{ feedback.travelerId.slice(0, 8) }}</small></div><p>{{ feedback.comment }}</p></li> }</ul> }
-              </section>
-            </div>
-          </article>
-        }
-      </section>
+  <div class="result-head"><span role="status">Showing {{ filteredTravels().length }} of {{ travels().length }}
+      travels</span><a routerLink="/dashboard/feedback">Open feedback administration</a></div>
+  @if (!filteredTravels().length) {
+  <section class="state">No travels match these filters.</section>
+  } @else {
+  <section class="history-list" aria-label="Historical travels">
+    @for (item of filteredTravels(); track item.detail.id) {
+    <article class="travel-card">
+      <header class="travel-head">
+        <div class="travel-title">
+          <div>
+            <h2>{{ item.detail.title }}</h2><span [class]="'status ' + statusClass(item.detail.status)">{{
+              item.detail.status }}</span>
+          </div>
+          <p>{{ item.detail.startDate | date:'mediumDate' }} – {{ item.detail.endDate | date:'mediumDate' }}</p>
+          <p class="manager">Travel Manager: <strong>{{ item.managerName }}</strong></p>
+          <p class="destinations">{{ destinationsText(item) }}</p>
+        </div>
+        <div class="travel-summary"><span>Revenue ({{ currency() }})</span><strong>{{ revenue(item) |
+            currency:currency():'symbol':'1.0-2' }}</strong><small>{{ item.subscriptions.length }} subscriptions · {{
+            item.feedback.length }} reviews</small></div>
+      </header>
+
+      <details class="records">
+        <summary>Subscriptions, payments and feedback</summary>
+        <div class="history-grid">
+          <section aria-label="Subscription history">
+            <h3>Subscriptions <span>{{ item.subscriptions.length }}</span></h3>
+            @if (!item.subscriptions.length) { <p class="empty">No subscriptions.</p> } @else { <ul>@for (subscription
+              of item.subscriptions; track subscription.id) { <li><strong>{{ subscription.travelerName || ('Traveler ' +
+                  subscription.travelerId.slice(0, 8)) }}</strong><span
+                  [class]="'status ' + statusClass(subscription.status)">{{ subscription.status }}</span><small>{{
+                  subscription.createdAt | date:'mediumDate' }} · {{ subscription.amount |
+                  currency:subscription.currency:'symbol':'1.0-2' }}</small></li> }</ul> }
+          </section>
+          <section aria-label="Payments and refunds">
+            <h3>Payments and refunds <span>{{ item.transactions.length }}</span></h3>
+            @if (!item.transactions.length) { <p class="empty">No payment records.</p> } @else { <ul>@for (transaction
+              of item.transactions; track transaction.id) { <li><strong>{{ transaction.amount |
+                  currency:transaction.currency:'symbol':'1.0-2' }}</strong><span
+                  [class]="'status ' + statusClass(transaction.status)">{{ transaction.status }}</span><small>{{
+                  transaction.createdAt | date:'medium' }}@if (transaction.refundedAt) { · refunded {{
+                  transaction.refundedAt | date:'mediumDate' }} }</small></li> }</ul> }
+            @if (item.earnings.length) { <p class="earning-note">Manager net earnings: @for (earning of item.earnings;
+              track earning.id) { <strong>{{ earning.netAmount | currency:earning.currency:'symbol':'1.0-2' }}</strong>
+              <small>({{ earning.status }})</small> }</p> }
+          </section>
+          <section class="feedback-section" aria-label="Travel feedback">
+            <h3>Feedback <span>{{ item.feedback.length }}</span></h3>
+            @if (!item.feedback.length) { <p class="empty">No feedback for this travel.</p> } @else { <ul>@for (feedback
+              of item.feedback; track feedback.id) { <li>
+                <div><strong>★ {{ feedback.rating }} / 5</strong><small>{{ feedback.createdAt | date:'mediumDate' }} ·
+                    Traveler {{ feedback.travelerId.slice(0, 8) }}</small></div>
+                <p>{{ feedback.comment }}</p>
+              </li> }</ul> }
+          </section>
+        </div>
+      </details>
+    </article>
     }
+  </section>
+  }
   }
 </main>

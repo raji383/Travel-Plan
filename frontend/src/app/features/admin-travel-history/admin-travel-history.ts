@@ -70,6 +70,15 @@ export class AdminTravelHistory {
     return true;
   }));
 
+  protected readonly totals = computed(() => {
+    const items = this.filteredTravels();
+    return {
+      revenue: items.reduce((sum, item) => sum + this.revenue(item), 0),
+      subscriptions: items.reduce((sum, item) => sum + item.subscriptions.length, 0),
+      reviews: items.reduce((sum, item) => sum + item.feedback.length, 0),
+    };
+  });
+
   constructor() { this.load(); }
 
   protected load(): void {
