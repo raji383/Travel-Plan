@@ -9,7 +9,7 @@
   min-height: 100%;
   padding: 16px 12px;
   background: #ffffff;
-  border-right: 1px solid #e5e7eb;
+  border-right: 1px solid #e7e5eb;
   transition: width 180ms ease;
   width: 240px;
 }
@@ -25,7 +25,7 @@
 
 .sidebar-header h3 {
   margin: 0;
-  color: #1f2937;
+  color: #261f37;
   font-size: 18px;
   white-space: nowrap;
 }
@@ -38,14 +38,14 @@
   place-items: center;
   border: 0;
   border-radius: 8px;
-  color: #4b5563;
+  color: #524b63;
   background: transparent;
   cursor: pointer;
 }
 
 .collapse-button:hover,
 .collapse-button:focus-visible {
-  background: #f3f4f6;
+  background: #f4f3f6;
   outline: none;
 }
 
@@ -66,14 +66,14 @@
   min-height: 44px;
   padding: 0 12px;
   border-radius: 8px;
-  color: #4b5563;
+  color: #524b63;
   text-decoration: none;
 }
 
 .sidebar-menu a:hover,
 .sidebar-menu li.active a {
-  color: #4338ca;
-  background: #eef2ff;
+  color: #6438ca;
+  background: #f3eeff;
 }
 
 .sidebar.collapsed {
@@ -110,11 +110,38 @@
     height: auto;
     min-height: auto;
     border-right: 0;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e7e5eb;
   }
 
   .sidebar-menu {
     display: flex;
     gap: 8px;
   }
+}
+
+.sidebar { background: #fff; border: 0; box-shadow: var(--card-shadow); }
+.sidebar-menu a { border-radius: 14px; font-weight: 600; }
+.sidebar-menu li.active a { color: #fff; background: var(--brand-gradient); }
+.sidebar-menu a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* Phone: bottom tab bar */
+@media (max-width: 700px) {
+  .sidebar, .sidebar.collapsed {
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 24px 24px 0 0;
+  }
+  .sidebar-header { display: none; }
+  .sidebar-menu { overflow-x: auto; justify-content: safe center; }
+  .sidebar-menu li { flex: 1 0 64px; margin: 0; }
+  .sidebar-menu a, .sidebar.collapsed .sidebar-menu a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 54px;
+    padding: 4px;
+    font-size: 13px;
+    text-align: center;
+  }
+  .sidebar.collapsed .menu-label { display: inline; }
 }

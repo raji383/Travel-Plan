@@ -9,23 +9,23 @@
 
 .page-head h2 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 22px;
 }
 
 .page-head p {
   margin: 4px 0 0;
-  color: #68758a;
+  color: #655c7a;
   font-size: 14px;
 }
 
 .state {
   margin: 0;
   padding: 20px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
-  color: #68758a;
+  color: #655c7a;
   text-align: center;
 }
 
@@ -49,7 +49,7 @@
 
 .state.empty h3 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
 }
 
 .state.empty p {
@@ -65,20 +65,20 @@
 .filters button {
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 999px;
   background: #ffffff;
-  color: #475569;
+  color: #514769;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .filters button.active {
-  border-color: #2563eb;
-  background: #eef2ff;
-  color: #1d4ed8;
+  border-color: #6025eb;
+  background: #f3eeff;
+  color: #551dd8;
 }
 
 .summary {
@@ -91,19 +91,19 @@
   display: grid;
   gap: 4px;
   padding: 16px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
 }
 
 .metric strong {
-  color: #17233c;
+  color: #22173c;
   font-size: 26px;
 }
 
 .metric span {
-  color: #68758a;
-  font-size: 13px;
+  color: #655c7a;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -111,7 +111,7 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .notice.ok {
@@ -136,7 +136,7 @@
   display: grid;
   gap: 10px;
   padding: 16px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
 }
@@ -154,14 +154,14 @@
 }
 
 .report-top strong {
-  color: #17233c;
+  color: #22173c;
   font-size: 14px;
 }
 
 .report-top small,
 .report-top time {
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .report-meta {
@@ -173,9 +173,9 @@
 .status {
   padding: 3px 8px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 11px;
+  background: #f3f1f9;
+  color: #514769;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -185,8 +185,8 @@
 }
 
 .status.reviewed {
-  background: #e0f2fe;
-  color: #075985;
+  background: #b875fb;
+  color: #740cdc;
 }
 
 .status.resolved {
@@ -202,7 +202,7 @@
 .description,
 .admin-note {
   margin: 0;
-  color: #334155;
+  color: #3d3355;
   font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -212,8 +212,8 @@
 .admin-note {
   padding: 10px 12px;
   border-radius: 8px;
-  background: #f8fafc;
-  font-size: 13px;
+  background: #f9f8fc;
+  font-size: 14px;
 }
 
 .actions {
@@ -226,14 +226,14 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid #eef2f7;
+  border-top: 1px solid #f1eef7;
 }
 
 .edit-form label {
   display: grid;
   gap: 4px;
-  color: #475569;
-  font-size: 12px;
+  color: #514769;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -245,10 +245,10 @@
 .edit-form select,
 .edit-form textarea {
   padding: 8px 10px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .form-actions {
@@ -264,19 +264,19 @@
   border: 1px solid transparent;
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-secondary {
-  border-color: #e5eaf2;
+  border-color: #e9e5f2;
   background: #ffffff;
-  color: #334155;
+  color: #3d3355;
 }
 
 .btn-primary {
-  background: #2563eb;
+  background: #6025eb;
   color: #ffffff;
 }
 

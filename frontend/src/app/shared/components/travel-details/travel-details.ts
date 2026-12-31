@@ -57,12 +57,12 @@ interface CostPart {
 }
 
 const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
-  ['#2563eb', '#7c3aed'],
-  ['#0ea5e9', '#2563eb'],
-  ['#14b8a6', '#2563eb'],
+  ['#6025eb', '#7c3aed'],
+  ['#a95ef5', '#6025eb'],
+  ['#14b8a6', '#6025eb'],
   ['#f59e0b', '#ef4444'],
-  ['#6366f1', '#ec4899'],
-  ['#10b981', '#0ea5e9'],
+  ['#8e63f1', '#ec4899'],
+  ['#10b981', '#a95ef5'],
 ];
 
 const TRANSPORT_META: Record<TransportType, { label: string; icon: IconName }> = {

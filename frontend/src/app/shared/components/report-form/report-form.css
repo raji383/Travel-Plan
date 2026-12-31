@@ -17,7 +17,7 @@
   background: #ffffff;
   color: #b91c1c;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -42,8 +42,8 @@
 .report-form label {
   display: grid;
   gap: 6px;
-  color: #475569;
-  font-size: 13px;
+  color: #514769;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -51,17 +51,17 @@
   box-sizing: border-box;
   width: 100%;
   padding: 10px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
-  color: #0f172a;
+  font-size: 14px;
+  color: #170f2a;
   resize: vertical;
 }
 
 .report-form small {
-  color: #94a3b8;
-  font-size: 11px;
+  color: #635581;
+  font-size: 13px;
   font-weight: 400;
   text-align: right;
 }
@@ -70,7 +70,7 @@
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .report-message.ok {
@@ -96,15 +96,15 @@
   border: 1px solid transparent;
   border-radius: 8px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .report-cancel {
-  border-color: #e5eaf2;
+  border-color: #e9e5f2;
   background: #ffffff;
-  color: #334155;
+  color: #3d3355;
 }
 
 .report-submit {

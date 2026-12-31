@@ -16,14 +16,14 @@
 
 .payment-toolbar h2 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 18px;
 }
 
 .payment-toolbar p {
   margin: 5px 0 0;
-  color: #68758a;
-  font-size: 13px;
+  color: #655c7a;
+  font-size: 14px;
 }
 
 .create-button {
@@ -36,7 +36,7 @@
   padding: 0 14px;
   border: 0;
   border-radius: 9px;
-  background: #2563eb;
+  background: #6025eb;
   color: #ffffff;
   cursor: pointer;
   font: inherit;
@@ -45,7 +45,7 @@
 }
 
 .create-button:hover {
-  background: #1d4ed8;
+  background: #551dd8;
 }
 
 .create-button:focus-visible,
@@ -53,7 +53,7 @@
 .close-button:focus-visible,
 .cancel-button:focus-visible,
 .submit-button:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 30%);
+  outline: 3px solid rgb(96 37 235 / 30%);
   outline-offset: 2px;
 }
 
@@ -64,13 +64,13 @@
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 14px;
-  color: #68758a;
-  font-size: 13px;
+  color: #655c7a;
+  font-size: 14px;
 }
 
 .gateway-summary span {
   padding: 7px 11px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 8px;
   background: #ffffff;
 }
@@ -79,10 +79,10 @@
 
 .table-container {
   overflow-x: auto;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
-  box-shadow: 0 8px 24px rgb(22 42 79 / 5%);
+  box-shadow: 0 8px 24px rgb(39 22 79 / 5%);
 }
 
 .gateway-table {
@@ -94,10 +94,10 @@
 
 .gateway-table th {
   padding: 14px 16px;
-  border-bottom: 1px solid #e5eaf2;
-  background: #f8fafc;
-  color: #68758a;
-  font-size: 11px;
+  border-bottom: 1px solid #e9e5f2;
+  background: #f9f8fc;
+  color: #655c7a;
+  font-size: 13px;
   font-weight: 750;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -105,9 +105,9 @@
 
 .gateway-table td {
   padding: 15px 16px;
-  border-bottom: 1px solid #eef1f6;
-  color: #334155;
-  font-size: 13px;
+  border-bottom: 1px solid #f0eef6;
+  color: #3d3355;
+  font-size: 14px;
 }
 
 .gateway-table tbody tr:last-child td {
@@ -115,24 +115,24 @@
 }
 
 .gateway-table tbody tr:hover {
-  background: #fafcff;
+  background: #fcfaff;
 }
 
 .provider-name {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #17233c;
+  color: #22173c;
   font-weight: 750;
 }
 
 .provider-name .material-symbols-outlined {
-  color: #4338ca;
+  color: #6438ca;
   font-size: 20px;
 }
 
 .gateway-name {
-  color: #17233c !important;
+  color: #22173c !important;
   font-weight: 650;
 }
 
@@ -142,13 +142,13 @@
   align-items: center;
   padding: 5px 9px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 750;
 }
 
 .environment-badge {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #f4efff;
+  color: #551dd8;
 }
 
 .environment-badge.production {
@@ -162,12 +162,12 @@
 }
 
 .status-badge.disabled {
-  background: #f1f5f9;
-  color: #64748b;
+  background: #f3f1f9;
+  color: #645a7d;
 }
 
 .date-cell {
-  color: #68758a !important;
+  color: #655c7a !important;
 }
 
 .table-actions {
@@ -179,18 +179,18 @@
 .action-button {
   min-height: 34px;
   padding: 0 10px;
-  border: 1px solid #d9e0eb;
+  border: 1px solid #ded9eb;
   border-radius: 7px;
   background: #ffffff;
-  color: #334155;
+  color: #3d3355;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
 }
 
 .action-button:hover {
-  background: #f8fafc;
+  background: #f9f8fc;
 }
 
 .delete-button {
@@ -211,38 +211,38 @@
   place-content: center;
   justify-items: center;
   padding: 24px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
   text-align: center;
 }
 
 .empty-state {
-  box-shadow: 0 8px 24px rgb(22 42 79 / 5%);
+  box-shadow: 0 8px 24px rgb(39 22 79 / 5%);
 }
 
 .empty-state>.material-symbols-outlined {
   margin-bottom: 10px;
-  color: #4338ca;
+  color: #6438ca;
   font-size: 38px;
 }
 
 .empty-state h3 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 17px;
 }
 
 .empty-state p {
   margin: 7px 0 16px;
-  color: #68758a;
-  font-size: 13px;
+  color: #655c7a;
+  font-size: 14px;
 }
 
 .status-message {
   min-height: 120px;
   margin: 0;
-  color: #68758a;
+  color: #655c7a;
 }
 
 .error-message {
@@ -253,7 +253,7 @@
   margin-top: 10px;
   border: 0;
   background: transparent;
-  color: #2563eb;
+  color: #6025eb;
   cursor: pointer;
   font: inherit;
   font-weight: 700;
@@ -269,7 +269,7 @@
   overflow-y: auto;
   place-items: center;
   padding: 24px;
-  background: rgb(15 23 42 / 52%);
+  background: rgb(23 15 42 / 52%);
 }
 
 .gateway-dialog {
@@ -278,10 +278,10 @@
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   padding: 28px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 24px 70px rgb(15 23 42 / 24%);
+  box-shadow: 0 24px 70px rgb(23 15 42 / 24%);
 }
 
 .dialog-header {
@@ -294,15 +294,15 @@
 
 .eyebrow {
   margin: 0 0 6px;
-  color: #2563eb;
-  font-size: 11px;
+  color: #6025eb;
+  font-size: 13px;
   font-weight: 750;
   letter-spacing: 0.12em;
 }
 
 .dialog-header h2 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 23px;
   letter-spacing: -0.035em;
 }
@@ -316,13 +316,13 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #64748b;
+  color: #645a7d;
   cursor: pointer;
 }
 
 .close-button:hover {
-  background: #f1f5f9;
-  color: #17233c;
+  background: #f3f1f9;
+  color: #22173c;
 }
 
 .close-button:disabled {
@@ -343,8 +343,8 @@
 .form-field>label {
   display: block;
   margin-bottom: 7px;
-  color: #25334b;
-  font-size: 13px;
+  color: #30254b;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -354,25 +354,25 @@
   width: 100%;
   min-height: 42px;
   padding: 0 11px;
-  border: 1px solid #d9e0eb;
+  border: 1px solid #ded9eb;
   border-radius: 8px;
   outline: none;
   background: #ffffff;
-  color: #17233c;
+  color: #22173c;
   font: inherit;
   font-size: 14px;
 }
 
 .form-field input:focus,
 .form-field select:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgb(37 99 235 / 13%);
+  border-color: #6025eb;
+  box-shadow: 0 0 0 3px rgb(96 37 235 / 13%);
 }
 
 .field-error {
   margin: 6px 0 0;
   color: #b42318;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .status-field {
@@ -392,19 +392,19 @@
 .toggle-control input {
   width: 17px;
   height: 17px;
-  accent-color: #2563eb;
+  accent-color: #6025eb;
 }
 
 .toggle-control span {
-  color: #334155;
-  font-size: 13px;
+  color: #3d3355;
+  font-size: 14px;
   font-weight: 650;
 }
 
 .field-hint {
   margin: 6px 0 0;
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .form-error {
@@ -413,7 +413,7 @@
   border-radius: 8px;
   background: #fef2f2;
   color: #b42318;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .dialog-actions {
@@ -435,23 +435,23 @@
 }
 
 .cancel-button {
-  border: 1px solid #d9e0eb;
+  border: 1px solid #ded9eb;
   background: #ffffff;
-  color: #334155;
+  color: #3d3355;
 }
 
 .cancel-button:hover:not(:disabled) {
-  background: #f8fafc;
+  background: #f9f8fc;
 }
 
 .submit-button {
   border: 0;
-  background: #2563eb;
+  background: #6025eb;
   color: #ffffff;
 }
 
 .submit-button:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #551dd8;
 }
 
 .submit-button:disabled,
@@ -470,7 +470,7 @@
   .create-button {
     min-height: 38px;
     padding-inline: 10px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .gateway-table {

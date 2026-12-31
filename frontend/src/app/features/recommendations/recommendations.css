@@ -4,7 +4,7 @@
 
 .recommendations-page {
   width: 100%;
-  color: #17233c;
+  color: #22173c;
 }
 
 .page-header {
@@ -16,8 +16,8 @@
 }
 
 .eyebrow {
-  color: #6366f1;
-  font-size: 11px;
+  color: #8e63f1;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.12em;
 }
@@ -30,7 +30,7 @@
 
 .page-header p {
   margin: 7px 0 0;
-  color: #68758a;
+  color: #655c7a;
   font-size: 14px;
 }
 
@@ -41,18 +41,18 @@
   justify-content: center;
   gap: 7px;
   padding: 0 13px;
-  border: 1px solid #d9e0eb;
+  border: 1px solid #ded9eb;
   border-radius: 9px;
   background: #ffffff;
-  color: #334155;
+  color: #3d3355;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
 .refresh-button:hover:not(:disabled) {
-  background: #f8fafc;
+  background: #f9f8fc;
 }
 
 .refresh-button:disabled {
@@ -64,7 +64,7 @@
   display: flex;
   gap: 8px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #e5eaf2;
+  border-bottom: 1px solid #e9e5f2;
 }
 
 .tabs button {
@@ -76,20 +76,20 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
-  color: #68758a;
+  color: #655c7a;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
 .tabs button.active {
-  border-bottom-color: #4f46e5;
-  color: #3730a3;
+  border-bottom-color: #7646e5;
+  color: #5330a3;
 }
 
 .tabs button:hover {
-  color: #3730a3;
+  color: #5330a3;
 }
 
 .tabs .material-symbols-outlined {
@@ -102,8 +102,8 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 13px;
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .recommendation-grid {
@@ -118,10 +118,10 @@
   min-width: 0;
   flex-direction: column;
   padding: 19px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 14px;
   background: #ffffff;
-  box-shadow: 0 5px 18px rgb(22 42 79 / 4%);
+  box-shadow: 0 5px 18px rgb(39 22 79 / 4%);
 }
 
 .card-topline,
@@ -136,8 +136,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #4f46e5;
-  font-size: 11px;
+  color: #7646e5;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -148,15 +148,15 @@
 }
 
 .duration-label {
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
   font-weight: 650;
 }
 
 .recommendation-card > h2,
 .history-heading h2 {
   margin: 14px 0 7px;
-  color: #17233c;
+  color: #22173c;
   font-size: 18px;
   line-height: 1.35;
 }
@@ -167,15 +167,15 @@
   align-items: center;
   gap: 7px;
   margin: 0;
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .destination-line .material-symbols-outlined,
 .travel-dates .material-symbols-outlined {
   flex: 0 0 auto;
-  color: #6366f1;
+  color: #8e63f1;
   font-size: 17px;
 }
 
@@ -191,14 +191,14 @@
   gap: 12px;
   margin-top: 17px;
   padding: 12px 0;
-  border-top: 1px solid #eef1f6;
-  border-bottom: 1px solid #eef1f6;
-  color: #68758a;
-  font-size: 12px;
+  border-top: 1px solid #f0eef6;
+  border-bottom: 1px solid #f0eef6;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .price-line strong {
-  color: #17233c;
+  color: #22173c;
   font-size: 18px;
   font-weight: 800;
 }
@@ -210,8 +210,8 @@
 .card-section h3,
 .reasons-section h3 {
   margin: 0 0 8px;
-  color: #475569;
-  font-size: 11px;
+  color: #514769;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -228,22 +228,22 @@
   padding: 5px 9px;
   overflow-wrap: anywhere;
   border-radius: 7px;
-  background: #eef2ff;
-  color: #4338ca;
-  font-size: 11px;
+  background: #f3eeff;
+  color: #6438ca;
+  font-size: 13px;
   font-weight: 650;
 }
 
 .muted-tag {
-  background: #f1f5f9;
-  color: #475569;
+  background: #f3f1f9;
+  color: #514769;
 }
 
 .reasons-section {
   margin-top: 16px;
   padding: 12px;
   border-radius: 10px;
-  background: #f8fafc;
+  background: #f9f8fc;
 }
 
 .reasons-section ul {
@@ -251,8 +251,8 @@
   gap: 6px;
   margin: 0;
   padding-left: 17px;
-  color: #526176;
-  font-size: 12px;
+  color: #5d5276;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -263,14 +263,14 @@
   gap: 8px;
   margin-top: auto;
   padding-top: 18px;
-  color: #4338ca;
-  font-size: 13px;
+  color: #6438ca;
+  font-size: 14px;
   font-weight: 750;
   text-decoration: none;
 }
 
 .card-link:hover {
-  color: #312e81;
+  color: #472e81;
   text-decoration: underline;
 }
 
@@ -294,17 +294,17 @@
 .history-heading p,
 .history-meta {
   margin: 0;
-  color: #68758a;
-  font-size: 12px;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .status-pill {
   flex: 0 0 auto;
   padding: 5px 9px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 11px;
+  background: #f3f1f9;
+  color: #514769;
+  font-size: 13px;
   font-weight: 750;
 }
 
@@ -317,7 +317,7 @@
   align-items: center;
   gap: 3px;
   margin-top: 12px;
-  color: #cbd5e1;
+  color: #d2cbe1;
   font-size: 17px;
 }
 
@@ -327,14 +327,14 @@
 
 .rating-value {
   margin-left: 5px;
-  color: #68758a;
-  font-size: 11px;
+  color: #655c7a;
+  font-size: 13px;
 }
 
 .history-comment {
   margin: 10px 0 0;
-  color: #526176;
-  font-size: 13px;
+  color: #5d5276;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -347,28 +347,28 @@
   gap: 9px;
   margin: 0;
   padding: 25px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 13px;
   background: #ffffff;
-  color: #68758a;
+  color: #655c7a;
   text-align: center;
 }
 
 .empty-state > .material-symbols-outlined {
-  color: #6366f1;
+  color: #8e63f1;
   font-size: 40px;
 }
 
 .empty-state h2 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 18px;
 }
 
 .empty-state p {
   max-width: 45ch;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -380,15 +380,15 @@
   margin-top: 6px;
   padding: 0 14px;
   border-radius: 8px;
-  background: #4f46e5;
+  background: #7646e5;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 750;
   text-decoration: none;
 }
 
 .primary-link:hover {
-  background: #4338ca;
+  background: #6438ca;
 }
 
 .error-state {
@@ -398,10 +398,10 @@
 .error-state button {
   border: 0;
   background: transparent;
-  color: #4338ca;
+  color: #6438ca;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 750;
 }
 
@@ -410,7 +410,7 @@
 .error-state button:focus-visible,
 .card-link:focus-visible,
 .primary-link:focus-visible {
-  outline: 3px solid rgb(79 70 229 / 28%);
+  outline: 3px solid rgb(118 70 229 / 28%);
   outline-offset: 3px;
 }
 
@@ -440,7 +440,7 @@
     flex: 1 1 0;
     justify-content: center;
     padding: 0 8px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .recommendation-card,

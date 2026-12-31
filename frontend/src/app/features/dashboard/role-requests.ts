@@ -34,7 +34,7 @@ import { AdminService, RoleChangeRequest } from '../../core/services/admin.servi
       }
     </section>
   `,
-  styles: [`.requests{display:grid;gap:14px}.request-card{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px;border:1px solid #e5eaf2;border-radius:12px;background:white}.request-card h3,.request-card p{margin:0 0 5px}.request-card small{color:#68758a}.actions{display:flex;gap:8px}button{border:0;border-radius:8px;padding:9px 14px;background:#2563eb;color:white;font-weight:700;cursor:pointer}.reject{background:#e5eaf2;color:#344054}@media(max-width:600px){.request-card{align-items:flex-start;flex-direction:column}}`],
+  styles: [`.requests{display:grid;gap:14px}.request-card{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px;border:1px solid #e9e5f2;border-radius:12px;background:white}.request-card h3,.request-card p{margin:0 0 5px}.request-card small{color:#655c7a}.actions{display:flex;gap:8px}button{border:0;border-radius:8px;padding:9px 14px;background:#6025eb;color:white;font-weight:700;cursor:pointer}.reject{background:#e9e5f2;color:#3e3454}@media(max-width:600px){.request-card{align-items:flex-start;flex-direction:column}}`],
   imports: [DatePipe],
 })
 export class RoleRequests {

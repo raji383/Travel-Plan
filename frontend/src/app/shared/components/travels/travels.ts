@@ -26,12 +26,12 @@ interface TransportOption {
 
 /** Soft, travel-flavoured gradients used when a travel has no cover image. */
 const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
-  ['#2563eb', '#7c3aed'], // dusk
-  ['#0ea5e9', '#2563eb'], // open sea
-  ['#14b8a6', '#2563eb'], // lagoon
+  ['#6025eb', '#7c3aed'], // dusk
+  ['#a95ef5', '#6025eb'], // open sea
+  ['#14b8a6', '#6025eb'], // lagoon
   ['#f59e0b', '#ef4444'], // sunset
-  ['#6366f1', '#ec4899'], // twilight
-  ['#10b981', '#0ea5e9'], // tropics
+  ['#8e63f1', '#ec4899'], // twilight
+  ['#10b981', '#a95ef5'], // tropics
 ];
 @Component({
   imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, ConfirmDialog],

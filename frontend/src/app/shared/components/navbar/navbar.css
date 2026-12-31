@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e7e5eb;
   background: #ffffff;
 }
 
@@ -19,7 +19,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #17233c;
+  color: #22173c;
   text-decoration: none;
   font-weight: 750;
 }
@@ -30,7 +30,7 @@
   height: 36px;
   place-items: center;
   border-radius: 10px;
-  background: #2563eb;
+  background: #6025eb;
   color: #ffffff;
   font-size: 18px;
 }
@@ -48,14 +48,14 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #25334b;
+  color: #30254b;
   cursor: pointer;
   font: inherit;
 }
 
 .account-button:hover,
 .account-button:focus-visible {
-  background: #f3f4f6;
+  background: #f4f3f6;
   outline: none;
 }
 
@@ -65,8 +65,8 @@
   height: 34px;
   place-items: center;
   border-radius: 50%;
-  background: #eef2ff;
-  color: #4338ca;
+  background: #f3eeff;
+  color: #6438ca;
   font-size: 14px;
   font-weight: 700;
 }
@@ -86,10 +86,10 @@
   right: 0;
   width: 180px;
   padding: 6px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #e7e5eb;
   border-radius: 10px;
   background: #ffffff;
-  box-shadow: 0 12px 32px rgb(15 23 42 / 12%);
+  box-shadow: 0 12px 32px rgb(23 15 42 / 12%);
 }
 
 .account-menu button,
@@ -103,7 +103,7 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #334155;
+  color: #3d3355;
   cursor: pointer;
   font: inherit;
   text-align: left;
@@ -114,7 +114,7 @@
 .account-menu button:focus-visible,
 .account-menu a:hover,
 .account-menu a:focus-visible {
-  background: #f3f4f6;
+  background: #f4f3f6;
   outline: none;
 }
 
@@ -127,3 +127,11 @@
     display: none;
   }
 }
+
+.navbar { border: 0; border-radius: 0 0 24px 24px; background: var(--brand-gradient); }
+.brand, .account-button { color: #fff; }
+.brand-mark { background: rgb(255 255 255 / 18%); border-radius: 12px; }
+.account-button { border-radius: 999px; }
+.account-button:hover, .account-button:focus-visible { background: rgb(255 255 255 / 16%); }
+.account-button:focus-visible { outline: 2px solid #fff; }
+.account-menu { border: 0; border-radius: 16px; box-shadow: var(--card-shadow); }
