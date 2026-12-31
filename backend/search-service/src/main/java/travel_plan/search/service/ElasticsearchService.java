@@ -200,6 +200,21 @@ public class ElasticsearchService {
     }
 
     @Transactional
+    public int reindex() {
+        List<TravelDocument> documents = travelSummaryClient.getAllTravelDocuments();
+        int indexed = 0;
+        for (TravelDocument document : documents) {
+            if (document == null || document.getId() == null) {
+                continue;
+            }
+            travelDocumentRepository.save(document);
+            indexed++;
+        }
+        log.info("Reindexed {} travels into Elasticsearch", indexed);
+        return indexed;
+    }
+
+    @Transactional
     public void index(TravelDocument document) {
         if (document == null) {
             return;

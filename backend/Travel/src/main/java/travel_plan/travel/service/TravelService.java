@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -148,6 +149,13 @@ public class TravelService {
     }
 
     @Transactional(readOnly = true)
+    public List<TravelIndexDocument> getAllIndexDocuments() {
+        return travelRepository.findAll().stream()
+                .map(travelIndexDocumentMapper::toDocument)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public boolean hasPublishedTravels(String managerId) {
         return travelRepository.existsByCreatedByAndStatus(managerId, TravelStatus.PUBLISHED);
     }
@@ -176,7 +184,8 @@ public class TravelService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        List<Travel> travels = travelRepository.findAllById(ids);
+        Map<UUID, Travel> travelsById = travelRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Travel::getId, travel -> travel, (first, ignored) -> first));
         Map<UUID, Long> destinationCounts = destinationRepository.countByTravelIds(ids).stream()
                 .collect(Collectors.toMap(
                         DestinationRepository.TravelCount::getTravelId,
@@ -186,7 +195,9 @@ public class TravelService {
                         MediaRepository.TravelMedia::getTravelId,
                         MediaRepository.TravelMedia::getMediaUrl,
                         (first, ignored) -> first));
-        return travels.stream()
+        return ids.stream()
+                .map(travelsById::get)
+                .filter(Objects::nonNull)
                 .map(travel -> new TravelSummaryDto(
                         travel.getId(),
                         travel.getTitle(),
@@ -263,9 +274,9 @@ public class TravelService {
         travel.setUpdatedBy(adminId);
         travelRepository.save(travel);
         travelEventOutboxService.enqueueUpsert(travel);
-        subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
         searchIndexingClient.indexTravel(travel.getId(), document);
+        subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         return "Travel canceled successfully";
     }
 
@@ -305,11 +316,11 @@ public class TravelService {
         travel.setStatus(nextStatus);
         travel.setUpdatedBy(adminId);
         travelEventOutboxService.enqueueUpsert(travel);
+        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
+        searchIndexingClient.indexTravel(travel.getId(), document);
         if (nextStatus == TravelStatus.CANCELLED) {
             subscriptionService.cancelAllForTravel(travel.getId(), adminId);
         }
-        TravelIndexDocument document = travelIndexDocumentMapper.toDocument(travel);
-        searchIndexingClient.indexTravel(travel.getId(), document);
     }
 
     private void validateReadyToPublish(Travel travel) {

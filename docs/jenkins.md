@@ -94,9 +94,9 @@ flowchart LR
 
 | Stage | Branch/action |
 |---|---|
-| Build | `main`, `Ansible`, or change request with `DEPLOY` |
-| Test | `main`, `Ansible`, or change request with `DEPLOY` |
-| SonarQube | `main`, `Ansible`, or change request with `DEPLOY` |
+| Build | `main` or change request with `DEPLOY` |
+| Test | `main` or change request with `DEPLOY` |
+| SonarQube | `main` or change request with `DEPLOY` |
 | Docker Build | `main` with `DEPLOY` |
 | Production Deploy | `main` with `DEPLOY` |
 | Rollback | `main` with `ROLLBACK` |

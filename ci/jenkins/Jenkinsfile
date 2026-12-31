@@ -36,7 +36,13 @@ pipeline {
         //CI
         stage('Build') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        changeRequest()
+                    }
+                    expression { params.ACTION == 'DEPLOY' }
+                }
             }
             steps {
                 script {
@@ -50,7 +56,13 @@ pipeline {
 
         stage('Test') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        changeRequest()
+                    }
+                    expression { params.ACTION == 'DEPLOY' }
+                }
             }
             steps {
                 script {

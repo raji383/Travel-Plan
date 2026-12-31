@@ -28,23 +28,41 @@ class TravelOutboxBackfillServiceTest {
     @Test
     void backfillEnqueuesExistingTravelsWithoutOutboxEventAndIsIdempotent() {
         Travel existing = travel(UUID.randomUUID());
+        Travel missingIndex = travel(UUID.randomUUID());
         Travel alreadyScheduled = travel(UUID.randomUUID());
         Travel withoutId = new Travel();
-        when(travelRepository.findAll()).thenReturn(List.of(existing, alreadyScheduled, withoutId));
+        when(travelRepository.findAll())
+                .thenReturn(List.of(existing, missingIndex, alreadyScheduled, withoutId));
         when(outboxEventRepository.existsByAggregateIdAndEventType(
                 existing.getId(), OutboxEvent.EVENT_TYPE_UPSERTED))
                 .thenReturn(false, true);
         when(outboxEventRepository.existsByAggregateIdAndEventType(
+                existing.getId(), OutboxEvent.EVENT_TYPE_INDEX_UPSERTED))
+                .thenReturn(true);
+        when(outboxEventRepository.existsByAggregateIdAndEventType(
+                missingIndex.getId(), OutboxEvent.EVENT_TYPE_UPSERTED))
+                .thenReturn(true);
+        when(outboxEventRepository.existsByAggregateIdAndEventType(
+                missingIndex.getId(), OutboxEvent.EVENT_TYPE_INDEX_UPSERTED))
+                .thenReturn(false, true);
+        when(outboxEventRepository.existsByAggregateIdAndEventType(
                 alreadyScheduled.getId(), OutboxEvent.EVENT_TYPE_UPSERTED))
+                .thenReturn(true);
+        when(outboxEventRepository.existsByAggregateIdAndEventType(
+                alreadyScheduled.getId(), OutboxEvent.EVENT_TYPE_INDEX_UPSERTED))
                 .thenReturn(true);
 
         int firstRun = service.backfillExistingTravels();
         int secondRun = service.backfillExistingTravels();
 
-        assertThat(firstRun).isEqualTo(1);
+        assertThat(firstRun).isEqualTo(2);
         assertThat(secondRun).isZero();
         verify(outboxService, times(1)).enqueueUpsert(existing);
+        verify(outboxService, never()).enqueueSearchIndexUpsert(existing);
+        verify(outboxService, never()).enqueueUpsert(missingIndex);
+        verify(outboxService, times(1)).enqueueSearchIndexUpsert(missingIndex);
         verify(outboxService, never()).enqueueUpsert(alreadyScheduled);
+        verify(outboxService, never()).enqueueSearchIndexUpsert(alreadyScheduled);
         verify(outboxService, never()).enqueueUpsert(withoutId);
     }
 

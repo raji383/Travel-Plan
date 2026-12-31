@@ -315,20 +315,20 @@ flowchart LR
 #### TODO 17 – Preserve Elasticsearch result ordering (`Implementation issue`)
 In `TravelService.getTravelSummariesByIds()`, `travelRepository.findAllById(ids)` does not guarantee that the returned entities retain the ordering of the input IDs already sorted by Elasticsearch.
 - **What you should do:**
-  - [ ] Build a map of fetched travels by UUID.
-  - [ ] Iterate over the original Elasticsearch ID list.
-  - [ ] Reconstruct the response in the same order.
-  - [ ] Add tests for date sorting and price sorting.
+  - [x] Build a map of fetched travels by UUID.
+  - [x] Iterate over the original Elasticsearch ID list.
+  - [x] Reconstruct the response in the same order.
+  - [x] Add tests for date sorting and price sorting.
 
 #### TODO 18 – Make Elasticsearch indexing reliable
 Your current `SearchIndexingClient` makes synchronous HTTP calls from Travel Service.
 - **What you should do:**
-  - [ ] Review indexing for all travel-related changes (creation, update, publication, cancellation, archiving, and destination/activity/transportation/accommodation modifications).
-  - [ ] Implement reliable asynchronous indexing through an outbox/Kafka workflow.
-  - [ ] Add retry handling and dead-letter handling.
-  - [ ] Implement a real reindex operation.
-  - [ ] Ensure indexing failure does not unexpectedly roll back a valid travel modification.
-  - [ ] Add recovery tests.
+  - [x] Review indexing for all travel-related changes (creation, update, publication, cancellation, archiving, and destination/activity/transportation/accommodation modifications).
+  - [x] Implement reliable asynchronous indexing through an outbox/Kafka workflow.
+  - [x] Add retry handling and dead-letter handling.
+  - [x] Implement a real reindex operation.
+  - [x] Ensure indexing failure does not unexpectedly roll back a valid travel modification.
+  - [x] Add recovery tests.
 
 #### TODO 19 – Verify Elasticsearch index mappings and fallback behavior
 - **What you should do:**

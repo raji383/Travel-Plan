@@ -638,6 +638,25 @@ class TravelServiceTest {
     }
 
     @Test
+    void getTravelSummariesByIdsPreservesRequestedIdOrder() {
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        UUID missingId = UUID.randomUUID();
+        Travel first = travel(firstId, "First");
+        Travel second = travel(secondId, "Second");
+        List<UUID> ids = List.of(secondId, firstId, missingId);
+
+        when(travelRepository.findAllById(ids)).thenReturn(List.of(first, second));
+        when(destinationRepository.countByTravelIds(ids)).thenReturn(List.of());
+        when(mediaRepository.findTravelMediaByTravelIds(ids)).thenReturn(List.of());
+
+        List<TravelSummaryDto> summaries = travelService.getTravelSummariesByIds(ids);
+
+        assertThat(summaries).extracting(TravelSummaryDto::id)
+                .containsExactly(secondId, firstId);
+    }
+
+    @Test
     void getByIdAllowsManagersToActAsTravelersButKeepsPrivateTravelsOwned() {
         UUID travelId = UUID.randomUUID();
         Travel travel = travel(travelId, "Travel");

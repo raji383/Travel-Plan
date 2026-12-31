@@ -34,6 +34,14 @@ public class TravelOutboxBackfillService {
                             travel.getId(),
                             OutboxEvent.EVENT_TYPE_UPSERTED);
             if (alreadyScheduled) {
+                boolean indexScheduled = outboxEventRepository
+                        .existsByAggregateIdAndEventType(
+                                travel.getId(),
+                                OutboxEvent.EVENT_TYPE_INDEX_UPSERTED);
+                if (!indexScheduled) {
+                    travelEventOutboxService.enqueueSearchIndexUpsert(travel);
+                    created++;
+                }
                 continue;
             }
             travelEventOutboxService.enqueueUpsert(travel);
