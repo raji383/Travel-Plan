@@ -43,7 +43,7 @@ class JwtAuthFilterTest {
 
     @Test
     void rejectsShortSigningSecret() {
-        assertThatThrownBy(() -> new JwtAuthFilter("short"))
+        assertThatThrownBy(() -> new JwtAuthFilter("short", ""))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("32 bytes");
     }
@@ -58,7 +58,7 @@ class JwtAuthFilterTest {
                 .compact();
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertThat(auth).isInstanceOf(UsernamePasswordAuthenticationToken.class);
@@ -78,7 +78,7 @@ class JwtAuthFilterTest {
                 .compact();
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication())
                 .extracting("principal")
@@ -98,7 +98,7 @@ class JwtAuthFilterTest {
                 .compact();
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication().getAuthorities()).isEmpty();
         verify(filterChain).doFilter(request, response);
@@ -109,7 +109,7 @@ class JwtAuthFilterTest {
         SecurityContextHolder.clearContext();
         when(request.getHeader("Authorization")).thenReturn(null);
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         verify(filterChain).doFilter(request, response);
@@ -118,7 +118,7 @@ class JwtAuthFilterTest {
                 "existing", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         when(request.getHeader("Authorization")).thenReturn("Basic abc");
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("existing");
     }
@@ -129,7 +129,7 @@ class JwtAuthFilterTest {
                 "previous", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
         when(request.getHeader("Authorization")).thenReturn("Bearer invalid.jwt.token");
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("previous");
         verify(filterChain).doFilter(request, response);
@@ -146,7 +146,7 @@ class JwtAuthFilterTest {
                 .compact();
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
 
-        new JwtAuthFilter(SECRET).doFilterInternal(request, response, filterChain);
+        new JwtAuthFilter(SECRET, "").doFilterInternal(request, response, filterChain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName())
                 .isEqualTo("travel-service");

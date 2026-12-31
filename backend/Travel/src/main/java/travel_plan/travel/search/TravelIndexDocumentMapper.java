@@ -26,7 +26,9 @@ public class TravelIndexDocumentMapper {
         document.setEndDate(travel.getEndDate());
         document.setBasePrice(travel.getBasePrice());
         document.setDiscountPercent(travel.getDiscountPercent());
-        document.setFinalPrice(travel.getFinalPrice());
+        if (travel.getBasePrice() != null) {
+            document.setFinalPrice(travel.getFinalPrice());
+        }
         document.setCurrency(travel.getCurrency());
         document.setCreatedAt(travel.getCreatedAt());
 

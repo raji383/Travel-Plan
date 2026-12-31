@@ -33,14 +33,14 @@ class TravelSummaryClientTest {
     @Test
     void getTravelSummariesByIdsReturnsEmptyForNullOrEmptyIds() {
         var builder = mock(RestClient.Builder.class);
-        when(builder.baseUrl("http://travel")).thenReturn(builder);
+        when(builder.baseUrl("http://travel:8080")).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
         var client = new TravelSummaryClient(builder, "internal-test");
 
         assertThat(client.getTravelSummariesByIds(null)).isEmpty();
         assertThat(client.getTravelSummariesByIds(List.of())).isEmpty();
         verifyNoInteractions(restClient);
-        verify(builder).baseUrl("http://travel");
+        verify(builder).baseUrl("http://travel:8080");
         verify(builder).build();
     }
 
@@ -54,7 +54,7 @@ class TravelSummaryClientTest {
                 TravelStatus.PUBLISHED, 2, "media-url"));
 
         var builder = mock(RestClient.Builder.class);
-        when(builder.baseUrl("http://travel")).thenReturn(builder);
+        when(builder.baseUrl("http://travel:8080")).thenReturn(builder);
         when(builder.build()).thenReturn(restClient);
         when(restClient.get()).thenReturn(requestHeadersUriSpec);
         when(requestHeadersUriSpec.uri("/internal/travels/summaries?ids={ids}",

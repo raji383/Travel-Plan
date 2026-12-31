@@ -27,13 +27,16 @@ import java.util.stream.Collectors;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final SecretKey signingKey;
+    private final String internalToken;
 
-    public JwtAuthFilter(@Value("${jwt.secret}") String secretKey) {
+    public JwtAuthFilter(@Value("${jwt.secret}") String secretKey,
+            @Value("${INTERNAL_TOKEN:}") String internalToken) {
         byte[] bytes = secretKey.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("jwt.secret must be at least 32 bytes");
         }
         this.signingKey = Keys.hmacShaKeyFor(bytes);
+        this.internalToken = internalToken;
     }
 
     @Override
@@ -43,6 +46,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
 
         String authHeader = request.getHeader("Authorization");
+        String internalTokenHeader = request.getHeader("X-Internal-Token");
+
+        if (internalTokenHeader != null && internalTokenHeader.equals(internalToken)) {
+            var auth = new UsernamePasswordAuthenticationToken(
+                    "internal-service", null,
+                    List.of(new SimpleGrantedAuthority("ROLE_INTERNAL_SERVICE")));
+            SecurityContextHolder.getContext().setAuthentication(auth);
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         if (SecurityContextHolder.getContext().getAuthentication() == null
                 && authHeader != null && authHeader.startsWith("Bearer ")) {

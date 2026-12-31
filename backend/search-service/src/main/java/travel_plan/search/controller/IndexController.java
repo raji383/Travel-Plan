@@ -36,9 +36,7 @@ public class IndexController {
     }
 
     @PostMapping("/reindex")
-    public ResponseEntity<Void> reindex() {
-        // Reindex is triggered externally or via a scheduled job.
-        // This endpoint signals the search-service to begin a full reindex.
-        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+    public ResponseEntity<Integer> reindex() {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(elasticsearchService.reindex());
     }
 }

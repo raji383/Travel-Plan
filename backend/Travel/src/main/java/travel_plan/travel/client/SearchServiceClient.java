@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -19,10 +20,14 @@ import travel_plan.travel.model.enums.TransportType;
 public class SearchServiceClient {
 
     private final RestClient restClient;
+    private final String internalToken;
 
-    public SearchServiceClient(RestClient.Builder builder) {
+    public SearchServiceClient(RestClient.Builder builder,
+            @Value("${INTERNAL_TOKEN:}") String internalToken) {
+        this.internalToken = internalToken;
         this.restClient = builder
-                .baseUrl("http://search-service")
+                .baseUrl("http://search-service:8085")
+                .defaultHeader("X-Internal-Token", internalToken)
                 .build();
     }
 

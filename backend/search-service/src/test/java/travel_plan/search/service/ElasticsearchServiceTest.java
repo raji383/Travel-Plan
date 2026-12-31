@@ -19,9 +19,11 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
@@ -80,6 +82,54 @@ class ElasticsearchServiceTest {
         assertThat(result.totalElements()).isEqualTo(5);
         assertThat(result.totalPages()).isEqualTo(3);
         verify(travelSummaryClient).getTravelSummariesByIds(List.of(travelId));
+    }
+
+    @Test
+    void searchSortsByDateByDefaultAndPreservesHitOrder() {
+        UUID laterId = UUID.randomUUID();
+        UUID earlierId = UUID.randomUUID();
+        TravelSummaryDto later = summary(laterId, "Later");
+        TravelSummaryDto earlier = summary(earlierId, "Earlier");
+        whenSearchHits(List.of(document(laterId, "Later"), document(earlierId, "Earlier")), 2);
+        when(travelSummaryClient.getTravelSummariesByIds(List.of(laterId, earlierId)))
+                .thenReturn(List.of(later, earlier));
+
+        var result = elasticsearchService.search(
+                null, null, null, null, null, null, null, null, "date", 0, 10);
+
+        assertThat(result.content()).containsExactly(later, earlier);
+        NativeQuery query = captureSearchQuery();
+        Sort sort = query.getPageable().getSort();
+        assertThat(sort.getOrderFor("startDate")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.ASC);
+        assertThat(sort.getOrderFor("createdAt")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    void searchSortsByPriceAscendingAndDescending() {
+        whenSearchHits(List.of(), 0);
+        when(travelSummaryClient.getTravelSummariesByIds(List.of())).thenReturn(List.of());
+
+        elasticsearchService.search(
+                null, null, null, null, null, null, null, null, "price-asc", 0, 10);
+        Sort ascending = captureSearchQuery().getPageable().getSort();
+        assertThat(ascending.getOrderFor("finalPrice")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.ASC);
+        assertThat(ascending.getOrderFor("startDate")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.ASC);
+        assertThat(ascending.getOrderFor("createdAt")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.DESC);
+
+        elasticsearchService.search(
+                null, null, null, null, null, null, null, null, "price-desc", 0, 10);
+        Sort descending = captureSearchQuery().getPageable().getSort();
+        assertThat(descending.getOrderFor("finalPrice")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.DESC);
+        assertThat(descending.getOrderFor("startDate")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.ASC);
+        assertThat(descending.getOrderFor("createdAt")).isNotNull()
+                .extracting(Sort.Order::getDirection).isEqualTo(Sort.Direction.DESC);
     }
 
     @Test
@@ -239,6 +289,13 @@ class ElasticsearchServiceTest {
         elasticsearchService.indexById(travelId);
         elasticsearchService.delete(travelId);
         verify(travelDocumentRepository).deleteById(travelId);
+    }
+
+    private NativeQuery captureSearchQuery() {
+        ArgumentCaptor<NativeQuery> queryCaptor = ArgumentCaptor.forClass(NativeQuery.class);
+        verify(elasticsearchOperations, org.mockito.Mockito.atLeastOnce())
+                .search(queryCaptor.capture(), eq(TravelDocument.class));
+        return queryCaptor.getValue();
     }
 
     @SuppressWarnings("unchecked")

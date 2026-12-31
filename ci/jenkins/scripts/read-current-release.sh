@@ -25,12 +25,18 @@ if [[ ! -d "${RELEASE_DIR}" ]]; then
 fi
 
 if [[ ! -s "${CURRENT_FILE}" ]]; then
+  if [[ "${ALLOW_MISSING}" == true ]]; then
+    exit 0
+  fi
   echo "Current release file is missing or empty: ${CURRENT_FILE}" >&2
   echo "Refusing deployment without a verified current production release." >&2
   exit 1
 fi
 
 if [[ ! -s "${HISTORY_FILE}" ]]; then
+  if [[ "${ALLOW_MISSING}" == true ]]; then
+    exit 0
+  fi
   echo "Release history file is missing or empty: ${HISTORY_FILE}" >&2
   echo "Refusing deployment without a verified current production release." >&2
   exit 1

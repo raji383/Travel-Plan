@@ -64,8 +64,10 @@ class IndexControllerTest {
     }
 
     @Test
-    void reindexReturnsAccepted() {
-        assertThat(indexController.reindex().getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        verifyNoInteractions(elasticsearchService);
+    void reindexReturnsAcceptedAndTriggersReindex() {
+        var response = indexController.reindex();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        verify(elasticsearchService).reindex();
     }
 }

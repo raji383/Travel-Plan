@@ -112,7 +112,7 @@ public class ElasticsearchService {
         }
         if (status != null) {
             bool.filter(query -> query.term(term -> term
-                    .field("status")
+                    .field("status.keyword")
                     .value(FieldValue.of(status.name()))));
         }
         if (startDate != null) {
@@ -127,7 +127,7 @@ public class ElasticsearchService {
         }
         if (transportType != null) {
             bool.filter(query -> query.term(term -> term
-                    .field("transportTypes")
+                    .field("transportTypes.keyword")
                     .value(FieldValue.of(transportType.name()))));
         }
         if (minPrice != null || maxPrice != null) {
@@ -197,6 +197,21 @@ public class ElasticsearchService {
             log.warn("Elasticsearch travel suggestions failed", exception);
             throw new IllegalStateException("Elasticsearch suggestions unavailable", exception);
         }
+    }
+
+    @Transactional
+    public int reindex() {
+        List<TravelDocument> documents = travelSummaryClient.getAllTravelDocuments();
+        int indexed = 0;
+        for (TravelDocument document : documents) {
+            if (document == null || document.getId() == null) {
+                continue;
+            }
+            travelDocumentRepository.save(document);
+            indexed++;
+        }
+        log.info("Reindexed {} travels into Elasticsearch", indexed);
+        return indexed;
     }
 
     @Transactional
