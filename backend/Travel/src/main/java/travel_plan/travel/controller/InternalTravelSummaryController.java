@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.response.TravelSummaryDto;
+import travel_plan.travel.search.TravelIndexDocument;
 import travel_plan.travel.service.TravelService;
 
 @RestController
@@ -24,6 +25,11 @@ public class InternalTravelSummaryController {
     @GetMapping("/summaries")
     public ResponseEntity<List<TravelSummaryDto>> getTravelSummaries(@RequestParam List<UUID> ids) {
         return ResponseEntity.ok(travelService.getTravelSummariesByIds(ids));
+    }
+
+    @GetMapping("/index-documents")
+    public ResponseEntity<List<TravelIndexDocument>> getIndexDocuments() {
+        return ResponseEntity.ok(travelService.getAllIndexDocuments());
     }
 
     @GetMapping("/managers/{managerId}/travel-ids")

@@ -11,9 +11,36 @@ spring:
     import: optional:file:${ENV_FILE:../../.env}[.properties]
   elasticsearch:
     uris: ${SPRING_ELASTICSEARCH_URIS:http://localhost:9200}
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${SEARCH_INDEX_CONSUMER_GROUP:search-service}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      acks: all
+      retries: 10
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+    listener:
+      ack-mode: record
 
 server:
   port: ${SEARCH_SERVER_PORT:8085}
+
+search:
+  index-topic: ${SEARCH_INDEX_TOPIC:travel-index-events}
+  index-dlt-topic: ${SEARCH_INDEX_DLT_TOPIC:travel-index-events-dlt}
+  kafka-retry-attempts: ${SEARCH_INDEX_KAFKA_RETRY_ATTEMPTS:2}
+  kafka-retry-interval-ms: ${SEARCH_INDEX_KAFKA_RETRY_INTERVAL_MS:1000}
 
 eureka:
   instance:

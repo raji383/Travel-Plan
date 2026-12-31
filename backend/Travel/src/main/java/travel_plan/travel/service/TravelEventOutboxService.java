@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -16,6 +17,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import travel_plan.travel.dto.events.EventEnvelope;
 import travel_plan.travel.dto.events.TravelDeletedEvent;
+import travel_plan.travel.dto.events.TravelIndexEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent;
 import travel_plan.travel.dto.events.TravelUpsertedEvent.ActivityData;
 import travel_plan.travel.dto.events.TravelUpsertedEvent.DestinationData;
@@ -24,15 +26,36 @@ import travel_plan.travel.model.OutboxEvent;
 import travel_plan.travel.model.Transportation;
 import travel_plan.travel.model.Travel;
 import travel_plan.travel.repository.OutboxEventRepository;
+import travel_plan.travel.search.TravelIndexDocumentMapper;
 
 
 @Service
-@RequiredArgsConstructor
 public class TravelEventOutboxService {
 
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final TravelIndexDocumentMapper travelIndexDocumentMapper;
+
+    public TravelEventOutboxService(
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper,
+            Clock clock) {
+        this(outboxEventRepository, objectMapper, clock, new TravelIndexDocumentMapper());
+    }
+
+    @Autowired
+    public TravelEventOutboxService(
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper,
+            Clock clock,
+            TravelIndexDocumentMapper travelIndexDocumentMapper) {
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
+        this.clock = clock;
+        this.travelIndexDocumentMapper = travelIndexDocumentMapper == null
+                ? new TravelIndexDocumentMapper() : travelIndexDocumentMapper;
+    }
 
     public OutboxEvent enqueueUpsert(Travel travel) {
         if (travel == null || travel.getId() == null) {
@@ -41,7 +64,26 @@ public class TravelEventOutboxService {
         UUID eventId = UUID.randomUUID();
         Instant occurredAt = clock.instant();
         TravelUpsertedEvent event = toUpsertEvent(travel, eventId, occurredAt);
-        return enqueue(eventId, travel.getId(), OutboxEvent.EVENT_TYPE_UPSERTED, event, occurredAt);
+        OutboxEvent recommendationEvent = enqueue(
+                eventId, travel.getId(), OutboxEvent.EVENT_TYPE_UPSERTED, event, occurredAt);
+        enqueueSearchIndexUpsert(travel);
+        return recommendationEvent;
+    }
+
+    public OutboxEvent enqueueSearchIndexUpsert(Travel travel) {
+        if (travel == null || travel.getId() == null) {
+            throw new IllegalArgumentException("Travel must be persisted before enqueueing a search index event");
+        }
+        UUID eventId = UUID.randomUUID();
+        Instant occurredAt = clock.instant();
+        TravelIndexEvent event = new TravelIndexEvent(
+                eventId,
+                OutboxEvent.EVENT_TYPE_INDEX_UPSERTED,
+                occurredAt,
+                travel.getId(),
+                travelIndexDocumentMapper.toDocument(travel));
+        return enqueue(
+                eventId, travel.getId(), OutboxEvent.EVENT_TYPE_INDEX_UPSERTED, event, occurredAt);
     }
 
     public OutboxEvent enqueueDelete(UUID travelId) {
@@ -55,7 +97,26 @@ public class TravelEventOutboxService {
                 OutboxEvent.EVENT_TYPE_DELETED,
                 occurredAt,
                 travelId);
-        return enqueue(eventId, travelId, OutboxEvent.EVENT_TYPE_DELETED, event, occurredAt);
+        OutboxEvent recommendationEvent = enqueue(
+                eventId, travelId, OutboxEvent.EVENT_TYPE_DELETED, event, occurredAt);
+        enqueueSearchIndexDelete(travelId);
+        return recommendationEvent;
+    }
+
+    public OutboxEvent enqueueSearchIndexDelete(UUID travelId) {
+        if (travelId == null) {
+            throw new IllegalArgumentException("Travel id is required for a search index delete event");
+        }
+        UUID eventId = UUID.randomUUID();
+        Instant occurredAt = clock.instant();
+        TravelIndexEvent event = new TravelIndexEvent(
+                eventId,
+                OutboxEvent.EVENT_TYPE_INDEX_DELETED,
+                occurredAt,
+                travelId,
+                null);
+        return enqueue(
+                eventId, travelId, OutboxEvent.EVENT_TYPE_INDEX_DELETED, event, occurredAt);
     }
 
     public OutboxEvent enqueueSubscriptionEvent(

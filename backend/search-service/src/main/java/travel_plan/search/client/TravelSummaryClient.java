@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.beans.factory.annotation.Value;
 
+import travel_plan.search.document.TravelDocument;
 import travel_plan.search.dto.response.TravelSummaryDto;
 
 @Component
@@ -35,5 +36,14 @@ public class TravelSummaryClient {
                 .header("X-Internal-Token", internalToken)
                 .retrieve()
                 .body(new org.springframework.core.ParameterizedTypeReference<List<TravelSummaryDto>>() {});
+    }
+
+    public List<TravelDocument> getAllTravelDocuments() {
+        List<TravelDocument> documents = restClient.get()
+                .uri("/internal/travels/index-documents")
+                .header("X-Internal-Token", internalToken)
+                .retrieve()
+                .body(new org.springframework.core.ParameterizedTypeReference<List<TravelDocument>>() {});
+        return documents == null ? List.of() : documents;
     }
 }

@@ -35,6 +35,7 @@ public class TravelOutboxPublisher {
     private final Clock clock;
     private final String travelTopic;
     private final String subscriptionTopic;
+    private final String searchIndexTopic;
     private final int batchSize;
     private final long sendTimeoutMs;
     private final long maxBackoffSeconds;
@@ -53,9 +54,23 @@ public class TravelOutboxPublisher {
                 clock,
                 travelTopic,
                 "subscription-events",
+                "travel-index-events",
                 batchSize,
                 sendTimeoutMs,
                 maxBackoffSeconds);
+    }
+
+    public TravelOutboxPublisher(
+            OutboxEventRepository outboxEventRepository,
+            KafkaTemplate<String, String> kafkaTemplate,
+            Clock clock,
+            String travelTopic,
+            String subscriptionTopic,
+            int batchSize,
+            long sendTimeoutMs,
+            long maxBackoffSeconds) {
+        this(outboxEventRepository, kafkaTemplate, clock, travelTopic, subscriptionTopic,
+                "travel-index-events", batchSize, sendTimeoutMs, maxBackoffSeconds);
     }
 
     @Autowired
@@ -66,6 +81,8 @@ public class TravelOutboxPublisher {
             @Value("${travel.recommendation-outbox.topic:travel-events}") String travelTopic,
             @Value("${travel.recommendation-outbox.subscription-topic:subscription-events}")
             String subscriptionTopic,
+            @Value("${travel.recommendation-outbox.search-index-topic:travel-index-events}")
+            String searchIndexTopic,
             @Value("${travel.recommendation-outbox.batch-size:50}") int batchSize,
             @Value("${travel.recommendation-outbox.send-timeout-ms:10000}") long sendTimeoutMs,
             @Value("${travel.recommendation-outbox.max-backoff-seconds:60}") long maxBackoffSeconds) {
@@ -74,6 +91,7 @@ public class TravelOutboxPublisher {
         this.clock = clock;
         this.travelTopic = travelTopic;
         this.subscriptionTopic = subscriptionTopic;
+        this.searchIndexTopic = searchIndexTopic;
         this.batchSize = Math.max(1, batchSize);
         this.sendTimeoutMs = Math.max(1, sendTimeoutMs);
         this.maxBackoffSeconds = Math.max(1, maxBackoffSeconds);
@@ -135,6 +153,8 @@ public class TravelOutboxPublisher {
         return switch (eventType) {
             case OutboxEvent.EVENT_TYPE_UPSERTED,
                     OutboxEvent.EVENT_TYPE_DELETED -> travelTopic;
+            case OutboxEvent.EVENT_TYPE_INDEX_UPSERTED,
+                    OutboxEvent.EVENT_TYPE_INDEX_DELETED -> searchIndexTopic;
             case OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CREATED,
                     OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CONFIRMED,
                     OutboxEvent.EVENT_TYPE_SUBSCRIPTION_CANCELLED,

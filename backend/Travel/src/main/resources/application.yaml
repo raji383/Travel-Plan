@@ -59,6 +59,7 @@ travel:
   recommendation-outbox:
     topic: ${RECOMMENDATION_TRAVEL_TOPIC:travel-events}
     subscription-topic: ${RECOMMENDATION_SUBSCRIPTION_TOPIC:subscription-events}
+    search-index-topic: ${RECOMMENDATION_SEARCH_INDEX_TOPIC:travel-index-events}
     enabled: ${RECOMMENDATION_OUTBOX_ENABLED:true}
     backfill-enabled: ${RECOMMENDATION_OUTBOX_BACKFILL_ENABLED:true}
     poll-interval-ms: ${RECOMMENDATION_OUTBOX_POLL_INTERVAL_MS:1000}

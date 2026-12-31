@@ -93,7 +93,7 @@ class TravelOutboxIntegrationTest {
                 new BigDecimal("500.00"), null), ADMIN_ID);
 
         List<OutboxEvent> events = outboxEventRepository.findAll();
-        assertThat(events).hasSize(1);
+        assertThat(events).hasSize(2);
         OutboxEvent outbox = events.get(0);
         assertThat(outbox.getEventType()).isEqualTo(OutboxEvent.EVENT_TYPE_UPSERTED);
         assertThat(outbox.getAggregateId()).isEqualTo(response.id());
@@ -112,6 +112,8 @@ class TravelOutboxIntegrationTest {
         assertThat(payload.finalPrice()).isEqualByComparingTo("500.00");
         assertThat(payload.currency()).isEqualTo("MAD");
         assertThat(payload.durationDays()).isEqualTo(5);
+        assertThat(events).extracting(OutboxEvent::getEventType)
+                .contains(OutboxEvent.EVENT_TYPE_INDEX_UPSERTED);
         verify(searchIndexingClient).indexTravel(eq(response.id()), any());
     }
 
@@ -154,7 +156,7 @@ class TravelOutboxIntegrationTest {
                 new BigDecimal("1200.00")), "admin-2");
 
         List<OutboxEvent> events = outboxEventRepository.findAll();
-        assertThat(events).hasSize(1);
+        assertThat(events).hasSize(2);
         OutboxEvent outbox = events.get(0);
         assertThat(outbox.getEventType()).isEqualTo(OutboxEvent.EVENT_TYPE_UPSERTED);
         assertThat(outbox.getAggregateId()).isEqualTo(saved.getId());
@@ -173,6 +175,8 @@ class TravelOutboxIntegrationTest {
                     assertThat(a.name()).isEqualTo("Museum"));
         });
         assertThat(payload.transportTypes()).containsExactly("TRAIN");
+        assertThat(events).extracting(OutboxEvent::getEventType)
+                .contains(OutboxEvent.EVENT_TYPE_INDEX_UPSERTED);
     }
 
     @Test
@@ -190,7 +194,7 @@ class TravelOutboxIntegrationTest {
 
         assertThat(travelRepository.findById(saved.getId())).isEmpty();
         List<OutboxEvent> events = outboxEventRepository.findAll();
-        assertThat(events).hasSize(1);
+        assertThat(events).hasSize(2);
         OutboxEvent outbox = events.get(0);
         assertThat(outbox.getEventType()).isEqualTo(OutboxEvent.EVENT_TYPE_DELETED);
         assertThat(outbox.getAggregateId()).isEqualTo(saved.getId());
@@ -199,23 +203,27 @@ class TravelOutboxIntegrationTest {
                 outbox.getPayload(), TravelDeletedEvent.class);
         assertThat(payload.eventId()).isEqualTo(outbox.getEventId());
         assertThat(payload.travelId()).isEqualTo(saved.getId());
+        assertThat(events).extracting(OutboxEvent::getEventType)
+                .contains(OutboxEvent.EVENT_TYPE_INDEX_DELETED);
         verify(searchIndexingClient).deleteTravelFromIndex(saved.getId());
     }
 
     @Test
-    void businessChangeAndOutboxInsertRollbackTogether() {
-        doThrow(new RuntimeException("index unavailable"))
-                .when(searchIndexingClient).indexTravel(any(), any());
-
-        assertThatThrownBy(() -> travelService.create(new CreateTravelRequest(
-                "Will roll back", "Description",
+    void businessChangeAndOutboxInsertStillPersistsWhenIndexingDelegatedToOutbox() {
+        // Search indexing is now performed asynchronously through the transactional
+        // outbox (search-index topic), so an indexing service failure no longer rolls
+        // back a valid travel modification.
+        travelService.create(new CreateTravelRequest(
+                "Persisted trip", "Description",
                 LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 5),
-                new BigDecimal("500.00"), null), ADMIN_ID))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("index unavailable");
+                new BigDecimal("500.00"), null), ADMIN_ID);
 
-        assertThat(travelRepository.count()).isZero();
-        assertThat(outboxEventRepository.count()).isZero();
+        assertThat(travelRepository.count()).isEqualTo(1);
+        List<OutboxEvent> events = outboxEventRepository.findAll();
+        assertThat(events).hasSize(2); // travel upsert + search index upsert
+        assertThat(events).extracting(OutboxEvent::getEventType)
+                .contains(OutboxEvent.EVENT_TYPE_UPSERTED,
+                        OutboxEvent.EVENT_TYPE_INDEX_UPSERTED);
     }
 
     @Test
@@ -243,7 +251,10 @@ class TravelOutboxIntegrationTest {
         assertThat(firstRun).isEqualTo(1);
         assertThat(secondRun).isZero();
         List<OutboxEvent> events = outboxEventRepository.findAll();
-        assertThat(events).hasSize(1);
+        assertThat(events).hasSize(2);
+        assertThat(events).extracting(OutboxEvent::getEventType)
+                .contains(OutboxEvent.EVENT_TYPE_UPSERTED,
+                        OutboxEvent.EVENT_TYPE_INDEX_UPSERTED);
         OutboxEvent outbox = events.get(0);
         assertThat(outbox.getEventType()).isEqualTo(OutboxEvent.EVENT_TYPE_UPSERTED);
         assertThat(outbox.getAggregateId()).isEqualTo(saved.getId());
