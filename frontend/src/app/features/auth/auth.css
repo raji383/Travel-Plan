@@ -9,24 +9,24 @@
   min-height: 100vh;
   place-items: center;
   padding: 32px 20px;
-  background: radial-gradient(ellipse at 12% 8%, rgb(37 99 235 / 10%), transparent 34%), #f5f7fb;
+  background: radial-gradient(ellipse at 12% 8%, rgb(96 37 235 / 10%), transparent 34%), #f7f5fb;
 }
 
 .login-card {
   box-sizing: border-box;
   width: min(100%, 520px);
   padding: 40px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 20px;
   background: #fff;
-  box-shadow: 0 24px 70px rgb(22 42 79 / 10%);
+  box-shadow: 0 24px 70px rgb(39 22 79 / 10%);
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #17233c;
+  color: #22173c;
   font-size: 17px;
   font-weight: 750;
   text-decoration: none;
@@ -38,7 +38,7 @@
   height: 34px;
   place-items: center;
   border-radius: 10px;
-  background: #2563eb;
+  background: #6025eb;
   color: #fff;
   font-size: 18px;
   font-weight: 700;
@@ -50,22 +50,22 @@
 
 .eyebrow {
   margin: 0 0 10px;
-  color: #2563eb;
-  font-size: 11px;
+  color: #6025eb;
+  font-size: 13px;
   font-weight: 750;
   letter-spacing: 0.12em;
 }
 
 h1 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: clamp(24px, 5vw, 29px);
   letter-spacing: -0.035em;
 }
 
 .intro-copy,
 .security-note {
-  color: #68758a;
+  color: #655c7a;
   font-size: 14px;
   line-height: 1.6;
 }
@@ -81,8 +81,8 @@ h1 {
 label {
   display: block;
   margin-bottom: 8px;
-  color: #25334b;
-  font-size: 13px;
+  color: #30254b;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -91,11 +91,11 @@ input {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid #d9e0eb;
+  border: 1px solid #ded9eb;
   border-radius: 9px;
   outline: none;
   background: #fff;
-  color: #17233c;
+  color: #22173c;
   font: inherit;
   transition:
     border-color 120ms ease,
@@ -103,12 +103,12 @@ input {
 }
 
 input::placeholder {
-  color: #9aa5b5;
+  color: #645b7c;
 }
 
 input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgb(37 99 235 / 13%);
+  border-color: #6025eb;
+  box-shadow: 0 0 0 3px rgb(96 37 235 / 13%);
 }
 
 input[aria-invalid='true'] {
@@ -118,7 +118,7 @@ input[aria-invalid='true'] {
 .field-error {
   margin: 7px 0 0;
   color: #b42318;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .submit-button {
@@ -127,7 +127,7 @@ input[aria-invalid='true'] {
   margin-top: 4px;
   border: 0;
   border-radius: 9px;
-  background: #2563eb;
+  background: #6025eb;
   color: #fff;
   cursor: pointer;
   font: inherit;
@@ -138,7 +138,7 @@ input[aria-invalid='true'] {
 }
 
 .submit-button:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #551dd8;
 }
 
 .submit-button:active:not(:disabled) {
@@ -153,18 +153,18 @@ input[aria-invalid='true'] {
 .security-note {
   margin: 24px 0 0;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .register-prompt {
   margin: 16px 0 0;
-  color: #68758a;
-  font-size: 13px;
+  color: #655c7a;
+  font-size: 14px;
   text-align: center;
 }
 
 .register-prompt a {
-  color: #2563eb;
+  color: #6025eb;
   font-weight: 650;
   text-decoration: none;
 }
@@ -178,3 +178,5 @@ input[aria-invalid='true'] {
     padding: 30px 24px;
   }
 }
+
+.submit-button { border-radius: 999px; background: var(--brand-gradient); }

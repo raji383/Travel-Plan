@@ -21,7 +21,7 @@
   gap: 6px;
   margin-bottom: 20px;
   padding: 6px;
-  border: 1px solid #e5eaf2;
+  border: 1px solid #e9e5f2;
   border-radius: 12px;
   background: #ffffff;
 }
@@ -34,27 +34,27 @@
   justify-content: center;
   gap: 8px;
   border-radius: 8px;
-  color: #68758a;
+  color: #655c7a;
   text-decoration: none;
   font-weight: 700;
 }
 
 .section-tabs a.active {
-  background: #eef2ff;
-  color: #4338ca;
+  background: #f3eeff;
+  color: #6438ca;
 }
 
 .eyebrow {
   margin: 0 0 6px;
-  color: #2563eb;
-  font-size: 11px;
+  color: #6025eb;
+  font-size: 13px;
   font-weight: 750;
   letter-spacing: 0.12em;
 }
 
 h1 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: clamp(24px, 5vw, 32px);
   letter-spacing: -0.035em;
 }

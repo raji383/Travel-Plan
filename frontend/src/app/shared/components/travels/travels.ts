@@ -26,12 +26,12 @@ interface TransportOption {
 
 /** Soft, travel-flavoured gradients used when a travel has no cover image. */
 const COVER_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
-  ['#2563eb', '#7c3aed'], // dusk
-  ['#0ea5e9', '#2563eb'], // open sea
-  ['#14b8a6', '#2563eb'], // lagoon
+  ['#6025eb', '#7c3aed'], // dusk
+  ['#a95ef5', '#6025eb'], // open sea
+  ['#14b8a6', '#6025eb'], // lagoon
   ['#f59e0b', '#ef4444'], // sunset
-  ['#6366f1', '#ec4899'], // twilight
-  ['#10b981', '#0ea5e9'], // tropics
+  ['#8e63f1', '#ec4899'], // twilight
+  ['#10b981', '#a95ef5'], // tropics
 ];
 @Component({
   imports: [ReactiveFormsModule, DatePipe, CurrencyPipe, ConfirmDialog],
@@ -58,6 +58,14 @@ export class Travels {
   readonly openTravel = output<TravelSummaryDto>();
   readonly editTravel = output<TravelSummaryDto>();
   readonly deleteTravel = output<TravelSummaryDto>();
+
+  /** Soonest trip that has not started yet, among the loaded results. */
+  protected readonly nextTravel = computed(() => {
+    const today = new Date().setHours(0, 0, 0, 0);
+    return this.travels()
+      .filter((t) => this.toDate(t.startDate).getTime() >= today)
+      .sort((a, b) => this.toDate(a.startDate).getTime() - this.toDate(b.startDate).getTime())[0];
+  });
 
   /* ------------------------------ icons ------------------------------ */
 

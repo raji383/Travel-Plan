@@ -4,12 +4,12 @@
 
 .current-card {
   padding: 22px;
-  border: 1px solid #dfe7f4;
+  border: 1px solid #e5dff4;
   border-radius: 16px;
   background:
-    radial-gradient(circle at 100% 0, rgb(37 99 235 / 9%), transparent 42%),
+    radial-gradient(circle at 100% 0, rgb(96 37 235 / 9%), transparent 42%),
     #ffffff;
-  box-shadow: 0 10px 28px rgb(22 42 79 / 6%);
+  box-shadow: 0 10px 28px rgb(39 22 79 / 6%);
 }
 
 .current-heading {
@@ -24,8 +24,8 @@
   height: 44px;
   place-items: center;
   border-radius: 13px;
-  background: #eaf0ff;
-  color: #2563eb;
+  background: #f0eaff;
+  color: #6025eb;
 }
 
 .trip-icon .material-symbols-outlined {
@@ -37,7 +37,7 @@
   border-radius: 999px;
   background: #fff7ed;
   color: #b45309;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 750;
 }
 
@@ -48,23 +48,23 @@
 
 .eyebrow {
   margin: 20px 0 7px;
-  color: #64748b;
-  font-size: 10px;
+  color: #645a7d;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.13em;
 }
 
 h3 {
   margin: 0;
-  color: #17233c;
+  color: #22173c;
   font-size: 21px;
   letter-spacing: -0.025em;
 }
 
 .submitted {
   margin: 7px 0 0;
-  color: #64748b;
-  font-size: 13px;
+  color: #645a7d;
+  font-size: 14px;
 }
 
 .trip-summary {
@@ -73,21 +73,21 @@ h3 {
   gap: 12px;
   margin-top: 20px;
   padding: 14px 0;
-  border-top: 1px solid #e8edf5;
-  border-bottom: 1px solid #e8edf5;
-  color: #64748b;
-  font-size: 13px;
+  border-top: 1px solid #ece8f5;
+  border-bottom: 1px solid #ece8f5;
+  color: #645a7d;
+  font-size: 14px;
 }
 
 .trip-summary strong {
-  color: #17233c;
+  color: #22173c;
   font-size: 15px;
 }
 
 .payment-note {
   margin: 13px 0 0;
   color: #87530b;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -96,9 +96,9 @@ h3 {
   gap: 13px;
   margin-top: 16px;
   padding: 14px;
-  border: 1px solid #dbe5ff;
+  border: 1px solid #e6dbff;
   border-radius: 12px;
-  background: #f7f9ff;
+  background: #f9f7ff;
 }
 
 .payment-step-copy {
@@ -108,20 +108,20 @@ h3 {
 }
 
 .payment-step-copy > .material-symbols-outlined {
-  color: #2563eb;
+  color: #6025eb;
   font-size: 20px;
 }
 
 .payment-step-copy h4 {
   margin: 0 0 4px;
-  color: #25334b;
-  font-size: 12px;
+  color: #30254b;
+  font-size: 13px;
 }
 
 .payment-step-copy p {
   margin: 0;
-  color: #64748b;
-  font-size: 11px;
+  color: #645a7d;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -134,16 +134,16 @@ h3 {
   padding: 0 12px;
   border: 0;
   border-radius: 9px;
-  background: #2563eb;
+  background: #6025eb;
   color: #fff;
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .payment-button:hover {
-  background: #1d4ed8;
+  background: #551dd8;
 }
 
 .payment-button .material-symbols-outlined {
@@ -155,13 +155,13 @@ h3 {
   margin: 10px 0 0;
   padding: 11px 12px;
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
 .payment-info {
-  background: #eff6ff;
-  color: #1e40af;
+  background: #f4efff;
+  color: #4a1eaf;
 }
 
 .checkout-options {
@@ -169,15 +169,15 @@ h3 {
   gap: 11px;
   margin-top: 12px;
   padding: 14px;
-  border: 1px solid #e5eaf3;
+  border: 1px solid #e9e5f3;
   border-radius: 12px;
   background: #ffffff;
 }
 
 .checkout-label {
   margin: 0;
-  color: #25334b;
-  font-size: 12px;
+  color: #30254b;
+  font-size: 13px;
   font-weight: 750;
 }
 
@@ -193,10 +193,10 @@ h3 {
   gap: 10px;
   min-height: 58px;
   padding: 9px 11px;
-  border: 1px solid #e5eaf3;
+  border: 1px solid #e9e5f3;
   border-radius: 10px;
   background: #fff;
-  color: #25334b;
+  color: #30254b;
   text-align: left;
   cursor: pointer;
   font: inherit;
@@ -204,8 +204,8 @@ h3 {
 
 .method-option:hover:not(:disabled),
 .method-option.selected {
-  border-color: #8eafff;
-  background: #f7f9ff;
+  border-color: #b08eff;
+  background: #f9f7ff;
 }
 
 .method-option:disabled {
@@ -219,15 +219,15 @@ h3 {
   height: 32px;
   place-items: center;
   border-radius: 9px;
-  background: #eff4ff;
-  color: #2563eb;
+  background: #f4efff;
+  color: #6025eb;
   font-size: 18px;
   font-weight: 800;
 }
 
 .paypal-mark {
-  background: #eaf4ff;
-  color: #003087;
+  background: #f0eaff;
+  color: #290087;
   font-style: italic;
 }
 
@@ -237,17 +237,17 @@ h3 {
 }
 
 .method-option strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .method-option small {
   margin-top: 3px;
-  color: #64748b;
-  font-size: 10px;
+  color: #645a7d;
+  font-size: 12px;
 }
 
 .method-check {
-  color: #2563eb;
+  color: #6025eb;
   font-size: 18px;
 }
 
@@ -268,8 +268,8 @@ h3 {
 
 .checkout-hint {
   margin: -3px 0 0;
-  color: #64748b;
-  font-size: 10px;
+  color: #645a7d;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -280,7 +280,7 @@ h3 {
   border-radius: 9px;
   background: #fef2f2;
   color: #b42318;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -314,7 +314,7 @@ h3 {
   padding: 0 11px;
   border-radius: 9px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -322,12 +322,12 @@ h3 {
 
 .view-button {
   border: 0;
-  background: #2563eb;
+  background: #6025eb;
   color: #ffffff;
 }
 
 .view-button:hover {
-  background: #1d4ed8;
+  background: #551dd8;
 }
 
 .view-button .material-symbols-outlined {
@@ -352,7 +352,7 @@ h3 {
 .view-button:focus-visible,
 .cancel-button:focus-visible,
 .payment-button:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 28%);
+  outline: 3px solid rgb(96 37 235 / 28%);
   outline-offset: 2px;
 }
 

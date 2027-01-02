@@ -1,1 +1,40 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --brand: #6d35e0;
+  --brand-deep: #3b2580;
+  --brand-soft: #eee8ff;
+  --brand-gradient: linear-gradient(135deg, #7c45ec, #4a22b0);
+  --card-shadow: 0 10px 30px rgb(76 45 160 / 10%);
+}
+
+body {
+  margin: 0;
+  background: #f6f3ff;
+  color: #1c1440;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+/* Readability and ease of use on every page */
+body { line-height: 1.5; -webkit-font-smoothing: antialiased; }
+
+/* :where() keeps specificity low so component styles can still override */
+:where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  min-height: 44px;
+  font-size: 16px;
+}
+:where(button) { min-height: 36px; }
+
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.navbar :is(a, button):focus-visible { outline-color: #fff; }
+.account-menu :is(a, button):focus-visible { outline-color: var(--brand); }
+
+::placeholder { color: #6b6488; opacity: 1; }
+button:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

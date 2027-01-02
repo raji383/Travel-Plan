@@ -43,6 +43,12 @@ export class AdminTravelHistory {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly statusFilter = signal('');
+  protected readonly statusChips = [
+    { value: '', label: 'All' },
+    { value: 'PUBLISHED', label: 'Published' },
+    { value: 'ARCHIVED', label: 'Archived' },
+    { value: 'CANCELLED', label: 'Cancelled' },
+  ];
   protected readonly managerFilter = signal('');
   protected readonly destinationFilter = signal('');
   protected readonly fromDate = signal('');
@@ -69,6 +75,15 @@ export class AdminTravelHistory {
     if (this.maxRevenue() !== null && revenue > this.maxRevenue()!) return false;
     return true;
   }));
+
+  protected readonly totals = computed(() => {
+    const items = this.filteredTravels();
+    return {
+      revenue: items.reduce((sum, item) => sum + this.revenue(item), 0),
+      subscriptions: items.reduce((sum, item) => sum + item.subscriptions.length, 0),
+      reviews: items.reduce((sum, item) => sum + item.feedback.length, 0),
+    };
+  });
 
   constructor() { this.load(); }
 

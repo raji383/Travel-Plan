@@ -92,6 +92,14 @@
     </button> }
   </header>
 
+  @if (browseOnly() && nextTravel(); as next) {
+    <button type="button" class="hero" (click)="openTravelDetails(next)">
+      <span>Next departure on this page</span>
+      <strong>{{ next.title }}</strong>
+      <span>{{ toDate(next.startDate) | date: 'MMM d' }} – {{ toDate(next.endDate) | date: 'MMM d, y' }} · {{ finalPrice(next) | currency: currency() : 'symbol' : '1.0-0' }}</span>
+    </button>
+  }
+
   <!-- Toolbar -->
   <div class="toolbar">
     <div class="toolbar-row">
@@ -142,6 +150,8 @@
       </div>
     </div>
 
+    <details class="more-filters" [open]="!browseOnly() || priceError()">
+    <summary>Dates, price and sorting</summary>
     <div class="fields">
         <label class="date-field">
           <span>From</span>
@@ -167,6 +177,8 @@
       }
       <label class="date-field sort-field"><span>Sort by</span><select [value]="sort()" (change)="setSort($any($event.target).value)" aria-label="Sort travels"><option value="date">Travel date</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
     </div>
+
+    </details>
 
     <div class="toolbar-row filters">
       @if (!browseOnly()) { <div class="chips" role="group" aria-label="Filter by status">

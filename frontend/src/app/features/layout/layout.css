@@ -10,7 +10,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: #f5f7fb;
+  background: #f7f5fb;
 }
 
 app-navbar {
@@ -41,4 +41,14 @@ app-navbar {
   .content {
     padding: 16px;
   }
+}
+
+.app-shell {
+  background: radial-gradient(120% 70% at 100% 0%, #e3d8ff 0%, transparent 55%), #f6f3ff;
+}
+
+@media (max-width: 700px) {
+  .shell { display: flex; flex-direction: column; }
+  app-sidebar { order: 2; flex: 0 0 auto; }
+  .content { flex: 1 1 auto; }
 }
