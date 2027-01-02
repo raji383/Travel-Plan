@@ -43,6 +43,12 @@ export class AdminTravelHistory {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly statusFilter = signal('');
+  protected readonly statusChips = [
+    { value: '', label: 'All' },
+    { value: 'PUBLISHED', label: 'Published' },
+    { value: 'ARCHIVED', label: 'Archived' },
+    { value: 'CANCELLED', label: 'Cancelled' },
+  ];
   protected readonly managerFilter = signal('');
   protected readonly destinationFilter = signal('');
   protected readonly fromDate = signal('');

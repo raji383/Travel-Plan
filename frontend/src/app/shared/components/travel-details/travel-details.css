@@ -1556,3 +1556,9 @@ ul, ol {
 .profile-history li span, .profile-feedback time { color: #645a7d; font-size: .9rem; }
 .profile-feedback li { display: block; }
 .profile-feedback p { margin: .35rem 0; }
+
+/* purple hero header */
+.top { padding: 24px; border-radius: 24px; background: var(--brand-gradient); color: #fff; }
+.top h1, .top .facts-inline, .top .facts-inline li { color: #fff; }
+.top .admin-actions .btn-primary { border: 1px solid #fff; }
+.card { border: 0; border-radius: 20px; box-shadow: var(--card-shadow); }

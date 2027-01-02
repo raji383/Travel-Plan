@@ -41,14 +41,11 @@
           [value]="manager.id">{{ manager.username }}</option> }
       </select>
     </label>
-    <label>Status
-      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
-        <option value="">All statuses</option>
-        <option value="PUBLISHED">Published</option>
-        <option value="ARCHIVED">Archived</option>
-        <option value="CANCELLED">Cancelled</option>
-      </select>
-    </label>
+    <div class="status-chips" role="group" aria-label="Filter by status">
+        @for (option of statusChips; track option.value) {
+          <button type="button" [attr.aria-pressed]="statusFilter() === option.value" (click)="statusFilter.set(option.value)">{{ option.label }}</button>
+        }
+      </div>
     <label>Destination
       <select [value]="destinationFilter()" (change)="destinationFilter.set($any($event.target).value)">
         <option value="">All destinations</option>@for (destination of destinations(); track destination) { <option

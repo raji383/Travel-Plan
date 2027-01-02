@@ -59,6 +59,14 @@ export class Travels {
   readonly editTravel = output<TravelSummaryDto>();
   readonly deleteTravel = output<TravelSummaryDto>();
 
+  /** Soonest trip that has not started yet, among the loaded results. */
+  protected readonly nextTravel = computed(() => {
+    const today = new Date().setHours(0, 0, 0, 0);
+    return this.travels()
+      .filter((t) => this.toDate(t.startDate).getTime() >= today)
+      .sort((a, b) => this.toDate(a.startDate).getTime() - this.toDate(b.startDate).getTime())[0];
+  });
+
   /* ------------------------------ icons ------------------------------ */
 
   /* ---------------------------- filter data -------------------------- */
