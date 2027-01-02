@@ -243,6 +243,10 @@ pipeline {
                             echo "Deploying release: ${imageTag} (replicas: ${REPLICA_COUNT})"
                             sh "ci/jenkins/scripts/tag-images.sh '${imageTag}' prod ${deployServices.join(' ')}"
                             sh "REPLICA_COUNT='${REPLICA_COUNT}' ci/jenkins/scripts/deploy-ansible.sh"
+
+                            echo 'Production deployment complete. Waiting for the stack and running E2E tests.'
+                            sh 'ci/jenkins/scripts/run-production-e2e.sh'
+
                             sh "ci/jenkins/scripts/record-release.sh deploy '${releaseDir}' '${imageTag}'"
                             echo "Production release recorded: ${imageTag}"
                         } catch (Exception deployError) {

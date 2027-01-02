@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const frontendUrl = new URL(
-  process.env.E2E_FRONTEND_URL ?? 'http://127.0.0.1:4200/',
+  process.env.E2E_FRONTEND_URL ?? 'http://127.0.0.1:4201/',
 );
 const apiUrl = new URL(process.env.E2E_API_URL ?? 'http://127.0.0.1:8081/');
 

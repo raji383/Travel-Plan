@@ -112,7 +112,7 @@ public class ElasticsearchService {
         }
         if (status != null) {
             bool.filter(query -> query.term(term -> term
-                    .field("status.keyword")
+                    .field("status")
                     .value(FieldValue.of(status.name()))));
         }
         if (startDate != null) {

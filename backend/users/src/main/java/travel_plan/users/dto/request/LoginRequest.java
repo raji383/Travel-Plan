@@ -7,8 +7,8 @@ import lombok.Data;
 
 @Data
 public class LoginRequest {
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 30, message = "Username must be between 3 and 30 characters")
+    @NotBlank(message = "Email is required")
+    @Size(min = 3, max = 254, message = "Email must be at most 254 characters")
     private String username;
 
     @NotBlank(message = "Password is required")

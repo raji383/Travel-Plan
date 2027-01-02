@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
+  globalSetup: './e2e/wait-for-stack.mjs',
   testDir: './e2e',
   testMatch: '**/*.spec.mjs',
   fullyParallel: false,

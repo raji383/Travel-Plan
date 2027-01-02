@@ -51,7 +51,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (internalTokenHeader != null && internalTokenHeader.equals(internalToken)) {
             var auth = new UsernamePasswordAuthenticationToken(
                     "internal-service", null,
-                    List.of(new SimpleGrantedAuthority("ROLE_INTERNAL_SERVICE")));
+                    List.of(
+                            new SimpleGrantedAuthority("ROLE_INTERNAL_SERVICE"),
+                            new SimpleGrantedAuthority("ROLE_INTERNAL_INDEX")));
             SecurityContextHolder.getContext().setAuthentication(auth);
             filterChain.doFilter(request, response);
             return;
